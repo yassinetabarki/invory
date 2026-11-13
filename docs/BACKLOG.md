@@ -5,6 +5,13 @@
 > **Phases & Goals:** [ROADMAP.md](ROADMAP.md) · **Progress:** [STATUS.md](STATUS.md)
 
 > [!history] Last Cleaned: 2026-11-09
+> - **Added 2026-11-13 (D-36):** `INV-17` (Per-unit QR codes) is split in two. **`INV-31`** ("Every move joins its start's batch") carries
+>   steps a–d of the tech-lead's plan: every move on Progress joining the batch of the same start already in the destination phase
+>   (with or without a QR code), the "no units left" ticket refusal, and the "Split from …" line and start line on the Progress card.
+>   It is built and accepted first, because it changes INV-5's behaviour for every workshop. `INV-17` keeps steps e–p: the unit codes
+>   themselves, printing, scanning and fast mode. `INV-31` points at the already-approved [INV-17-per-unit-qr-ui.md](stories/INV-17-per-unit-qr-ui.md)
+>   rather than a UI card of its own (nothing in its scope is undrawn there). The human also moved `INV-17`'s work ahead of `INV-27` this
+>   session. **Order now:** `INV-31` → `INV-17` → `INV-27` → `INV-9` → `INV-7`. Next free ID is now **INV-32**.
 > - **INV-21 Done** (accepted by the human 2026-11-13; one code commit `3393a0b`, docs `f8155da`, not one per criterion, as the human chose). A material keeps **One stock for all colours** or **Stock per colour** (with an optional **Cost per colour**); "Can produce now", Start batch and Undo batch, Restock, the material's history, the Inventory value and the dashboard follow each colour. It left the open list; the decisions D-30, D-32, D-34 and D-35 stay under "Decisions". **Still owed once Docker is up:** `composer test:pgsql` (the PostgreSQL parity run, 97 tests skipped on SQLite) and `php artisan migrate` on the dev database `laravel` (never seeded). **Next in the recorded order (D-33): `INV-27`, then `INV-17`, `INV-9`, `INV-7`.** Small leftovers wait as `INV-26` and `INV-28`; the tech-debt items are `INV-29` and `INV-30`.
 > - **Added 2026-11-13 (D-34):** the human decided the acceptance review of the delivered `INV-21`, all recommended options. Corrections went into the `INV-21` cards (wording and states, listed under D-34 below and in [STATUS.md](STATUS.md)); a fifth touch joined `INV-26`; the designer's remaining findings became `INV-28` (`Idea`, Could / S). The tech-lead's two small tech-debt items from the INV-21 delivery took `INV-29` and `INV-30` (see IDs & History). Next free ID is now **INV-31**. `INV-21` stays `Ready` until the human accepts and the commits land.
 > - **Added 2026-11-11:** `INV-27` (Live production screen) — an idea from the human: a read-only board that follows the Progress page and shows newly arrived orders, opened in its own browser window for a TV in the workshop, updating by itself. Status `Idea`; the human asked to start with the UI design. Place decided by the human the same day: right after `INV-21`, before `INV-17` (see Item Details). **UI card `Approved` 2026-11-12.** Next free ID is now **INV-28**.
@@ -82,7 +89,10 @@
 - **Size:** `S` ($\le 1$ day agent work) · `M` · `L` *(needs split)*
 - **Card:** Full story cards (story, AC with examples, visual scope, out of scope, questions) live in `docs/stories/<id>-<slug>.md`. This backlog displays the short version.
 - **IDs & History:**
-  - Everything new since **2026-10-24 (D-20, D-21)** is numbered **INV-n** (including technical items without UI cards). Next free ID: **INV-31**.
+  - Everything new since **2026-10-24 (D-20, D-21)** is numbered **INV-n** (including technical items without UI cards). Next free ID: **INV-32**.
+  - `INV-31`: Every move joins its start's batch — carved out of `INV-17` (steps a–d of its Technical work), because it changes how
+    every move on Progress behaves app-wide, with or without a QR code. Built and accepted first. Added 2026-11-13 (D-36); development
+    card `Ready` (approved by the human 2026-11-13); points at `INV-17`'s approved UI card rather than one of its own.
   - `INV-29`, `INV-30`: tech-debt items proposed by the tech-lead with the INV-21 delivery on 2026-11-13, outside the order. `INV-29`: small duplications left by INV-21 (two copies of the colour rows, local copies of two Restock helpers, a sentence written twice, an alias method). `INV-30`: the "colour not on this material" case of a return is rewritten after the domain call, and the Restock sheet could load lazily. The tech-lead proposed them as INV-28 and INV-29; `INV-28` was already the designer's leftovers, so they moved up one and two. See [TECH-DEBT.md](TECH-DEBT.md).
   - `INV-27`: Live production screen, a read-only board for a workshop TV (Progress batches by phase, plus newly arrived orders). Added 2026-11-11.
   - `INV-22`, `INV-23`, `INV-24`: tech-debt items proposed by the tech-lead on 2026-11-08, outside the order (list load time on a throttled host; the mirrored tie-break and the cells read twice; `ProductionCutMaterialFactory` and `unit_id` under strict models). `INV-25`: the polish and gaps collected from INV-16's UX review (2026-11-09). See [TECH-DEBT.md](TECH-DEBT.md).
@@ -124,7 +134,7 @@
 10. **INV-18** (Sizes chosen per product, managed in Settings) — `#done` *(Accepted 2026-11-07, `e069997`)*
 11. **INV-16** (Material use per colour and size) — `#done` *(Accepted 2026-11-09, `e01b2ea`, without a click-through)*
 12. **INV-21** (Material stock per colour) — `#done` *(Accepted 2026-11-13, `3393a0b`; PostgreSQL parity run and dev-database migration still owed)*
-13. **Next Sequence (D-29, D-30, D-31, D-33):** `INV-27` *(Live production screen)* ➔ `INV-17` ➔ `INV-9` ➔ `INV-7`
+13. **Next Sequence (D-36):** `INV-31` *(Every move joins its start's batch)* ➔ `INV-17` *(Per-unit QR codes)* ➔ `INV-27` *(Live production screen)* ➔ `INV-9` ➔ `INV-7`
 8. **Card Structure:** Each feature receives a UI card first (`INV-n-<slug>-ui.md`), followed by a development card (`INV-n-<slug>.md`).
 9. **Shared UI Cards:** `INV-2`, `INV-8`, and `INV-9` share the same UI card but are accepted individually; so do `INV-5` and `INV-15`.
 10. **Phase 7 Tech Allowance:** `F-43` · `F-46` · `F-52` · `F-53`
@@ -133,8 +143,9 @@
 
 | ID         | What it brings                                               | Type    | Status                        | Priority / Size    |
 | ---------- | ------------------------------------------------------------ | ------- | ----------------------------- | ------------------ |
-| **INV-27** | Live production screen: a TV board of batches and new orders | Feature | `UI approved` 2026-11-12      | Should / M–L       |
+| **INV-31** | Every move joins its start's batch (carved out of INV-17)    | Feature | `Ready`                       | Should / M         |
 | **INV-17** | Per-unit QR codes: move units one by one, besides batches    | Feature | `Ready`                       | Should / L         |
+| **INV-27** | Live production screen: a TV board of batches and new orders | Feature | `UI approved` 2026-11-12      | Should / M–L       |
 | **INV-9**  | Print barcode labels                                         | Feature | `Ready`                       | Must / M           |
 | **INV-7**  | Bigger tap targets on Settings pages                         | Feature | `Idea`                        | Could / S–M        |
 | **INV-26** | INV-21 polish: five small touches left out of INV-21         | Feature | `Idea`                        | Could / S          |
@@ -243,9 +254,28 @@
 - **What it builds on:** `INV-5` (Progress tiles and tables), `INV-15` (tickets, Scan), `INV-13` and `INV-14` (orders and the order tracker). Not on `INV-17`: the first version shows batches; a per-unit view can come after `INV-17`.
 - **Proposed place (the product-owner recommends; the human decides):** right after `INV-21`, before `INV-17`: `INV-21` → `INV-27` → `INV-17` → `INV-9` → `INV-7`. Why: it needs nothing from `INV-21`'s code, the human's own small asks have jumped the queue before, and it is cheaper than `INV-17`. The design work is docs-only and can start now without touching `INV-21`.
 - **Also answered by the human (2026-11-11, the recommended options):** a link never expires until switched off; "Put in stock today" is net since midnight; the shelf line compares each order with the shelf alone. No open questions; the UI card waits for the human's validation.
+- **Place in the queue moved (2026-11-13, D-36):** the human moved `INV-17`'s work ahead of this card. **Order now:** `INV-31` →
+  `INV-17` → `INV-27` → `INV-9` → `INV-7`.
+
+#### `INV-31` · Every move joins its start's batch
+- **Type:** Feature | **Priority:** Should | **Size:** M (the tech-lead's steps a–d of its old plan, about 1,080 lines over 4 commits; may be resized) | **Status:** `Ready` (development card approved by the human 2026-11-13; waits for the tech-lead's Technical work).
+- **Cards:** [Development card](stories/INV-31-batch-joining.md) (`Ready`) · points at the already-approved [INV-17 UI card](stories/INV-17-per-unit-qr-ui.md) (its screens cover this card's scope too; no new UI card was needed).
+- **Where it comes from:** carved out of `INV-17`'s Technical work on 2026-11-13 (steps INV-17-a to INV-17-d), because it changes how
+  every move on Progress behaves app-wide, with or without a QR code, independent of unit codes. Built and accepted on its own first.
+- **What it brings:** units moving into a phase join the batch already there for the same start, instead of always making a new one;
+  the batch card on Progress shows **Split from …** and a start line summarising where a start's units are; a ticket of a batch whose
+  units all moved on refuses with "… Scan the ticket of B-0153 instead."
+- **Took from `INV-17`'s card (the product-owner's wording split):** AC-5 ("Every move joins") in full; the "ticket of a batch whose
+  units all joined another" bullet of AC-9; the "Split from …" and start-line sentences of AC-4. `INV-17` keeps everything about unit
+  codes themselves (steps e–p): the Start batch tick, Print unit codes, the unit label, the unit confirm, refusals and fast scanning.
+  One piece of AC-5 stayed in `INV-17` as a new AC-5 of its own (coded units moving lowest numbers first in a window move), since that
+  needs unit codes to exist.
+- **Decided by the human (this session, 2026-11-13):** the split, and moving `INV-17`'s work ahead of `INV-27` in the queue. **Order
+  now (D-36):** `INV-31` → `INV-17` → `INV-27` → `INV-9` → `INV-7`.
+- **Next:** the tech-lead's Technical work (reusing steps INV-17-a to INV-17-d, renumbered as it sees fit).
 
 #### `INV-17` · Per-unit QR codes: move units one by one, besides batches
-- **Type:** Feature | **Priority:** Should (the human's order, D-28, puts it ahead of the Must `INV-9`) | **Size:** L, kept as one card with ten criteria in build order; the tech-lead sizes it and may propose a split (the "every move joins" part first, which stands alone; the split takes the next free IDs) | **Status:** `Ready` (development card approved by the human 2026-11-06; the UI card is `Approved`). The tech-lead adds the Technical work only when its turn comes in the queue (`INV-18` → `INV-16` → `INV-17`).
+- **Type:** Feature | **Priority:** Should (the human's order, D-28, puts it ahead of the Must `INV-9`) | **Size:** L, now built on top of `INV-31` | **Status:** `Ready` (development card approved by the human 2026-11-06; the UI card is `Approved`). Trimmed on 2026-11-13 (D-36): it no longer states how a move joins its start's batch, or the Progress card's "Split from …" line and start line — that is `INV-31`, built and accepted first. The tech-lead adds the Technical work for the remaining steps (e–p) once `INV-31` is done.
 - **Cards:** [Development card](stories/INV-17-per-unit-qr.md) (`Ready`) · [UI card](stories/INV-17-per-unit-qr-ui.md) (`Approved`, 2026-11-06) · design [INV-17-per-unit-qr](design/specs/INV-17-per-unit-qr.md).
 - **What it brings:** in Progress the workshop keeps batch progress and adds progress per unit. A unit gets its own QR code; scanning
   it moves only that unit, through the same phases, until it is put in stock. Scanning a batch's work ticket still moves the batch.
@@ -286,7 +316,11 @@
   Finishing.", "… and joined batch B-0155.", "1 unit of Denim Jacket · Indigo S put in stock."), and the note's last sentence is dropped
   when all units of a batch move; (3) batches of one start that already sit side by side in a phase are **left as they are** (nothing
   is merged), and the next move into that phase joins the lowest-numbered one (written into AC-5 and "How it works today").
-- **Next:** the tech-lead adds the Technical work and sizes it, but only when INV-17's turn comes (`INV-16` done → `INV-21` → `INV-17`).
+- **Split decided (2026-11-13, D-36):** the "every move joins" part, the AC-9 "no units left" ticket refusal and the "Split from …"
+  / start-line sentences of AC-4 moved to `INV-31`, built and accepted first (see its own entry above); this card's AC-5 now covers
+  only coded units moving lowest numbers first. The queue also moved this card ahead of `INV-27`.
+- **Next:** `INV-31` is approved (`Ready`, 2026-11-13); the tech-lead replans this card's Technical work for steps e–p only, once
+  `INV-31` is built and accepted (`INV-31` → `INV-17` → `INV-27` → `INV-9` → `INV-7`).
 
 > [!abstract] Unscheduled Idea
 > **Production for the shelf:** A batch with no attached client moving through production phases, ending with "Put in stock". *(No ID assigned yet.)* Since 2026-11-01 this is no longer an idea apart: it is how Progress works, and it is now `INV-5`'s rewritten card.
@@ -301,6 +335,13 @@
 ## 🏛️ Decisions That Shape the Backlog
 
 > [!summary] Core Operational Rules
+> - **D-36 (2026-11-13, human):** `INV-17` (Per-unit QR codes) is split in two: `INV-31` ("Every move joins its start's batch") takes
+>   the "every move joins" rule in full, the AC-9 "no units left" ticket refusal, and the "Split from …" / start-line sentences of
+>   AC-4; it is built and accepted first, because it changes how every move on Progress behaves, with or without a QR code. `INV-17`
+>   keeps the unit codes themselves (Start batch tick, Print unit codes, the unit label, the unit confirm, refusals, fast scanning),
+>   plus a new AC-5 of its own (coded units moving lowest numbers first). `INV-31` points at the already-approved INV-17 UI card
+>   rather than a UI card of its own. The human also moved `INV-17`'s work ahead of `INV-27` this session. **Order now:** `INV-31` →
+>   `INV-17` → `INV-27` → `INV-9` → `INV-7`. Next free ID: **INV-32**.
 > - **D-34 (2026-11-13, human):** the acceptance review of the delivered `INV-21`, all recommended options. Colours keep the order of Settings › Colours (with the default list, Black comes before Indigo); the app's toast "Material created." stays; the column "In stock" stays; the Add-colour texts name the product, not "jacket" ("…so Denim Jacket can't be made in Light wash."); in the switch-back window **Keep stock per colour** stays usable while loading and on failure; a colour the material lacks on a cost-per-colour material shows "No unit cost yet. Add Light wash to Denim 12oz." and no margin; focus after adding a colour from Start batch returns to the link, or stays in the window if the link is gone; the "2 colours" button is named "2 colours, show stock by colour for Denim 12oz"; the Undo window's missing explanation is a fifth touch of `INV-26`; small wording: "The stock would exceed 9,999,999,999.9999.", "1 of 12 colours needs restock" / "0 of 12 colours need restock", "No colour needs restock.", the toast "Couldn't open Restock for Denim 12oz. Try again."; on a phone the Restock sheet keeps a 44 px Cancel button beside Add to stock; the bottleneck callout adds "It's also below its reorder level" only when the limiting colour is itself low. The designer's other findings are `INV-28`.
 > - **D-33 (2026-11-11, human):** `INV-27` (Live production screen) is registered and placed after `INV-21`, before `INV-17`: `INV-21` → `INV-27` → `INV-17` → `INV-9` → `INV-7`. The board is read-only, opens through a private link with no sign-in, refreshes every 15 seconds, shows production by step (left) and new orders from the last 48 hours with older not-started orders under Waiting (right), a Put in stock today counter, and the client's full name and city. The UI card is drafted. **Answered the same day, all the recommended options:** the look is chosen on the link (Light / Dark / Follow the TV, preset to the owner's setting); a link lives until the owner switches it off; "Put in stock today" is net since midnight (an undo takes units off); each new order's shelf line is compared with the shelf on its own, as the order page does.
 > - **D-32 (2026-11-09, human):** the tech-lead's eight questions on `INV-21`, all the recommended options: ranges per colour in "View by colour"; "20 units, in Black"; no reorder level means never Low; a colour a cost-per-colour material lacks has no cost and is left out of the cost and margin ranges; a mixed Start batch with a per-colour material reads "… Restock them first, or lower the units."; switch entries "Split by colour" and "Joined into one stock"; an Undo batch gives nothing back to a colour the material no longer has; four small UI-card touches become `INV-26` (`Idea`). Six criteria edited, re-approval needed.

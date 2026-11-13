@@ -1,7 +1,7 @@
 # Invory — product roadmap
 
-> Owner: **product-owner** · Last updated: 2026-11-09 (INV-16 done)
-> INV-10 is done (`76b1770`), so new cards can be added again. INV-2 is done (`46af1cc`, `ab313eb`, `4088200`). INV-8 is done (`9f93175` … `3b55319`). INV-4 is done, with INV-12 (accepted 2026-11-02, on `PI-DEV`). INV-5 is done (accepted 2026-11-02, on `PI-DEV`). INV-15 is done (accepted 2026-11-03, on `PI-DEV`). INV-3 is done (accepted 2026-11-06; `2575dd0` … `cbdae79`, `aeee262`). INV-18 is done (2026-11-07, `e069997`) and INV-16 is done (accepted 2026-11-09 without a click-through; `e01b2ea`). Next: INV-21 (material stock per colour; UI card `Approved` and development card `Ready`, 2026-11-08, D-30), then INV-17 (development card `Ready`, approved 2026-11-06; its Technical work waits for its turn), then INV-9, then INV-7 (D-27, D-28, D-29, D-30, D-31). Next free ID: INV-29.
+> Owner: **product-owner** · Last updated: 2026-11-13 (D-36: INV-17 split, order changed)
+> INV-10 is done (`76b1770`), so new cards can be added again. INV-2 is done (`46af1cc`, `ab313eb`, `4088200`). INV-8 is done (`9f93175` … `3b55319`). INV-4 is done, with INV-12 (accepted 2026-11-02, on `PI-DEV`). INV-5 is done (accepted 2026-11-02, on `PI-DEV`). INV-15 is done (accepted 2026-11-03, on `PI-DEV`). INV-3 is done (accepted 2026-11-06; `2575dd0` … `cbdae79`, `aeee262`). INV-18 is done (2026-11-07, `e069997`), INV-16 is done (accepted 2026-11-09 without a click-through; `e01b2ea`) and INV-21 is done (accepted 2026-11-13; `3393a0b`). Next: INV-31 ("Every move joins its start's batch", carved out of INV-17, development card `Ready`, approved by the human 2026-11-13; its Technical work is next), then INV-17 (per-unit QR codes themselves, development card `Ready`), then INV-27 (Live production screen), then INV-9, then INV-7 (D-36). Next free ID: INV-32.
 
 ## Product goal
 A small fashion workshop knows, at any moment, what each product costs to make, how many it can make from the stock
@@ -25,6 +25,7 @@ Work goes one item at a time, in the order below. A UI card comes first, then th
 | INV-18 | Sizes chosen per product, managed in Settings      | `Done`        | Each product has the sizes it really has   |
 | INV-16 | Material use per colour and size                   | `Done`        | Each size and colour uses its own material |
 | INV-21 | Material stock per colour                          | `Done`        | A material has its own stock per colour    |
+| INV-31 | Every move joins its start's batch (from INV-17)   | `Ready`       | Progress doesn't scatter one start's units |
 | INV-17 | Per-unit QR codes, moved one by one                | `Ready`       | Follow each unit, not only its batch       |
 | INV-9  | Print barcode labels                               | `Ready`       | Print a label for a variant, or a sheet    |
 | INV-15 | Work tickets and the Scan page                     | `Done`        | Move a batch on by scanning its ticket     |
@@ -40,6 +41,10 @@ the order.
 - D-20 (2026-10-24): the card flow is paused for this rework. Every older open story is on hold.
 - D-21 (2026-10-24): the order is INV-1, INV-2, INV-3, INV-4, INV-5.
 - D-29 (2026-11-06): INV-18 (sizes chosen per product, managed in Settings) came first and is done (2026-11-07); INV-16 was on hold until then. Decided with it: one workshop-wide size list, the category pre-selects sizes on Add product, existing products keep their sizes, a size is never deleted and a used size can't be taken off a product, at least one size per product, order by position in Settings.
+- D-36 (2026-11-13): INV-17 (per-unit QR codes) is split: INV-31 ("Every move joins its start's batch") takes the "every move joins"
+  rule, the "no units left" ticket refusal and the Progress card's "Split from …" / start-line display, built and accepted first
+  because it changes INV-5's behaviour app-wide; INV-17 keeps the unit codes themselves. INV-17's work also moves ahead of INV-27 in
+  the queue. Order: INV-31, INV-17, INV-27, INV-9, INV-7.
 - INV-21 is done (accepted 2026-11-13; code `3393a0b`, docs `f8155da`). Still owed once Docker is up: the PostgreSQL parity run and `php artisan migrate` on the dev database.
 - D-35 (2026-11-13): after the review fixes, a product with only some colours lacking a cost keeps its cost and margin ranges for the costed colours plus one "No unit cost yet. Add … to …." line per missing colour; the Products list is unchanged; more leftovers join INV-28.
 - D-34 (2026-11-13): the acceptance review of the delivered INV-21 decided, all recommended options: cards corrected (colour order, "Material created.", "In stock", product named in the Add-colour texts, "No unit cost yet. Add Light wash to Denim 12oz.", focus, button name, small wording); a fifth touch joins INV-26; the designer's other findings wait as INV-28.
