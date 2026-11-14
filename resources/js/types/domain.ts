@@ -1095,6 +1095,8 @@ export type ProgressProductCard = {
     rows: ProgressRow[]; // colours in list order, sizes in size order; only what is in production
     total: { by_phase: number[]; in_production: number };
 };
+/** The batch of a start already in a step: the join target of a move there (INV-31). */
+export type BatchJoin = { number: string; units: number }; // "B-0153", 3
 /** One row of a phase's table (a batch): "26 Oct 2026" · "4 days" · B-0146 · … */
 export type ProgressBatch = {
     id: number;
@@ -1107,6 +1109,9 @@ export type ProgressBatch = {
     since: string; // 'YYYY-MM-DD': the day it got to this phase (In cutting: the day it started)
     since_days: number; // 0 = "today", 1 = "1 day", 4 = "4 days"
     on_shelf: number; // its colour and size on the shelf now (for "Indigo M goes from 0 to 4")
+    split_from: string | null; // "B-0147": the batch it was split from; null when it wasn't
+    start_line: string | null; // "Sewing 6 · Finishing 2 · In stock 1 of 9 started"; null when every unit of its start is in one step and none is in stock
+    joins: { forward: BatchJoin | null; back: BatchJoin | null }; // the batch of its start in the next / previous step (forward null at the last phase; back null In cutting)
 };
 /** `?phase=`: the heading "15 units · 3 batches · 2 products · oldest since 26 Oct 2026" and the table "In Sewing". */
 export type ProgressPhaseView = {

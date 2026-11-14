@@ -11,7 +11,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 /**
  * `ProgressBatch` in resources/js/types/domain.ts (INV-5-f, AC-4): one row of a phase's table. Built from `ProgressBook::phase()`.
  *
- * @property array{batch: ProductionBatch, one_size: bool, since_days: int, on_shelf: int} $resource
+ * @property array{batch: ProductionBatch, one_size: bool, since_days: int, on_shelf: int, split_from: string|null, start_line: string|null, joins: array{forward: array{number: string, units: int}|null, back: array{number: string, units: int}|null}} $resource
  */
 final class ProgressBatchResource extends JsonResource
 {
@@ -31,6 +31,9 @@ final class ProgressBatchResource extends JsonResource
             'since' => $batch->phase_since->toDateString(),
             'since_days' => $this->resource['since_days'],
             'on_shelf' => $this->resource['on_shelf'],
+            'split_from' => $this->resource['split_from'],
+            'start_line' => $this->resource['start_line'],
+            'joins' => $this->resource['joins'],
         ];
     }
 }

@@ -153,9 +153,10 @@ final readonly class ProgressBook
 
     /**
      * The view of one phase (AC-4): its batches, oldest first (the day they got there, then the batch), 25 a page, each with "days
-     * since" and what its colour and size has on the shelf; and the heading's figures.
+     * since" and what its colour and size has on the shelf; and the heading's figures. Each batch also carries who it was split from,
+     * its start line and the batch of its start in the next and the previous step (INV-31, ADR-0030 section 3).
      *
-     * @return array{units: int, batch_count: int, product_count: int, oldest_since: string|null, batches: LengthAwarePaginator<int, array{batch: ProductionBatch, one_size: bool, since_days: int, on_shelf: int}>}
+     * @return array{units: int, batch_count: int, product_count: int, oldest_since: string|null, batches: LengthAwarePaginator<int, array{batch: ProductionBatch, one_size: bool, since_days: int, on_shelf: int, split_from: string|null, start_line: string|null, joins: array{forward: array{number: string, units: int}|null, back: array{number: string, units: int}|null}}>}
      */
     public function phase(string|int $ref, ?int $product, ?int $colour): array
     {
@@ -166,7 +167,7 @@ final readonly class ProgressBook
             ->first();
 
         $page = $inPhase()
-            ->with(['product', 'colour', 'size'])
+            ->with(['product', 'colour', 'size', 'splitFrom'])
             ->orderBy('phase_since')
             ->orderBy('id')
             ->paginate(self::BATCHES_PER_PAGE)
@@ -176,6 +177,14 @@ final readonly class ProgressBook
         $today = today();
         // One read for the whole page: each batch asks for its product's sizes below.
         $this->productSizes->forProducts(array_map(static fn (ProductionBatch $batch): Product => $batch->product, $page->items()));
+
+        // Where the page's starts are (INV-31): their lines and join targets, each read once for the whole page.
+        $path = ProductionPath::current();
+        $startIds = array_values(array_unique(array_map(static fn (ProductionBatch $batch): int => (int) $batch->start_id, $page->items())));
+        $lines = StartLines::for($startIds, $path);
+        $targets = JoinTarget::inSteps($startIds);
+        $forward = $path->next($ref)['ref'] ?? null;
+        $back = $path->previous($ref)['ref'] ?? null;
 
         return [
             'units' => (int) ($stats->units ?? 0),
@@ -187,6 +196,12 @@ final readonly class ProgressBook
                 'one_size' => $this->productSizes->of($batch->product)->oneSize,
                 'since_days' => (int) $batch->phase_since->diffInDays($today),
                 'on_shelf' => $shelf[$batch->product_id][$batch->colour_id][$batch->size_id] ?? 0,
+                'split_from' => $batch->splitFrom?->label,
+                'start_line' => $lines[(int) $batch->start_id] ?? null,
+                'joins' => [
+                    'forward' => $forward === null ? null : ($targets[(int) $batch->start_id][$forward] ?? null),
+                    'back' => $back === null ? null : ($targets[(int) $batch->start_id][$back] ?? null),
+                ],
             ]),
         ];
     }

@@ -103,7 +103,10 @@ it('shows one phase: its heading and its batches, oldest first, with the days si
             ['B-0146', 'Denim Jeans 5-pocket', 'Indigo', 'S', 5, '2026-10-26', 4, 0],
             ['B-0147', 'Denim Jacket', 'Indigo', 'S', 4, '2026-10-27', 3, 2],
             ['B-0149', 'Denim Jacket', 'Indigo', 'M', 6, '2026-10-28', 2, 0],
-        ]);
+        ])
+        // INV-31: batches that are each their own start have no split, no start line and nothing to join (B-0148 is another start).
+        ->and(array_map(fn (array $b): array => [$b['split_from'], $b['start_line'], $b['joins']], $view['batches']['data']))
+        ->each->toBe([null, null, ['forward' => null, 'back' => null]]);
 
     $cutting = data_get(progressProps($this, ['phase' => 'cutting']), 'phase_view');
     expect($cutting['previous'])->toBeNull()
