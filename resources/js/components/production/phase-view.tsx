@@ -12,6 +12,11 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { useAppSettings } from '@/hooks/use-app-settings';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { formatCount, formatDate } from '@/lib/format';
@@ -175,6 +180,60 @@ function ProductCell({ batch }: { batch: ProgressBatch }) {
     );
 }
 
+/**
+ * "Split from B-0147" and the grey start line the server wrote (INV-31, AC-3).
+ * Table cell: under the batch number, the start line two lines at most, whole
+ * text in a tooltip that opens on hover and on keyboard focus. Phone card
+ * (`phone`): two full-width rows the parent places, never clamped.
+ */
+function StartNotes({
+    batch,
+    phone = false,
+}: {
+    batch: ProgressBatch;
+    phone?: boolean;
+}) {
+    if (!batch.split_from && !batch.start_line) {
+        return null;
+    }
+
+    if (phone) {
+        return (
+            <>
+                {batch.split_from && (
+                    <p className="text-xs text-muted-foreground">
+                        Split from {batch.split_from}
+                    </p>
+                )}
+                {batch.start_line && (
+                    <p className="text-xs text-muted-foreground">
+                        {batch.start_line}
+                    </p>
+                )}
+            </>
+        );
+    }
+
+    return (
+        <div className="mt-0.5 max-w-56 font-sans text-xs font-normal text-muted-foreground">
+            {batch.split_from && <p>Split from {batch.split_from}</p>}
+            {batch.start_line && (
+                <Tooltip>
+                    <TooltipTrigger asChild>
+                        <p
+                            tabIndex={0}
+                            className="line-clamp-2 rounded-sm focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+                        >
+                            {batch.start_line}
+                        </p>
+                    </TooltipTrigger>
+                    <TooltipContent>{batch.start_line}</TooltipContent>
+                </Tooltip>
+            )}
+        </div>
+    );
+}
+
 function VariantCell({ batch }: { batch: ProgressBatch }) {
     return (
         <span className="inline-flex items-center gap-1">
@@ -250,6 +309,7 @@ export function PhaseView({
                             {formatCount(batch.units, locale)}{' '}
                             {batch.units === 1 ? 'unit' : 'units'}
                         </p>
+                        <StartNotes batch={batch} phone />
                         <p className="text-sm text-muted-foreground">
                             In {name} since {formatDate(batch.since, locale)} ·{' '}
                             {daysLabel(batch.since_days)}
@@ -314,6 +374,7 @@ export function PhaseView({
                                 </td>
                                 <td className="px-4 py-2 font-mono">
                                     {batch.number}
+                                    <StartNotes batch={batch} />
                                 </td>
                                 <td className="px-4 py-2">
                                     <ProductCell batch={batch} />

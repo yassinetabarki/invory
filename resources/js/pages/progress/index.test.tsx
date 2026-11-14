@@ -1,11 +1,13 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import Progress from '@/pages/progress/index';
 import { colourNamed } from '@/test/fixtures/colours';
 import {
+    b0147,
     b0148,
+    b0149,
     cuttingView,
     finishingView,
     progressProps,
@@ -303,6 +305,72 @@ describe('progress/index, one phase (INV-5, AC-4)', () => {
             method: 'post',
             data: { from_phase: 11, to_phase: 12, units: '4' },
         });
+    });
+
+    it('shows "Split from" and the start line under the batch number in the table and as rows after the units on a phone card, nothing when neither is set (INV-31, AC-3)', async () => {
+        const startLine = 'Sewing 7 · Finishing 3 of 10 started';
+        const props: Partial<ProgressIndexProps> = {
+            filters: { phase: sewing.phase, product: null, colour: null },
+            products: null,
+            phase_view: {
+                ...sewingView,
+                batches: {
+                    ...sewingView.batches,
+                    data: [
+                        {
+                            ...b0147,
+                            split_from: 'B-0145',
+                            start_line: startLine,
+                        },
+                        b0149,
+                    ],
+                },
+            },
+        };
+
+        // Phone: each its own row of the card, after the units and before "In Sewing since …", not beside the number.
+        device.mobile = true;
+        const phone = renderPage(props);
+        const card = within(
+            within(
+                screen.getByRole('list', { name: 'In Sewing' }),
+            ).getAllByRole('listitem')[0],
+        );
+        const split = card.getByText('Split from B-0145');
+        const line = card.getByText(startLine);
+        const units = card.getByText(/^\d+ units?$/);
+        const since = card.getByText(/^In Sewing since/);
+        const after = Node.DOCUMENT_POSITION_FOLLOWING;
+        expect(units.compareDocumentPosition(split) & after).toBeTruthy();
+        expect(split.compareDocumentPosition(line) & after).toBeTruthy();
+        expect(line.compareDocumentPosition(since) & after).toBeTruthy();
+        expect(card.getByText('B-0147').parentElement).not.toContainElement(
+            split,
+        );
+        expect(split.tagName).toBe('P');
+        expect(line.tagName).toBe('P');
+        expect(line).not.toHaveClass('line-clamp-2');
+        phone.unmount();
+        device.mobile = false;
+
+        // Desktop: under the number, the start line clamped, its tip reachable by keyboard.
+        renderPage(props);
+        const table = screen.getByRole('table', { name: 'In Sewing' });
+        const row = within(within(table).getByRole('row', { name: /B-0147/ }));
+        expect(row.getByText('Split from B-0145')).toBeInTheDocument();
+        const clamped = row.getByText(startLine);
+        expect(clamped).toHaveClass('line-clamp-2');
+        expect(clamped).not.toHaveAttribute('title');
+        expect(clamped).toHaveAttribute('tabindex', '0');
+
+        act(() => clamped.focus());
+        expect(await screen.findByRole('tooltip')).toHaveTextContent(startLine);
+
+        const plain = within(
+            within(table).getByRole('row', { name: /B-0149/ }),
+        );
+        expect(plain.queryByText(/Split from/)).not.toBeInTheDocument();
+        expect(plain.queryByText(/started/)).not.toBeInTheDocument();
     });
 
     it('offers Move back and, In cutting, Undo batch in the "⋯" menu', async () => {

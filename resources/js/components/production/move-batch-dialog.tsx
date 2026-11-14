@@ -1,8 +1,9 @@
 import { useForm } from '@inertiajs/react';
 import { useId } from 'react';
 import type { FormEvent } from 'react';
-import { variantName } from '@/components/production/batch-names';
+import { moveNote, variantName } from '@/components/production/batch-names';
 import { FormField } from '@/components/materials/form-field';
+import { Callout } from '@/components/shared/callout';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -99,6 +100,16 @@ function MoveForm({
     // The shelf now plus the units typed, as the restock page adds its typed counts; whole units only.
     const adding = typedUnits(data.units) ?? batch.units;
     const variant = variantName(batch);
+    // INV-31: what the move will do with the units typed (null for Put in stock).
+    const note = stocking
+        ? null
+        : moveNote({
+              batch,
+              typed: data.units,
+              stepName: to.name,
+              join: target.back ? batch.joins.back : batch.joins.forward,
+              locale,
+          });
 
     return (
         <form noValidate onSubmit={submit} className="flex flex-col gap-4">
@@ -121,6 +132,16 @@ function MoveForm({
                     />
                 )}
             </FormField>
+
+            {/* Always in the DOM, so a screen reader announces each new note; the Callout is only the visible copy. */}
+            <p role="status" className="sr-only">
+                {note}
+            </p>
+            {note && (
+                <div aria-hidden="true">
+                    <Callout tone="info">{note}</Callout>
+                </div>
+            )}
 
             {stocking && (
                 <p className="text-sm text-muted-foreground">
