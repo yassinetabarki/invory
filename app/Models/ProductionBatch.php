@@ -34,6 +34,9 @@ use Illuminate\Support\Str;
  * @property int $size_id
  * @property int $production_cut_id The Start batch whose materials it holds.
  * @property int|null $split_from_id The batch it was split from.
+ * @property int|null $start_id The first batch of its start (itself for a batch made by Start batch, a split's parent's start; INV-31,
+ *                              ADR-0030). Made on create, never mass-assignable; null only for an instant while the batch is inserted.
+ * @property int|null $joined_into_id The batch its units were added to, once it is `joined`. Never mass-assignable.
  * @property int $units What it holds now, 1 to 1,000,000.
  * @property ProductionBatchStatus $status
  * @property int|null $phase_id Null = In cutting while in production; null again once it left Progress.
@@ -65,6 +68,10 @@ class ProductionBatch extends Model
     /**
      * Every batch gets its own ticket code when it is made: by Start batch, by a split and by the factories. A split is a replicate of
      * its parent, so {@see MoveBatch} leaves the parent's code out of it.
+     *
+     * Every batch also has a start (INV-31): one that isn't given its start (Start batch, the factories) is its own. A split is a replicate
+     * of its parent and so already carries the parent's. The batch's own id exists only after the insert, so the start is written right
+     * after it (inside the writer's transaction) without saving the model again.
      */
     protected static function booted(): void
     {
@@ -72,6 +79,14 @@ class ProductionBatch extends Model
             // Read raw: before the first save the code may not be set yet.
             if (! filled($batch->getAttribute('ticket_code'))) {
                 $batch->ticket_code = self::newTicketCode();
+            }
+        });
+
+        static::created(static function (ProductionBatch $batch): void {
+            if ($batch->start_id === null) {
+                $batch->newModelQuery()->whereKey($batch->id)->toBase()->update(['start_id' => $batch->id]);
+                $batch->setAttribute('start_id', $batch->id);
+                $batch->syncOriginalAttribute('start_id');
             }
         });
     }
@@ -156,6 +171,26 @@ class ProductionBatch extends Model
     public function splitFrom(): BelongsTo
     {
         return $this->belongsTo(self::class, 'split_from_id');
+    }
+
+    /**
+     * The first batch of this batch's start (itself for a batch made by Start batch).
+     *
+     * @return BelongsTo<self, $this>
+     */
+    public function start(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'start_id');
+    }
+
+    /**
+     * The batch the units of a joined batch were added to.
+     *
+     * @return BelongsTo<self, $this>
+     */
+    public function joinedInto(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'joined_into_id');
     }
 
     /** @return HasMany<ProductionBatchMove, $this> */

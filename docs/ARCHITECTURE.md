@@ -460,7 +460,9 @@ cuts → materials in ascending id.
 | `production_batches`.number                      | unsigned integer               | unique (workshop, number), from `production_counters.last_batch_number`                  |
 | `production_batches`.product, colour, size       | FK, `restrictOnDelete`         | one variant; products are soft-deleted                                                   |
 | `production_batches`.production_cut_id           | FK → production_cuts           | the start whose materials it holds; `split_from_id` → the batch it was split from        |
-| `production_batches`.units, status               | unsigned int, string(16)       | 1 … 1,000,000; `in_production` · `in_stock` · `undone` (CHECKs on PostgreSQL)            |
+| `production_batches`.units, status               | unsigned int, string(16)       | 1 … 1,000,000; `in_production` · `in_stock` · `undone` · `joined` (CHECKs on PostgreSQL) |
+| `production_batches`.start_id                    | FK → production_batches        | INV-31 ([ADR-0030](adr/0030-starts-and-joining-moves.md)): the first batch of its start (itself for a batch made by Start batch); never changes |
+| `production_batches`.joined_into_id              | FK → production_batches null   | INV-31: the batch its last units joined (status `joined`, no phase, its last count kept)  |
 | `production_batches`.phase_id, phase_since       | FK → production_phases, date   | null = In cutting while in production, null again once it leaves Progress                |
 | `production_batches`.product_restock_id          | FK → product_restocks nullable | the restock its last Put in stock wrote                                                  |
 | `production_batch_moves`                         | kind, units, from/to labels    | start · forward · back · stock · undo, with the phase names as text                      |
@@ -475,6 +477,10 @@ Since INV-16 every Start batch writes one `production_cut_variants` row per colo
 (`CuttingCalculator::takeVariants()`: the exact total is checked against stock, rounded once per material). Undo batch reads a cut's
 variant rows as groups (`giveBackFromGroup()`: `held = round4(Σ r_u × per_unit)`, the batch's group losing k); a cut made before INV-16
 has none and is read as one group, which returns exactly what it always did. No old row is rewritten.
+Since INV-31 ([ADR-0030](adr/0030-starts-and-joining-moves.md)) a start never has two batches in one step: `MoveBatch` (window moves
+and ticket scans) asks `JoinTarget` for the in-production batch of the same start in the step moved to (lowest number) and adds the
+units to it; a batch emptied that way becomes `joined`. Only without a target does a move split as before. `StartLines` writes the
+Progress start line from one grouped query per page (units per step, the Stock entries, the Start entry).
 
 ### `stock_movements` (S-16-BE, material history)
 | Column | Type | Rules |

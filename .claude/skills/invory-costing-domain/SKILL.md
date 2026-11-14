@@ -46,6 +46,8 @@ If a rule here is wrong or incomplete, stop and ask the tech-lead to update it (
 | Production phase | One of the workshop's own phases between In cutting and Put in stock (0 to 6, in order, a name of up to 24 characters, unique ignoring capitals). In cutting and Put in stock are always there and have no row. A phase that holds units keeps its place and can't be removed (INV-5, ADR-0023) | `ProductionPhase` / `production_phases` |
 | Batch | Units of one product in one colour and one size, made together for the shelf, numbered per workshop ("B-0147", never reused). In production it is In cutting or in one phase, since a day; it moves one phase at a time, and moving part of it splits off a new batch. Put in stock (all its units) or Undo batch (only In cutting) ends it. Never tied to an order (INV-5, ADR-0023) | `ProductionBatch` / `production_batches`, `ProductionBatchStatus` |
 | Production cut | What one Start batch took out of stock for all its batches, per material, like a Cut of an order line; Undo batch gives back from it (INV-5, ADR-0023) | `ProductionCut` / `production_cuts` |
+| Start | One batch as Start batch made it, with every batch its units were later split into: one product, colour, size and cut (INV-31, ADR-0030) | `production_batches.start_id` |
+| Join | Units moved into a step where a batch of their start already is are added to it, which keeps its number; a batch emptied that way is `joined` and leaves Progress (INV-31, ADR-0030) | `joined_into_id`, `ProductionBatchStatus::Joined` |
 | Order line size | One size of an order line: the units ordered in that size and its stage counts (In cutting, Ready to ship, Shipped; To start derived). Only sizes ordered have one. The line's quantity and stage counts are the sums of its sizes. A line recorded before sizes holds one "One size" row (S-60, S-61, ADR-0016) | `OrderLineSize` / `order_line_sizes`, `OrderLineSizeMode` |
 | Size | One size of the workshop's list ("S", "36", "One size"): a name (at most 12 characters, unique in the workshop ignoring capitals) and a position. Never removed; renamed and moved in Settings › Sizes. Listed by position, then creation order. Every workshop starts with 19: XS, S, M, L, XL, XXL, XXXL, 36 … 46, One size, at 10, 20 … 190 (INV-18, ADR-0028) | `Size` / `sizes` |
 | One size | The one size of each workshop flagged `is_one_size`, whatever its name: a product that has it has no other size, no size in its variant SKU and one field per colour | `sizes.is_one_size` |
@@ -336,6 +338,30 @@ Cuts made before INV-16 hold the same per-unit amount for every variant, so thei
 Worked example (Denim Jacket, 900 buttons): Indigo M 6 and Indigo L 10 = 16 units take 31.68 m Denim 12oz Indigo, 128 pc Metal shank
 button 17mm, 2,016 m Polyester thread and 16 pc Woven brand label as one production cut; B-0153 (6) and B-0154 (10) start In cutting;
 "Can produce now" goes from 112 to 96 (⌊772 / 8⌋). Undoing a 4-unit batch In cutting gives back 7.92 m, 32 pc, 504 m and 4 pc.
+
+### Starts and joining moves (added 2026-11-14, INV-31, ADR-0030)
+
+```
+start(b)               = the first batch of b's start (b itself for a batch made by Start batch)      stored: production_batches.start_id
+target(s, step)        = the in-production batch of start s in step with the lowest number (other than the batch moved), or none
+move(b, n, step)       : target t → t.units += n, t keeps its number and its "since" day; b.units −= n;
+                         b `joined` (joined_into_id = t, no phase, its last count kept) when all its units moved
+                         no target → as before (whole: b changes step and keeps its number; part: a new batch split from b)
+started(s)             = units of s's `start` entry
+placed(s, step)        = units of s's batches in production in that step
+in_stock(s)            = Σ units of the `stock` entries of s's batches          (an Undo restock doesn't lower it)
+start_line(s)          = placed(s, step) for each step holding units, in path order, then "In stock in_stock(s)", "of started(s) started";
+                         none when every unit is in one step and in_stock(s) = 0          ("Sewing 6 · Finishing 2 · In stock 1 of 9 started")
+```
+- Put in stock never joins. Batches already side by side are not merged: the next move joins the lower number.
+- Joins never touch materials or the shelf. Undo batch is unchanged: a joined In cutting batch gives back for all the units it holds
+  (every batch of a start shares one product, colour, size and cut). Undone units are in no step but stay in "of N started".
+- The ticket of a `joined` batch follows `joined_into_id` to the batch holding its units: "B-0149 has no units left: they joined batch
+  B-0153. Scan the ticket of B-0153 instead."; when that batch was put in stock, its stock sentence with its date.
+
+Worked example: B-0149 (6, Sewing) and B-0153 (3, Finishing, split from B-0149). Moving 2 of B-0149 to Finishing: B-0153 holds 5, B-0149
+4, no new batch; "2 units of Denim Jacket · Indigo M moved to Finishing and joined batch B-0153." Moving all 6 instead: B-0153 holds 9,
+B-0149 is joined. Putting 1 of B-0153's 3 in stock: "Sewing 6 · Finishing 2 · In stock 1 of 9 started".
 
 ### Orders list: open orders and their totals (added 2026-10-21, S-50)
 
@@ -757,3 +783,5 @@ gives back 22.0000 m to Indigo, nothing to Black. Keeping Indigo's cost for ever
   (`material_colours`), `stock_movements.colour_id` / `entry_group`, `production_cut_materials.colour_id`,
   `App\Actions\Materials\MaterialStockWriter` (the only writer of a material's quantities and costs), `StockLedgerVerifier` per colour,
   `VariantLine`'s colour stock and `BomLine::$stockColourId`.
+- Added 2026-11-14 (INV-31, ADR-0030): `production_batches.start_id` / `joined_into_id`, `ProductionBatchStatus::Joined`,
+  `App\Services\Production\JoinTarget` (the join target of a move), `App\Services\Production\StartLines` (the start line).
