@@ -1,6 +1,6 @@
 # Invory — project status report
 
-> Owner: **product-owner** (updated at every phase boundary and after every accepted story) · Report date: **2026-11-09**
+> Owner: **product-owner** (updated at every phase boundary and after every accepted story) · Report date: **2026-11-14**
 > Sources: every plan in [docs/plans/](plans/README.md), the [backlog archive](archive/backlog-2026-10-14.md) and `git log` on `main`.
 > Gate results: run by the main session on 2026-10-14 for this first report. Later updates quote the tech-lead's latest delivery report
 > (the product-owner never runs gates).
@@ -49,8 +49,14 @@ quantities can't be taken off. Quality per the tech-lead's delivery report of 20
 passed, Vitest 1,573, PostgreSQL parity 3,167, `types:check` at its known 21-error baseline (INV-20), load test within budget; no
 browser check was done. **INV-21 "Material stock per colour" is `Done`** (accepted 2026-11-13, one code commit `3393a0b`, docs `f8155da`; see §2):
 a material keeps one stock or a stock per colour, with an optional cost per colour, and Can produce now, Start batch and Undo batch,
-Restock, the history, the Inventory value and the dashboard follow each colour. **Next (D-33):** INV-27 "Live production screen" (UI card `Approved` 2026-11-12, development card `Draft`), then INV-17 "Per-unit QR codes" (UI card `Approved` and development card `Ready`, both 2026-11-06, D-28),
-then INV-9 "Print barcode labels" (card `Ready`), then INV-7.
+Restock, the history, the Inventory value and the dashboard follow each colour. **INV-31 "Every move joins its start's batch" is
+`Done`** (accepted 2026-11-14 after the ui-ux-designer's review, one small fix round inside the card, and your click-through; code
+`88ad89a`, `0cc198a`, `2a7da95`, `eb40a9f`): a move into a phase now joins the batch already there for the same start instead of
+always making a new one; the Progress card shows **Split from …** and a start line; a ticket of a batch whose units all moved on
+names the batch that holds them now. **Still owed once Docker is up:** `composer test:pgsql` (untested PostgreSQL-only composite
+keys and a CHECK swap) and `php artisan migrate` on the dev database `laravel` (never run by an agent). **Next (D-36):** INV-17
+"Per-unit QR codes" (UI card `Approved` and development card `Planned`, steps e–p approved 2026-11-14), then INV-27 "Live production
+screen" (UI card `Approved` 2026-11-12, development card `Draft`), then INV-9 "Print barcode labels" (card `Ready`), then INV-7.
 **Phase 5: Customer orders** (started 2026-10-15, D-12; on hold since 2026-10-24). **Done:** S-48 (accepted 2026-10-15), and **F-41, S-49
 and S-53** (accepted 2026-10-21 after your one click-through; built in one build and landed on `main` together, `e99615e` … `8ab9df8`,
 closing docs `f803cb1`), **S-50** (accepted 2026-10-22; `ba0a0cd`, `74f05a8`, `a23a5d7`, merged in `0270014`), **S-58**
@@ -72,6 +78,22 @@ Phases 6, 7 and 8 are on hold too (D-20).
 ---
 
 ## 2. Decisions needed from you
+
+**Done on 2026-11-14: INV-31 "Every move joins its start's batch" accepted.** You ran the click-through and accepted it; it landed
+as four commits on `main`: `88ad89a` (INV-31-a, starts and joined batches in the database), `0cc198a` (INV-31-b, every move joins its
+start's batch), `2a7da95` (INV-31-c, what Progress tells of a start), `eb40a9f` (INV-31-d, split from, start line and join note on
+Progress). All three criteria are ticked on the card. Before acceptance, the ui-ux-designer's review of the delivered screens against
+the INV-17 UI card found three should-fix gaps (no blockers), fixed in one more small round inside INV-31 rather than carried into
+INV-17: the Move window's join/split note now has a screen-reader live region; the Progress start line's full text is reachable by
+keyboard (the app's own Tooltip, not a hover-only native title); the phone card's **Split from …** and start line are full-width
+rows, matching the approved board, instead of a squeezed block beside the batch number (AC-3 reworded by one line for this). Quality
+per the tech-lead's delivery report: composer test 3,279 (3,178 passed, 101 PostgreSQL-only skipped), Vitest 1,611 (138 files),
+`npm run check` and `npm run build` green, `types:check` at its known 21-error baseline (INV-20), none in INV-31 files. **Still open
+(owed once Docker is up):** (1) `composer test:pgsql`, the PostgreSQL parity run, has not been run on this code (Docker was down for
+the whole build) — this migration adds PostgreSQL-only composite keys and a CHECK-constraint swap, so this is a real gap, not a
+formality; (2) `php artisan migrate` has not been run on the dev database `laravel` (never seeded or reset, never run by an agent).
+**Logged, optional:** one test-coverage gap the tech-lead flagged — a joined batch's ticket whose holder was later undone isn't
+covered by a test; the tech-lead's call whether it is worth a `TECH-DEBT.md` entry. Next: `INV-17`, then `INV-27`, `INV-9`, `INV-7`.
 
 **Done on 2026-11-13: INV-21 "Material stock per colour" accepted.** You accepted it after the designer's review and the re-check;
 it landed as one code commit, `3393a0b` (feat(materials): stock and cost per colour of a material), and one docs commit, `f8155da`,
@@ -435,6 +457,7 @@ a PostgreSQL parity suite (last green: 2 604 of 2 604 on 2026-10-31, during INV-
 | **Colour × size variants** | INV-15 work tickets and the Scan page (M, 7 steps; D-25) | 2026-11-03 (card `a523494`, Technical work `ae2716d`; INV-15-a `967dcf4`, AC-7 `d876d37`, AC-3 to AC-6 `7af351d`, AC-1/AC-2 `adea45b`; on branch `PI-DEV`, not merged to `main`, not pushed) | ✅ Done, accepted by the human 2026-11-03 (AC-1 to AC-7). Built in this session without the separate agents. Gates: `composer test` (3,046 tests), screen tests (1,514), lint, type check, build, and the PostgreSQL parity suite (3,044 of 3,044, then the scan tests 34 of 34) green. Not run: the browser golden path. New dependencies: `bacon/bacon-qr-code` (already installed), `barcode-detector` and `zxing-wasm` (the camera's QR reader, Scan page only). Run `php artisan migrate` on the dev database (two migrations) |
 | **Colour × size variants** | INV-13 search products, order lines per colour and size (M, 8 steps; D-26) | 2026-11-03 (card `f07ef4e`, Technical work `7bf05bb`; `39647ce`; on branch `PI-DEV`, not merged to `main`, not pushed) | ✅ Done, accepted by the human 2026-11-03 (AC-1 to AC-7). Built in this session without the separate agents. Gates: `composer test` (3,079 tests), screen tests (1,513), lint, type check, build, and the PostgreSQL parity suite (3,079 of 3,079). |
 | **Colour × size variants** | INV-14 order tracker, orders served from the shelf (L, 8 steps; D-26) | 2026-11-03 (card `432731b`, Technical work `753c611`; `7af1a63`; on branch `PI-DEV`, not merged to `main`, not pushed) | ✅ Done, accepted by the human 2026-11-03 (AC-1 to AC-7). Built in this session without the separate agents. Gates: `composer test` (2,989 tests), screen tests (1,455), lint, type check, build, and the PostgreSQL parity suite (2,989 of 2,989). |
+| **Colour × size variants** | INV-31 every move joins its start's batch (M, 4 steps a–d, carved out of INV-17, D-36) | 2026-11-14 (card `Planned`→`Done`; INV-31-a `88ad89a`, -b `0cc198a`, -c `2a7da95`, -d `eb40a9f`; on `main`) | ✅ Done, accepted by the human 2026-11-14 after the ui-ux-designer's review (3 should-fix, fixed in one small round) and the click-through. Gates: `composer test` (3,279: 3,178 passed, 101 PostgreSQL-only skipped), Vitest 1,611 (138 files), lint, build green, `types:check` at its known 21-error baseline (INV-20). **Not run:** `composer test:pgsql` (Docker was down) — owed once Docker is up, along with `php artisan migrate` on the dev database `laravel`. One test-coverage gap logged (a joined batch's ticket whose holder was later undone), optional tech-debt follow-up. `INV-17` is next |
 
 All phase branches (`phase/1-materials`, `phase/2-ui-first-preview`, `phase/3-performance-spa-data`, `fix/rl-02-product-show-loading`,
 `worktree-fix-hover-prefetch-bug`) are fully merged into `main`. They and the worktree under `.claude/worktrees/` can be deleted (human decision D-6).
@@ -492,8 +515,11 @@ All phase branches (`phase/1-materials`, `phase/2-ui-first-preview`, `phase/3-pe
 3. Done: orders per colour and size was settled and built within INV-5/INV-13.
 4. Done 2026-10-31: INV-2's development card (stock per colour and size) was built and accepted, with the rule "a colour with stock
    can't be taken off a product". INV-8 was built and accepted on 2026-11-01. **INV-3 is `Done`** (2026-11-06); `INV-18` (sizes
-   per product, D-29) is `Done` (2026-11-07, `e069997`); INV-16 is `Done` (2026-11-09, `e01b2ea`, accepted without a click-through); INV-21 (material stock per colour) is `Done` (2026-11-13, `3393a0b`); next is INV-27 (live production screen; UI card `Approved` 2026-11-12), then INV-17 (UI card `Approved` and development card `Ready`, both 2026-11-06, D-28; Technical work when its turn comes),
-   then INV-9 (card `Ready`), then INV-7.
+   per product, D-29) is `Done` (2026-11-07, `e069997`); INV-16 is `Done` (2026-11-09, `e01b2ea`, accepted without a click-through); INV-21 (material stock per colour) is `Done` (2026-11-13, `3393a0b`); **INV-31 (every move joins its start's batch) is `Done`**
+   (2026-11-14, `88ad89a` … `eb40a9f`, accepted after a click-through); next is INV-17 (per-unit QR codes; UI card `Approved`,
+   development card `Planned`, steps e–p approved 2026-11-14), then INV-27 (live production screen; UI card `Approved` 2026-11-12),
+   then INV-9 (card `Ready`), then INV-7. `composer test:pgsql` and `php artisan migrate` on `laravel` are still owed for both INV-21
+   and INV-31 once Docker is up.
 5. Product-owner, at the next grooming: INV-7 (bigger tap targets on the Settings pages, a Could) gets its card when you ask.
 6. Done 2026-10-24: the process documents describe the new way of working (UI card, then development card, INV IDs; `e2be378`).
 7. Product-owner: before any on-hold story resumes, check its card against the new product model (R-21).

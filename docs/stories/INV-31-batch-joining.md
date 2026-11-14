@@ -5,7 +5,7 @@ type: feature
 phase: Colour × size variants
 priority: Should
 size: M
-status: Planned
+status: Done
 created: 2026-11-13
 tags:
   - story
@@ -51,7 +51,8 @@ number is B-0155):
 
 B-0153 was split from B-0149 on 5 Nov 2026.
 
-- [ ] **AC-1 · A move joins a batch of the same start already in the phase.** A start never has two batches in the same phase.
+- [x] **AC-1 · A move joins a batch of the same start already in the phase.** ✅ 2026-11-14 · 88ad89a, 0cc198a, 2a7da95, eb40a9f
+  A start never has two batches in the same phase.
   Units moving there by a ticket scan, or by **Move to …** / **Move back to …** on Progress, **join** the batch already there, which
   keeps its number; only when nothing of the start is in that phase do the units become a batch of their own, as today.
   - **Moving to Finishing on B-0149 (6 units in Sewing), typing 2 units:** the window shows a new grey-blue note, where today it shows
@@ -74,12 +75,16 @@ B-0153 was split from B-0149 on 5 Nov 2026.
   - **The All phases view** counts units the same way whichever paper moved them, and a joined batch counts as one batch in "units
     in N batches".
 
-- [ ] **AC-2 · A ticket's units have all moved on.** Scanning B-0149's ticket after its 6 units have all joined B-0153 refuses the
+- [x] **AC-2 · A ticket's units have all moved on.** ✅ 2026-11-14 · 88ad89a, 0cc198a
+  Scanning B-0149's ticket after its 6 units have all joined B-0153 refuses the
   move: "B-0149 has no units left: they joined batch B-0153. Scan the ticket of B-0153 instead." If B-0153's units have since all
   been put in stock, the message instead reads "B-0149 was put in stock on 6 Nov 2026. Nothing left to do." (following the chain to
   wherever the units ended up, however many batches it passed through).
 
-- [ ] **AC-3 · Progress shows where a start's units are.** A batch card on Progress (and its phone card) shows, under its number:
+- [x] **AC-3 · Progress shows where a start's units are.** ✅ 2026-11-14 · 2a7da95, eb40a9f
+  A batch card on Progress (and its phone card) shows, under its number:
+  On the phone card, **Split from …** and the start line are each a full-width row, as its board shows, never squeezed beside the
+  batch number.
   - **Split from …**, when the batch was split off another: B-0155, split from B-0147, shows "Split from B-0147" (already true of
     the printed ticket since INV-15; this adds it to the Progress card too).
   - A grey **start line**, when a start's units are not all in one place (spread over more than one phase, or partly put in stock
@@ -98,7 +103,7 @@ B-0153 was split from B-0149 on 5 Nov 2026.
 
 ## Technical work
 > [!warning] Complex · CRITICAL · backend + frontend · 4 commits
-> Tech-lead · 2026-11-13 · approved 2026-11-14
+> Tech-lead · 2026-11-13 · approved 2026-11-14 · delivered 2026-11-14
 > Why complex: changes how every move of INV-5 works, adds a column and a batch status to production (a migration with a backfill),
 > and changes the data the Progress page receives. Size: about **1,080 lines** of production code (M). Design record:
 > [ADR-0030](../adr/0030-starts-and-joining-moves.md) (§1 the start, §2 joining, §3 what Progress reads).
@@ -129,7 +134,8 @@ The commits merge in the table's order.
 **Commit:** `feat(production): every batch knows its start, and a batch can be joined (INV-31-a)`
 
 - `production_batches.start_id` (the first batch of the start; itself for a batch made by Start batch), backfilled in the migration by
-  following `split_from_id` in id order, then not null; restrict, indexed with the workshop, status and phase for the join lookup.
+  following `split_from_id` in id order; restrict, indexed with the workshop, status and phase for the join lookup. It stays nullable
+  in the database (a row's own id exists only after its insert): the model writes it right after the insert, in the same transaction.
 - `production_batches.joined_into_id` (nullable, restrict) and the status `joined` (enum case, label, PostgreSQL CHECK); the workshop
   composite keys on PostgreSQL for both new columns.
 - `StartBatch` sets `start_id` on every batch it makes; `MoveBatch`'s split copies it. `ProductionBatch::start()` and `joinedInto()`;

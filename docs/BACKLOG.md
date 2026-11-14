@@ -5,6 +5,18 @@
 > **Phases & Goals:** [ROADMAP.md](ROADMAP.md) · **Progress:** [STATUS.md](STATUS.md)
 
 > [!history] Last Cleaned: 2026-11-09
+> - **INV-31 Done** (accepted by the human 2026-11-14 after the click-through; code `88ad89a` (a) · `0cc198a` (b) · `2a7da95` (c) ·
+>   `eb40a9f` (d)). A move into a phase now joins the batch already there for the same start instead of always making a new one; the
+>   batch card on Progress shows **Split from …** and a start line; a ticket of a batch whose units all moved on names the batch that
+>   holds them now. It left the open list. **Still owed once Docker is up:** `composer test:pgsql` (untested PostgreSQL-only composite
+>   keys and CHECK swap) and `php artisan migrate` on the dev database `laravel` (never run by an agent). **Logged, optional:** one
+>   test-coverage gap (a joined batch's ticket whose holder was later undone) the tech-lead may want in `TECH-DEBT.md`. **`INV-17` is
+>   next.**
+> - **Added 2026-11-14 (product-owner + ui-ux-designer, INV-31 delivery review):** the screen-reader live region on the Move window's
+>   join/split note and the keyboard reachability of the Progress start line's full text (both first raised by the tech-lead) are
+>   fixed inside `INV-31` itself, in one more small round, together with a phone-layout fix (the start line and "Split from …" become
+>   full-width rows at 375 px, matching the approved board, instead of a squeezed top-right block) — not carried as separate backlog
+>   items.
 > - **Added 2026-11-14 (D-37):** the human approved the tech-lead's Technical work for both `INV-31` and `INV-17` (steps e–p). Both
 >   cards move to **`Planned`**. Next: the tech-lead dispatches `INV-31`'s build first, then `INV-17`'s.
 > - **Added 2026-11-13 (D-36):** `INV-17` (Per-unit QR codes) is split in two. **`INV-31`** ("Every move joins its start's batch") carries
@@ -92,7 +104,8 @@
 - **Card:** Full story cards (story, AC with examples, visual scope, out of scope, questions) live in `docs/stories/<id>-<slug>.md`. This backlog displays the short version.
 - **IDs & History:**
   - Everything new since **2026-10-24 (D-20, D-21)** is numbered **INV-n** (including technical items without UI cards). Next free ID: **INV-32**.
-  - `INV-31`: Every move joins its start's batch — carved out of `INV-17` (steps a–d of its Technical work), because it changes how
+  - `INV-31`: Every move joins its start's batch — **Done** 2026-11-14 (`88ad89a`, `0cc198a`, `2a7da95`, `eb40a9f`; `composer
+    test:pgsql` and the dev-database migration still owed, Docker was down). Carved out of `INV-17` (steps a–d of its Technical work), because it changes how
     every move on Progress behaves app-wide, with or without a QR code. Built and accepted first. Added 2026-11-13 (D-36); development
     card approved 2026-11-13, Technical work approved 2026-11-14 (`Planned`); points at `INV-17`'s approved UI card rather than one of
     its own.
@@ -137,7 +150,8 @@
 10. **INV-18** (Sizes chosen per product, managed in Settings) — `#done` *(Accepted 2026-11-07, `e069997`)*
 11. **INV-16** (Material use per colour and size) — `#done` *(Accepted 2026-11-09, `e01b2ea`, without a click-through)*
 12. **INV-21** (Material stock per colour) — `#done` *(Accepted 2026-11-13, `3393a0b`; PostgreSQL parity run and dev-database migration still owed)*
-13. **Next Sequence (D-36):** `INV-31` *(Every move joins its start's batch)* ➔ `INV-17` *(Per-unit QR codes)* ➔ `INV-27` *(Live production screen)* ➔ `INV-9` ➔ `INV-7`
+13. **INV-31** (Every move joins its start's batch) — `#done` *(Accepted 2026-11-14, `88ad89a` · `0cc198a` · `2a7da95` · `eb40a9f`; PostgreSQL parity run and dev-database migration still owed)*
+14. **Next Sequence:** `INV-17` *(Per-unit QR codes)* ➔ `INV-27` *(Live production screen)* ➔ `INV-9` ➔ `INV-7`
 8. **Card Structure:** Each feature receives a UI card first (`INV-n-<slug>-ui.md`), followed by a development card (`INV-n-<slug>.md`).
 9. **Shared UI Cards:** `INV-2`, `INV-8`, and `INV-9` share the same UI card but are accepted individually; so do `INV-5` and `INV-15`.
 10. **Phase 7 Tech Allowance:** `F-43` · `F-46` · `F-52` · `F-53`
@@ -146,7 +160,6 @@
 
 | ID         | What it brings                                               | Type    | Status                        | Priority / Size    |
 | ---------- | ------------------------------------------------------------ | ------- | ----------------------------- | ------------------ |
-| **INV-31** | Every move joins its start's batch (carved out of INV-17)    | Feature | `Planned`                     | Should / M         |
 | **INV-17** | Per-unit QR codes: move units one by one, besides batches    | Feature | `Planned`                     | Should / L         |
 | **INV-27** | Live production screen: a TV board of batches and new orders | Feature | `UI approved` 2026-11-12      | Should / M–L       |
 | **INV-9**  | Print barcode labels                                         | Feature | `Ready`                       | Must / M           |
@@ -261,8 +274,8 @@
   `INV-17` → `INV-27` → `INV-9` → `INV-7`.
 
 #### `INV-31` · Every move joins its start's batch
-- **Type:** Feature | **Priority:** Should | **Size:** M (the tech-lead's steps a–d of its old plan, about 1,080 lines over 4 commits; may be resized) | **Status:** `Planned` (development card approved 2026-11-13; Technical work approved by the human 2026-11-14).
-- **Cards:** [Development card](stories/INV-31-batch-joining.md) (`Planned`) · points at the already-approved [INV-17 UI card](stories/INV-17-per-unit-qr-ui.md) (its screens cover this card's scope too; no new UI card was needed).
+- **Type:** Feature | **Priority:** Should | **Size:** M (the tech-lead's steps a–d, about 1,080 lines planned, ~550 delivered over 4 commits) | **Status:** `Done` (accepted by the human 2026-11-14 after the click-through; code `88ad89a` (a), `0cc198a` (b), `2a7da95` (c), `eb40a9f` (d)). This entry stays until the next clean-up, then moves to the archive.
+- **Cards:** [Development card](stories/INV-31-batch-joining.md) (`Done`) · points at the already-approved [INV-17 UI card](stories/INV-17-per-unit-qr-ui.md) (its screens cover this card's scope too; no new UI card was needed).
 - **Where it comes from:** carved out of `INV-17`'s Technical work on 2026-11-13 (steps INV-17-a to INV-17-d), because it changes how
   every move on Progress behaves app-wide, with or without a QR code, independent of unit codes. Built and accepted on its own first.
 - **What it brings:** units moving into a phase join the batch already there for the same start, instead of always making a new one;
@@ -273,9 +286,18 @@
   codes themselves (steps e–p): the Start batch tick, Print unit codes, the unit label, the unit confirm, refusals and fast scanning.
   One piece of AC-5 stayed in `INV-17` as a new AC-5 of its own (coded units moving lowest numbers first in a window move), since that
   needs unit codes to exist.
-- **Decided by the human (this session, 2026-11-13):** the split, and moving `INV-17`'s work ahead of `INV-27` in the queue. **Order
-  now (D-36):** `INV-31` → `INV-17` → `INV-27` → `INV-9` → `INV-7`.
-- **Next:** `In progress` once the tech-lead dispatches its approved Technical work (steps INV-31-a to INV-31-d).
+- **One extra round before acceptance (2026-11-14):** the ui-ux-designer's and the tech-lead's own review found three should-fix gaps,
+  fixed inside this card rather than carried into `INV-17`: the Move window's join/split note now has a screen-reader live region; the
+  Progress start line's full text is reachable by keyboard (the app's own Tooltip, not a native hover-only title); the phone card's
+  **Split from …** and start line are full-width rows, matching the approved board, instead of a squeezed block beside the batch
+  number (AC-3 reworded by one line for this).
+- **Still owed, not blocking (flagged at acceptance):** `composer test:pgsql` (the PostgreSQL parity run; Docker was down for the whole
+  build — this migration adds PostgreSQL-only composite keys and a CHECK-constraint swap, untested on Postgres) and `php artisan
+  migrate` on the dev database `laravel` (never run by an agent). Both owed once Docker is up. **Also noted:** one small test-coverage
+  gap the tech-lead flagged — a joined batch's ticket whose holder was later undone isn't covered by a test; optional follow-up, the
+  tech-lead's call whether it is worth a `TECH-DEBT.md` entry.
+- **Decided by the human (2026-11-13):** the split, and moving `INV-17`'s work ahead of `INV-27` in the queue. **Order now (D-36):**
+  `INV-31` → `INV-17` → `INV-27` → `INV-9` → `INV-7`. **Carried out:** `INV-31` done 2026-11-14; `INV-17` is next.
 
 #### `INV-17` · Per-unit QR codes: move units one by one, besides batches
 - **Type:** Feature | **Priority:** Should (the human's order, D-28, puts it ahead of the Must `INV-9`) | **Size:** L, now built on top of `INV-31` | **Status:** `Planned` (development card approved by the human 2026-11-06; its Technical work for steps e–p approved 2026-11-14). Trimmed on 2026-11-13 (D-36): it no longer states how a move joins its start's batch, or the Progress card's "Split from …" line and start line — that is `INV-31`, built and accepted first.
@@ -322,8 +344,9 @@
 - **Split decided (2026-11-13, D-36):** the "every move joins" part, the AC-9 "no units left" ticket refusal and the "Split from …"
   / start-line sentences of AC-4 moved to `INV-31`, built and accepted first (see its own entry above); this card's AC-5 now covers
   only coded units moving lowest numbers first. The queue also moved this card ahead of `INV-27`.
-- **Technical work approved 2026-11-14:** both this card's (steps e–p) and `INV-31`'s. **Next:** `In progress` once the tech-lead
-  dispatches them, `INV-31` first (`INV-31` → `INV-17` → `INV-27` → `INV-9` → `INV-7`).
+- **Technical work approved 2026-11-14:** both this card's (steps e–p) and `INV-31`'s. **`INV-31` done and accepted 2026-11-14**
+  (see its own entry above). **Next:** the tech-lead dispatches this card's steps e–p (`INV-31` → `INV-17` → `INV-27` → `INV-9` →
+  `INV-7`).
 
 > [!abstract] Unscheduled Idea
 > **Production for the shelf:** A batch with no attached client moving through production phases, ending with "Put in stock". *(No ID assigned yet.)* Since 2026-11-01 this is no longer an idea apart: it is how Progress works, and it is now `INV-5`'s rewritten card.
