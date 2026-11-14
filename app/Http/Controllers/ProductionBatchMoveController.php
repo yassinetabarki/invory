@@ -25,8 +25,9 @@ final class ProductionBatchMoveController extends Controller
 
         $toast = ['type' => 'success', 'message' => $result['message']];
 
-        // A split (INV-15-b, AC-2): the units moved are on a new batch, with a ticket of its own to print.
-        if ($result['batch']->isNot($batch)) {
+        // A split (INV-15-b, AC-2): the units moved are on a new batch, with a ticket of its own to print. Not a join (INV-31): those
+        // units are on a batch that already has its ticket.
+        if ($result['outcome'] === 'split') {
             $toast['action'] = [
                 'label' => ProductionMessages::printTicket($result['batch']->label),
                 'href' => route('progress.tickets', ['batches' => [$result['batch']->id]], false),

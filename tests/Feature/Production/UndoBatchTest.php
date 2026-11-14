@@ -76,19 +76,22 @@ it('lists what comes back and gives it back: 4 jackets return 7.92 m, 32 pc, 504
         ->and(ProductionCut::query()->sole()->units_returned)->toBe(4);
 });
 
-it('gives back exactly what one start took when its batches are undone one by one, also after a split', function () {
+it('gives back exactly what one start took when its batches are undone one by one, also after a split that joined back', function () {
     $before = undoJacketMaterials();
     // 3 denim per 7 jackets don't divide evenly: the rounding must still add up.
     Product::query()->whereKey($this->jacket->id)->first()->components()->where('material_id', demoMaterial('MAT-DEN-012')->id)->update(['quantity' => '1.3333']);
     [$s, $m] = startJackets($this, ['S' => 3, 'M' => 4]);
 
-    // Split M: 1 unit moves to Sewing and back to In cutting, as a batch of its own.
+    // Split M: 1 unit moves to Sewing and back to In cutting, where it joins M (INV-31): M holds its 4 units again.
     $sewing = ProductionPhase::factory()->create(['name' => 'Sewing', 'position' => 1]);
     actingAs($this->user)->post(route('progress.batches.moves.store', $m), ['from_phase' => 'cutting', 'to_phase' => $sewing->id, 'units' => 1])->assertSessionHasNoErrors();
     $split = ProductionBatch::query()->where('split_from_id', $m->id)->sole();
     actingAs($this->user)->post(route('progress.batches.moves.store', $split), ['from_phase' => $sewing->id, 'to_phase' => 'cutting', 'units' => 1])->assertSessionHasNoErrors();
 
-    foreach ([$m, $split, $s] as $batch) {
+    expect($split->fresh()->status)->toBe(ProductionBatchStatus::Joined)
+        ->and($m->fresh()->units)->toBe(4);
+
+    foreach ([$m, $s] as $batch) {
         actingAs($this->user)->post(route('progress.batches.undo', $batch))->assertSessionHasNoErrors();
     }
 

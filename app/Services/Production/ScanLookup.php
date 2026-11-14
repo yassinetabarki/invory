@@ -69,6 +69,10 @@ final readonly class ScanLookup
             return self::refusal(ScanMessages::undone($batch->label, $batch->undone_at ?? $batch->updated_at));
         }
 
+        if ($batch->status === ProductionBatchStatus::Joined) {
+            return self::refusal($this->joinedRefusal($batch));
+        }
+
         $batch->loadMissing(['product', 'colour', 'size']);
         $path = ProductionPath::current();
         $from = ProductionPath::refOf($batch->phase_id);
@@ -79,6 +83,34 @@ final readonly class ScanLookup
         }
 
         return ['confirm' => $this->confirm($batch, $path, $from, $next), 'refusal' => null];
+    }
+
+    /**
+     * Why a batch whose units all joined another has nothing to move (INV-31, AC-2): follows `joined_into_id` to the batch that holds
+     * the units now. In production it names that batch; put in stock or undone, it says so with that batch's day, under the scanned
+     * batch's number. The chain is short, and each batch is read once in the current workshop (the workshop scope).
+     */
+    public function joinedRefusal(ProductionBatch $batch): string
+    {
+        $holder = $batch;
+        $seen = [$batch->id => true];
+
+        while ($holder->status === ProductionBatchStatus::Joined && $holder->joined_into_id !== null && ! isset($seen[$holder->joined_into_id])) {
+            $next = ProductionBatch::query()->find($holder->joined_into_id);
+
+            if (! $next instanceof ProductionBatch) {
+                break;
+            }
+
+            $seen[$next->id] = true;
+            $holder = $next;
+        }
+
+        return match ($holder->status) {
+            ProductionBatchStatus::InStock => ScanMessages::alreadyInStock($batch->label, $holder->finished_at ?? $holder->updated_at),
+            ProductionBatchStatus::Undone => ScanMessages::undone($batch->label, $holder->undone_at ?? $holder->updated_at),
+            default => ScanMessages::joined($batch->label, $holder->label),
+        };
     }
 
     /**

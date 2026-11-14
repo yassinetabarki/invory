@@ -10,6 +10,7 @@ use App\Models\ProductionCounter;
 use App\Models\User;
 use App\Services\Production\ProductionMessages;
 use App\Services\Production\ProductionPath;
+use App\Services\Production\ScanLookup;
 use App\Services\Production\ScanMessages;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -22,7 +23,7 @@ use Illuminate\Validation\ValidationException;
  */
 final readonly class ScanBatch
 {
-    public function __construct(private MoveBatch $move, private PutBatchInStock $putInStock) {}
+    public function __construct(private MoveBatch $move, private PutBatchInStock $putInStock, private ScanLookup $lookup) {}
 
     /**
      * @param  string|int  $from  the step the confirm showed the batch in: 'cutting' or a phase id
@@ -45,6 +46,11 @@ final readonly class ScanBatch
 
             if ($locked->status === ProductionBatchStatus::Undone) {
                 throw ValidationException::withMessages(['moved' => ScanMessages::undone($locked->label, $locked->undone_at ?? now())]);
+            }
+
+            // Its units joined another batch since the confirm was shown (INV-31): say where they are, as the ticket does.
+            if ($locked->status === ProductionBatchStatus::Joined) {
+                throw ValidationException::withMessages(['moved' => $this->lookup->joinedRefusal($locked)]);
             }
 
             $now = ProductionPath::refOf($locked->phase_id);

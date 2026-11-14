@@ -24,6 +24,12 @@ final readonly class ScanMessages
         return __(':batch was undone on :day: its materials went back to stock. Nothing to move.', ['batch' => $batch, 'day' => self::day($on)]);
     }
 
+    /** "B-0149 has no units left: they joined batch B-0153. Scan the ticket of B-0153 instead." (INV-31) */
+    public static function joined(string $batch, string $holder): string
+    {
+        return __(':batch has no units left: they joined batch :holder. Scan the ticket of :holder instead.', ['batch' => $batch, 'holder' => $holder]);
+    }
+
     /** A code that isn't a ticket, or another workshop's ticket: it never says that another workshop exists. */
     public static function unknownCode(): string
     {

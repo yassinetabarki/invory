@@ -228,6 +228,16 @@ final readonly class ProductionMessages
         );
     }
 
+    /** "2 units of Denim Jacket · Indigo M moved to Finishing and joined batch B-0153." (INV-31) */
+    public static function movedAndJoined(int $units, string $what, string $to, string $batch): string
+    {
+        return trans_choice(
+            '{1} :count unit of :what moved to :to and joined batch :batch.|[2,*] :count units of :what moved to :to and joined batch :batch.',
+            $units,
+            ['count' => self::count($units), 'what' => $what, 'to' => $to, 'batch' => $batch],
+        );
+    }
+
     /** "… Batch B-0149 was split: the units moved are on B-0155." */
     public static function split(string $from, string $to): string
     {

@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\Actions\Production;
 
 use App\Enums\ProductionBatchMoveKind;
+use App\Enums\ProductionBatchStatus;
 use App\Models\ProductionBatch;
 use App\Models\ProductionBatchMove;
 use App\Models\ProductionCounter;
 use App\Models\User;
 use App\Services\Production\BatchNames;
+use App\Services\Production\JoinTarget;
 use App\Services\Production\ProductionMessages;
 use App\Services\Production\ProductionPath;
 use Illuminate\Support\Facades\DB;
@@ -19,7 +21,9 @@ use Illuminate\Validation\ValidationException;
  * Moves units of a batch one phase on or back (INV-5-d, AC-5, ADR-0023). Under the workshop's production lock, then the batch's row:
  * the batch must still be in production in `$from`, and `$to` must still be the phase right after or before it, else the page was
  * stale ("These units have moved on since you opened this page."). All its units: the batch changes phase, since today. Part of them:
- * the batch keeps the rest, its phase and its day; the units moved become a new batch with the next number. Moves never touch
+ * the batch keeps the rest, its phase and its day; the units moved become a new batch with the next number. Unless a batch of the same
+ * start is already in `$to` (INV-31, ADR-0030): then the units are added to it (the lowest number), which keeps its number, and a batch
+ * that gave all of its units becomes `joined`. Moves never touch
  * materials or the shelf; forward from the last phase is Put in stock ({@see PutBatchInStock}), not a move.
  */
 final readonly class MoveBatch
@@ -28,7 +32,8 @@ final readonly class MoveBatch
 
     /**
      * @param  bool  $scanned  made from the Scan page (INV-15): written on the move, for "Your scans today"
-     * @return array{message: string, batch: ProductionBatch} the toast, and the batch that holds the units moved
+     * @return array{message: string, batch: ProductionBatch, outcome: 'moved'|'split'|'joined'} the toast, the batch that holds the units
+     *                                                                                           moved (the target when joined), and what happened
      *
      * @throws ValidationException on `moved` (stale page) or `units` (more than the batch holds)
      */
@@ -56,8 +61,23 @@ final readonly class MoveBatch
             $today = today()->toDateString();
             $phaseId = ProductionPath::phaseIdOf($to);
             $moved = $locked;
+            $outcome = 'moved';
+            $target = JoinTarget::for($locked, $to, lock: true);
 
-            if ($units === $locked->units) {
+            if ($target instanceof ProductionBatch) {
+                // Joining (INV-31): the target gains the units and keeps its number, phase and day. A batch that gave all of its units
+                // leaves Progress, keeping its last count (the CHECK needs at least one) and the batch that holds them now.
+                $target->update(['units' => $target->units + $units]);
+
+                if ($units === $locked->units) {
+                    $locked->forceFill(['status' => ProductionBatchStatus::Joined, 'joined_into_id' => $target->id, 'phase_id' => null])->save();
+                } else {
+                    $locked->update(['units' => $locked->units - $units]);
+                }
+
+                $moved = $target;
+                $outcome = 'joined';
+            } elseif ($units === $locked->units) {
                 $locked->update(['phase_id' => $phaseId, 'phase_since' => $today]);
             } else {
                 $locked->update(['units' => $locked->units - $units]);
@@ -71,6 +91,7 @@ final readonly class MoveBatch
                     'split_from_id' => $locked->id,
                 ]);
                 $moved->save();
+                $outcome = 'split';
             }
 
             $entry = new ProductionBatchMove([
@@ -83,13 +104,16 @@ final readonly class MoveBatch
             ]);
             $entry->forceFill(['workshop_id' => $moved->workshop_id, 'user_id' => $actor->id])->save();
 
-            $message = ProductionMessages::moved($units, $this->names->what($locked), (string) $path->name($to));
+            $what = $this->names->what($locked);
+            $toName = (string) $path->name($to);
 
-            if ($moved->isNot($locked)) {
-                $message .= ' '.ProductionMessages::split($locked->label, $moved->label);
-            }
+            $message = match ($outcome) {
+                'joined' => ProductionMessages::movedAndJoined($units, $what, $toName, $moved->label),
+                'split' => ProductionMessages::moved($units, $what, $toName).' '.ProductionMessages::split($locked->label, $moved->label),
+                default => ProductionMessages::moved($units, $what, $toName),
+            };
 
-            return ['message' => $message, 'batch' => $moved];
+            return ['message' => $message, 'batch' => $moved, 'outcome' => $outcome];
         });
     }
 }
