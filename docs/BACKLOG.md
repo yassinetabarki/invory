@@ -5,6 +5,8 @@
 > **Phases & Goals:** [ROADMAP.md](ROADMAP.md) · **Progress:** [STATUS.md](STATUS.md)
 
 > [!history] Last Cleaned: 2026-11-09
+> - **Added 2026-11-14 (D-37):** the human approved the tech-lead's Technical work for both `INV-31` and `INV-17` (steps e–p). Both
+>   cards move to **`Planned`**. Next: the tech-lead dispatches `INV-31`'s build first, then `INV-17`'s.
 > - **Added 2026-11-13 (D-36):** `INV-17` (Per-unit QR codes) is split in two. **`INV-31`** ("Every move joins its start's batch") carries
 >   steps a–d of the tech-lead's plan: every move on Progress joining the batch of the same start already in the destination phase
 >   (with or without a QR code), the "no units left" ticket refusal, and the "Split from …" line and start line on the Progress card.
@@ -92,14 +94,15 @@
   - Everything new since **2026-10-24 (D-20, D-21)** is numbered **INV-n** (including technical items without UI cards). Next free ID: **INV-32**.
   - `INV-31`: Every move joins its start's batch — carved out of `INV-17` (steps a–d of its Technical work), because it changes how
     every move on Progress behaves app-wide, with or without a QR code. Built and accepted first. Added 2026-11-13 (D-36); development
-    card `Ready` (approved by the human 2026-11-13); points at `INV-17`'s approved UI card rather than one of its own.
+    card approved 2026-11-13, Technical work approved 2026-11-14 (`Planned`); points at `INV-17`'s approved UI card rather than one of
+    its own.
   - `INV-29`, `INV-30`: tech-debt items proposed by the tech-lead with the INV-21 delivery on 2026-11-13, outside the order. `INV-29`: small duplications left by INV-21 (two copies of the colour rows, local copies of two Restock helpers, a sentence written twice, an alias method). `INV-30`: the "colour not on this material" case of a return is rewritten after the domain call, and the Restock sheet could load lazily. The tech-lead proposed them as INV-28 and INV-29; `INV-28` was already the designer's leftovers, so they moved up one and two. See [TECH-DEBT.md](TECH-DEBT.md).
   - `INV-27`: Live production screen, a read-only board for a workshop TV (Progress batches by phase, plus newly arrived orders). Added 2026-11-11.
   - `INV-22`, `INV-23`, `INV-24`: tech-debt items proposed by the tech-lead on 2026-11-08, outside the order (list load time on a throttled host; the mirrored tie-break and the cells read twice; `ProductionCutMaterialFactory` and `unit_id` under strict models). `INV-25`: the polish and gaps collected from INV-16's UX review (2026-11-09). See [TECH-DEBT.md](TECH-DEBT.md).
   - `INV-21`: Material stock per colour (stock and cost per colour for materials such as fabric). Added 2026-11-08 (D-30); UI card `Approved` 2026-11-08; development card `Ready` (approved 2026-11-08); **`Done` 2026-11-13 (`3393a0b`)**.
   - `INV-18`: Sizes chosen per product, managed in Settings (done 2026-11-07, `e069997`).
   - `INV-19`, `INV-20`: tech-debt items proposed by the tech-lead on 2026-11-07 (the stale orders browser test; one package manager and lock file), see [TECH-DEBT.md](TECH-DEBT.md).
-  - `INV-17`: Per-unit QR codes, moving units one by one besides whole batches. Added 2026-11-06 (D-28), placed after `INV-16` and before `INV-9`. UI card `Approved` 2026-11-06, development card `Ready` 2026-11-06 (see Item Details).
+  - `INV-17`: Per-unit QR codes, moving units one by one besides whole batches. Added 2026-11-06 (D-28), placed after `INV-16` and before `INV-9`. UI card `Approved` 2026-11-06, development card `Ready` 2026-11-06, split with `INV-31` on 2026-11-13 (D-36); Technical work for steps e–p approved 2026-11-14 (`Planned`) (see Item Details).
   - `INV-15`: Work tickets and Scan, split from INV-5 on 2026-11-02 (D-24); shares INV-5's UI card (done 2026-11-03).
   - `INV-1` to `INV-5`: Variant rework items (`INV-1`, `INV-2`, `INV-3`, `INV-4` and `INV-5` are all done).
   - `INV-6`: Picker-row swatch edge item.
@@ -143,8 +146,8 @@
 
 | ID         | What it brings                                               | Type    | Status                        | Priority / Size    |
 | ---------- | ------------------------------------------------------------ | ------- | ----------------------------- | ------------------ |
-| **INV-31** | Every move joins its start's batch (carved out of INV-17)    | Feature | `Ready`                       | Should / M         |
-| **INV-17** | Per-unit QR codes: move units one by one, besides batches    | Feature | `Ready`                       | Should / L         |
+| **INV-31** | Every move joins its start's batch (carved out of INV-17)    | Feature | `Planned`                     | Should / M         |
+| **INV-17** | Per-unit QR codes: move units one by one, besides batches    | Feature | `Planned`                     | Should / L         |
 | **INV-27** | Live production screen: a TV board of batches and new orders | Feature | `UI approved` 2026-11-12      | Should / M–L       |
 | **INV-9**  | Print barcode labels                                         | Feature | `Ready`                       | Must / M           |
 | **INV-7**  | Bigger tap targets on Settings pages                         | Feature | `Idea`                        | Could / S–M        |
@@ -258,8 +261,8 @@
   `INV-17` → `INV-27` → `INV-9` → `INV-7`.
 
 #### `INV-31` · Every move joins its start's batch
-- **Type:** Feature | **Priority:** Should | **Size:** M (the tech-lead's steps a–d of its old plan, about 1,080 lines over 4 commits; may be resized) | **Status:** `Ready` (development card approved by the human 2026-11-13; waits for the tech-lead's Technical work).
-- **Cards:** [Development card](stories/INV-31-batch-joining.md) (`Ready`) · points at the already-approved [INV-17 UI card](stories/INV-17-per-unit-qr-ui.md) (its screens cover this card's scope too; no new UI card was needed).
+- **Type:** Feature | **Priority:** Should | **Size:** M (the tech-lead's steps a–d of its old plan, about 1,080 lines over 4 commits; may be resized) | **Status:** `Planned` (development card approved 2026-11-13; Technical work approved by the human 2026-11-14).
+- **Cards:** [Development card](stories/INV-31-batch-joining.md) (`Planned`) · points at the already-approved [INV-17 UI card](stories/INV-17-per-unit-qr-ui.md) (its screens cover this card's scope too; no new UI card was needed).
 - **Where it comes from:** carved out of `INV-17`'s Technical work on 2026-11-13 (steps INV-17-a to INV-17-d), because it changes how
   every move on Progress behaves app-wide, with or without a QR code, independent of unit codes. Built and accepted on its own first.
 - **What it brings:** units moving into a phase join the batch already there for the same start, instead of always making a new one;
@@ -272,11 +275,11 @@
   needs unit codes to exist.
 - **Decided by the human (this session, 2026-11-13):** the split, and moving `INV-17`'s work ahead of `INV-27` in the queue. **Order
   now (D-36):** `INV-31` → `INV-17` → `INV-27` → `INV-9` → `INV-7`.
-- **Next:** the tech-lead's Technical work (reusing steps INV-17-a to INV-17-d, renumbered as it sees fit).
+- **Next:** `In progress` once the tech-lead dispatches its approved Technical work (steps INV-31-a to INV-31-d).
 
 #### `INV-17` · Per-unit QR codes: move units one by one, besides batches
-- **Type:** Feature | **Priority:** Should (the human's order, D-28, puts it ahead of the Must `INV-9`) | **Size:** L, now built on top of `INV-31` | **Status:** `Ready` (development card approved by the human 2026-11-06; the UI card is `Approved`). Trimmed on 2026-11-13 (D-36): it no longer states how a move joins its start's batch, or the Progress card's "Split from …" line and start line — that is `INV-31`, built and accepted first. The tech-lead adds the Technical work for the remaining steps (e–p) once `INV-31` is done.
-- **Cards:** [Development card](stories/INV-17-per-unit-qr.md) (`Ready`) · [UI card](stories/INV-17-per-unit-qr-ui.md) (`Approved`, 2026-11-06) · design [INV-17-per-unit-qr](design/specs/INV-17-per-unit-qr.md).
+- **Type:** Feature | **Priority:** Should (the human's order, D-28, puts it ahead of the Must `INV-9`) | **Size:** L, now built on top of `INV-31` | **Status:** `Planned` (development card approved by the human 2026-11-06; its Technical work for steps e–p approved 2026-11-14). Trimmed on 2026-11-13 (D-36): it no longer states how a move joins its start's batch, or the Progress card's "Split from …" line and start line — that is `INV-31`, built and accepted first.
+- **Cards:** [Development card](stories/INV-17-per-unit-qr.md) (`Planned`) · [UI card](stories/INV-17-per-unit-qr-ui.md) (`Approved`, 2026-11-06) · design [INV-17-per-unit-qr](design/specs/INV-17-per-unit-qr.md).
 - **What it brings:** in Progress the workshop keeps batch progress and adds progress per unit. A unit gets its own QR code; scanning
   it moves only that unit, through the same phases, until it is put in stock. Scanning a batch's work ticket still moves the batch.
 - **The request, from the human (2026-11-06):** "In Progress we want to keep the batch progress, and add progress per item. Generate a
@@ -319,8 +322,8 @@
 - **Split decided (2026-11-13, D-36):** the "every move joins" part, the AC-9 "no units left" ticket refusal and the "Split from …"
   / start-line sentences of AC-4 moved to `INV-31`, built and accepted first (see its own entry above); this card's AC-5 now covers
   only coded units moving lowest numbers first. The queue also moved this card ahead of `INV-27`.
-- **Next:** `INV-31` is approved (`Ready`, 2026-11-13); the tech-lead replans this card's Technical work for steps e–p only, once
-  `INV-31` is built and accepted (`INV-31` → `INV-17` → `INV-27` → `INV-9` → `INV-7`).
+- **Technical work approved 2026-11-14:** both this card's (steps e–p) and `INV-31`'s. **Next:** `In progress` once the tech-lead
+  dispatches them, `INV-31` first (`INV-31` → `INV-17` → `INV-27` → `INV-9` → `INV-7`).
 
 > [!abstract] Unscheduled Idea
 > **Production for the shelf:** A batch with no attached client moving through production phases, ending with "Put in stock". *(No ID assigned yet.)* Since 2026-11-01 this is no longer an idea apart: it is how Progress works, and it is now `INV-5`'s rewritten card.
@@ -335,6 +338,8 @@
 ## 🏛️ Decisions That Shape the Backlog
 
 > [!summary] Core Operational Rules
+> - **D-37 (2026-11-14, human):** approved the tech-lead's Technical work for `INV-31` (steps a–d) and `INV-17` (steps e–p). Both
+>   cards move to `Planned`.
 > - **D-36 (2026-11-13, human):** `INV-17` (Per-unit QR codes) is split in two: `INV-31` ("Every move joins its start's batch") takes
 >   the "every move joins" rule in full, the AC-9 "no units left" ticket refusal, and the "Split from …" / start-line sentences of
 >   AC-4; it is built and accepted first, because it changes how every move on Progress behaves, with or without a QR code. `INV-17`

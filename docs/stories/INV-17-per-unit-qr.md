@@ -5,7 +5,7 @@ type: feature
 phase: Colour × size variants
 priority: Should
 size: L
-status: Ready
+status: Planned
 created: 2026-11-06
 tags:
   - story
@@ -152,13 +152,13 @@ units later split into (so always one product, one colour and one size).
   Off) opens **Put 1 unit in stock?**, "B-0147-03 · **1 unit** · Denim Jacket · Indigo · S · from batch B-0155", the path "Finishing (now) ·
   **Put in stock**", "Adds to your finished stock: Indigo S goes from 0 to 1.", **Put 1 unit in stock** and **Not now**.
   - Pressing it puts the shelf for Indigo S at 1 and Restocks lists one restock of 1 unit, dated today, by Admin, Reference "B-0155"
-    (the batch the unit is in then) and Note "From production". B-0155 holds 2 units, and the start line reads "Sewing 7 · Finishing 2 ·
-    In stock 1 of 10 started". Materials and "Can produce now" don't change. Toast: "1 unit of Denim Jacket · Indigo S put in stock."
+    (the batch the unit is in then) and Note "From production". B-0155 holds 2 units, and the start line (INV-31) reads "Sewing 7 ·
+    Finishing 2 · In stock 1 of 10 started". Materials and "Can produce now" don't change. Toast: "1 unit of Denim Jacket · Indigo S
+    put in stock."
   - Each unit is its own restock: a pile of 40 finished jackets scanned one by one lists 40 restocks.
-  - **Undo restock** takes the unit off the shelf (Indigo S back to 0); the unit does not come back to Progress and its materials stay used.
-  - **Undo restock and the start line.** The start line's "In stock" count stays as it was after Undo restock: the unit still
-    doesn't come back to Progress, so it still counts as having left production. The start line above stays "Sewing 7 · Finishing 2 ·
-    In stock 1 of 10 started" even after Indigo S's shelf count returns to 0.
+  - **Undo restock** takes the unit off the shelf (Indigo S back to 0); the unit does not come back to Progress and its materials stay
+    used. The start line's **In stock** count (INV-31) is unaffected by this: it stays "Sewing 7 · Finishing 2 · In stock 1 of 10
+    started" even after Indigo S's shelf count returns to 0.
 
 - [ ] **AC-8 · Fast scanning.** The first row of the Scan page is a switch, the whole row its target: the label **Move units as soon as I
   scan**, the word **Off** or **On** in a pill, and one help sentence. It is **Off** at first and is remembered on this device.
@@ -209,133 +209,46 @@ units later split into (so always one product, one colour and one size).
 ---
 
 ## Technical work
-> [!warning] Complex · CRITICAL · backend + frontend · 16 commits
-> Tech-lead · 2026-11-13 · proposed
-> Why complex: changes how every move of INV-5 works (joining), adds a table and a new batch status, new contracts on Progress, Start
-> batch, Print and Scan, and a write path that puts single units in stock. Size: about **4,400 lines** of production code (XL; the
-> card guessed L). A split is proposed in the hand-off: steps INV-17-a to INV-17-d ("every move joins") stand alone and can ship first.
+> [!warning] Complex · CRITICAL · backend + frontend · 12 commits
+> Tech-lead · 2026-11-13 · approved 2026-11-14
+> Why complex: a new table of unit codes, new contracts on Progress, Start batch, Print and Scan, and a write path that puts single
+> units in stock. Size: about **3,320 lines** of production code (L–XL). Builds on [[INV-31-batch-joining]], which must be delivered
+> first (starts, joining, the start line with its In stock count). Design record: [ADR-0031](../adr/0031-per-unit-codes.md) (§1 codes, §2 coded units in
+> every move, §3 scanning), on top of [ADR-0030](../adr/0030-starts-and-joining-moves.md).
 
 ### In short
-Behind the screen, every batch learns which **start** it belongs to (the batch Start batch made, recorded once and for good). Every
-move then looks for a batch of the same start already in the step it goes to and **adds its units to that batch**; only when there is
-none does it move or split as today. A batch emptied that way is marked "joined" and leaves Progress, and its ticket points to the
-batch that holds its units. That part is built and checked first, because it changes how Progress behaves for everyone, codes or not.
-Then **unit codes** arrive as rows that exist only when asked for (the tick at Start batch, or Print unit codes): each holds the unit's
-number in its start, the batch it is in now and a secret for its QR code. Every move carries the right coded units with it, and a
-scan of a unit label moves exactly that unit one step, or puts it in stock as a restock of one unit. The Scan page comes last: the unit
-confirm, the refusals, "Your scans today" and fast scanning. The limits are set to **200 units** at a start with the tick, **100
-labels** per print, and the camera ignores a code it has just read for **3 seconds**.
+INV-31 has already taught every batch its start and made every move join the start's batch already in a step. On top of it, **unit
+codes** arrive as rows that exist only when asked for (the tick at Start batch, or Print unit codes): each holds the unit's number in
+its start, the batch it is in now and a secret for its QR code. Every window move carries the coded units with the lowest numbers
+first, and a scan of a unit label moves exactly that unit one step, or puts it in stock as a restock of one unit. The labels print from
+their own page in two sizes. The Scan page comes last: the unit confirm, the refusals, "Your scans today" and fast scanning. The limits
+are set to **200 units** at a start with the tick, **100 labels** per print, and the camera ignores a code it has just read for **3
+seconds**.
 
 ### Steps
 
-| Step         | What it does                                     | Proves                        | Lane         | Who      | Size       |
-| ------------ | ------------------------------------------------ | ----------------------------- | ------------ | -------- | ---------- |
-| **INV-17-a** | Starts and joined batches in the database        | AC-5                          | CRITICAL     | Backend  | ~200 lines |
-| **INV-17-b** | Every move joins its start's batch               | AC-5, AC-6, AC-9              | CRITICAL     | Backend  | ~300 lines |
-| **INV-17-c** | What Progress tells of a start                   | AC-4, AC-5                    | CRITICAL     | Backend  | ~280 lines |
-| **INV-17-d** | Split from, start line and join note on Progress | AC-4, AC-5, AC-10             | CRITICAL     | Frontend | ~300 lines |
-| **INV-17-e** | Unit codes in the database                       | AC-2, AC-3                    | CRITICAL     | Backend  | ~220 lines |
-| **INV-17-f** | Making unit codes                                | AC-1, AC-3                    | CRITICAL     | Backend  | ~320 lines |
-| **INV-17-g** | Coded units follow the windows' moves            | AC-3, AC-5, AC-9              | CRITICAL     | Backend  | ~250 lines |
-| **INV-17-h** | The unit labels' data and their size setting     | AC-2                          | CRITICAL     | Backend  | ~200 lines |
-| **INV-17-i** | The tick and the end screen of Start batch       | AC-1, AC-10                   | CRITICAL     | Frontend | ~280 lines |
-| **INV-17-j** | Print unit codes, the badge, the Undo warning    | AC-3, AC-5, AC-9, AC-10       | CRITICAL     | Frontend | ~350 lines |
-| **INV-17-k** | The unit label sheet and Settings › Labels       | AC-2                          | NON-CRITICAL | Frontend | ~280 lines |
-| **INV-17-l** | What a unit scan or a ticket finds               | AC-2, AC-4, AC-5, AC-6, AC-9  | CRITICAL     | Backend  | ~320 lines |
-| **INV-17-m** | Moving or stocking one unit                      | AC-4, AC-7, AC-8, AC-9        | CRITICAL     | Backend  | ~300 lines |
-| **INV-17-n** | Scan page: unit confirm, refusals, your scans    | AC-4, AC-6, AC-7, AC-9, AC-10 | CRITICAL     | Frontend | ~350 lines |
-| **INV-17-o** | Fast scanning                                    | AC-8, AC-10                   | CRITICAL     | Frontend | ~300 lines |
-| **INV-17-p** | Golden path in the browser, desktop and phone    | AC-1, AC-4, AC-7, AC-10       | NON-CRITICAL | Frontend | ~150 lines |
+| Step         | What it does                                  | Proves                        | Lane         | Who      | Size       |
+| ------------ | --------------------------------------------- | ----------------------------- | ------------ | -------- | ---------- |
+| **INV-17-a** | Unit codes in the database                    | AC-2, AC-3                    | CRITICAL     | Backend  | ~220 lines |
+| **INV-17-b** | Making unit codes                             | AC-1, AC-3                    | CRITICAL     | Backend  | ~320 lines |
+| **INV-17-c** | Coded units follow the windows' moves         | AC-3, AC-5, AC-9              | CRITICAL     | Backend  | ~250 lines |
+| **INV-17-d** | The unit labels' data and their size setting  | AC-2                          | CRITICAL     | Backend  | ~200 lines |
+| **INV-17-e** | The tick and the end screen of Start batch    | AC-1, AC-10                   | CRITICAL     | Frontend | ~280 lines |
+| **INV-17-f** | Print unit codes, the badge, the Undo warning | AC-3, AC-4, AC-5, AC-9, AC-10 | CRITICAL     | Frontend | ~350 lines |
+| **INV-17-g** | The unit label sheet and Settings › Labels    | AC-2                          | NON-CRITICAL | Frontend | ~280 lines |
+| **INV-17-h** | What a unit scan or a ticket finds            | AC-2, AC-4, AC-6, AC-9        | CRITICAL     | Backend  | ~320 lines |
+| **INV-17-i** | Moving or stocking one unit                   | AC-4, AC-6, AC-7, AC-8, AC-9  | CRITICAL     | Backend  | ~300 lines |
+| **INV-17-j** | Scan page: unit confirm, refusals, your scans | AC-4, AC-6, AC-7, AC-9, AC-10 | CRITICAL     | Frontend | ~350 lines |
+| **INV-17-k** | Fast scanning                                 | AC-8, AC-10                   | CRITICAL     | Frontend | ~300 lines |
+| **INV-17-l** | Golden path in the browser, desktop and phone | AC-1, AC-4, AC-7, AC-10       | NON-CRITICAL | Frontend | ~150 lines |
 
 Every step keeps `composer test`, `npx vp test`, `npm run check`, `npm run types:check` and `npm run build` green; the steps that touch
-the database or its queries (a, b, c, e, f, g, l, m) also run `composer test:pgsql`. A step that changes `domain.ts` is one commit: the
-backend developer changes the Resources and the types, and the frontend developer updates the fixtures that read them in the same
-commit. The commits merge in the table's order; steps a to d are a whole on their own (the proposed split).
+the database or its queries (a, b, c, h, i) also run `composer test:pgsql`. A step that changes `domain.ts` is one commit: the backend
+developer changes the Resources and the types, and the frontend developer updates the fixtures that read them in the same commit. The
+commits merge in the table's order.
 
-#### INV-17-a · Starts and joined batches in the database
-**Commit:** `feat(production): every batch knows its start, and a batch can be joined (INV-17-a)`
-
-- `production_batches.start_id` (the first batch of the start; itself for a batch made by Start batch), backfilled in the migration by
-  following `split_from_id` in id order, then not null; restrict, indexed with the workshop, status and phase for the join lookup.
-- `production_batches.joined_into_id` (nullable, restrict) and the status `joined` (enum case, label, PostgreSQL CHECK); the workshop
-  composite keys on PostgreSQL for both new columns.
-- `StartBatch` sets `start_id` on every batch it makes; `MoveBatch`'s split copies it. `ProductionBatch::start()` and `joinedInto()`;
-  the factory sets the start.
-- The migration is dated after INV-21's (`2026_11_14_100000`). The dev database `laravel` is never migrated by a developer.
-- The tech-lead writes in this commit: ADR-0030 Accepted, its appendix applied to the costing skill, and `docs/ARCHITECTURE.md`.
-
-**Tests**
-- 1 migration test: a start split three times (B-0147 → B-0155 → B-0158) gets one start on all three; batches made by Start batch are
-  their own start.
-- 1 PostgreSQL schema dataset: a start or a joined target of another workshop, an unknown status: refused; `joined` accepted.
-
-> [!example]- Files (≈9)
-> - `.claude/skills/invory-costing-domain/SKILL.md`, `docs/adr/0030-per-unit-codes-and-joining-moves.md`, `docs/ARCHITECTURE.md`
-> - `app/Enums/ProductionBatchStatus.php`, `app/Models/ProductionBatch.php`, `app/Actions/Production/{StartBatch,MoveBatch}.php`
-> - `database/migrations/2026_11_14_100000_add_starts_and_joins_to_production_batches.php` (new), `database/factories/ProductionBatchFactory.php`
-> - `tests/Feature/Production/ProductionStartsSchemaTest.php` (new)
-
-#### INV-17-b · Every move joins its start's batch
-**Commit:** `feat(production): units moved join the batch of their start already in that step (INV-17-b)`
-
-- `JoinTarget` (service): the in-production batch of the start in the step moved to, lowest number, not the batch moved; none for Put
-  in stock.
-- `MoveBatch` (window moves and, through `ScanBatch`, ticket scans): with a target, the target gains the units and keeps its number and
-  its "since" day; a whole batch that joins becomes `joined` with `joined_into_id`, no phase, its last count kept. Without one, as
-  today. All under the production lock, then the batch, then the target.
-- The join toast: "2 units of Denim Jacket · Indigo S moved to Finishing and joined batch B-0155."; the split toast unchanged.
-- `ScanLookup` refuses the ticket of a joined batch: "B-0149 has no units left: they joined batch B-0153. Scan the ticket of B-0153
-  instead." (following the chain to the batch that holds them now; when that batch went in stock, its stock sentence).
-- The INV-5 and INV-15 tests that expected a second batch in one step are rewritten to the new rule.
-
-**Tests**
-- 1 move dataset on AC-5's batches: part forward joins B-0155 (5 after, 5 stay), all 7 forward join (B-0147 `joined`), 1 of B-0153
-  back to Sewing joins B-0149, nothing of the start in the step (INV-5's split, a new batch), two old siblings (joins the lower
-  number), a whole batch with no sibling keeps its number.
-- 1 ticket-scan test: B-0147's 7 units join B-0155 (10), B-0147 leaves Progress; its ticket then gives the "no units left" sentence.
-- 1 undo test: units moved back into In cutting join the batch there, and Undo batch on it gives back INV-5's figures for all the units
-  it holds.
-
-> [!example]- Files (≈8)
-> - `app/Services/Production/{JoinTarget,ProductionMessages,ScanLookup,ScanMessages}.php`, `app/Actions/Production/{MoveBatch,ScanBatch}.php`
-> - `tests/Feature/Production/{JoinMovesTest,MoveBatchTest,ScanBatchTest}.php`
-
-#### INV-17-c · What Progress tells of a start
-**Commit:** `feat(production): split from, the start line and join targets on Progress (INV-17-c)`
-
-- `StartLines` (service): for the starts of one page, one grouped query: units in production per step, units put in stock (the start's
-  Stock entries) and units started (its Start entry). It writes "Sewing 7 · Finishing 3 · In stock 2 of 12 started" in path order, and
-  nothing when the start is in one place.
-- `ProgressBatch` gains `split_from`, `start_line` and `joins` (the batch of its start in the next and the previous step, with its
-  units), read for the page's batches at once; `domain.ts` changes in this commit.
-
-**Tests**
-- 1 start-line dataset: one place (none), "Sewing 9 · Finishing 1 of 10 started", with In stock, with an undone batch, 12 phases.
-- 1 contract test on the phase view (`assertInertia`, one row), 1 N+1 test on a page of 25 batches from 10 starts, and the All
-  phases card counting a start joined in one step as one batch.
-
-> [!example]- Files (≈6)
-> - `app/Services/Production/{StartLines,ProgressBook}.php`, `app/Http/Resources/ProgressBatchResource.php`, `resources/js/types/domain.ts`
-> - `tests/Feature/Production/{ProgressStartLineTest,ProgressIndexTest}.php`
-
-#### INV-17-d · Split from, start line and join note on Progress
-**Commit:** `feat(production): show where a start's units are and say when a move joins (INV-17-d)`
-
-- The batch cell (and the phone card): **Split from B-0147** and the grey start line, two lines at most with the full text in the
-  cell's tip.
-- The move windows (Move to, Move back to): the grey-blue note "These 2 units join batch B-0155, already in Finishing (3 units, 5
-  after). 5 stay on B-0147." (the last sentence dropped when all move), or INV-5's "Moving part of a batch splits it: the 2 units moved
-  get their own batch and ticket; 5 stay on B-0147." (new on screen: today's window has no note), following the typed number.
-
-**Tests**
-- 1 cell test (split, start line, neither) and 1 move-window dataset: part joins, all join, part splits, whole move (no note).
-
-> [!example]- Files (≈5)
-> - `resources/js/components/production/{phase-view,move-batch-dialog,progress-product-card}.tsx`
-> - `resources/js/components/production/move-batch-dialog.test.tsx` (new), `resources/js/pages/progress/index.test.tsx`
-
-#### INV-17-e · Unit codes in the database
-**Commit:** `feat(production): unit codes table and the unit label size setting (INV-17-e)`
+#### INV-17-a · Unit codes in the database
+**Commit:** `feat(production): unit codes table and the unit label size setting (INV-17-a)`
 
 - `production_units`: workshop, start, `number` (unique per start), the batch that holds it now, `code` (24 letters and digits, unique,
   hidden from every page), status `in_production` / `in_stock`, the restock that took it and when. Restrict keys, the workshop composite
@@ -345,20 +258,22 @@ commit. The commits merge in the table's order; steps a to d are a whole on thei
 - `workshop_label_settings.unit_label_size`: `a4_24` (the default) or `label_50x30`, with its CHECK.
 - Model `ProductionUnit` (`BelongsToWorkshop`; `label` = the start's number and the unit's, two digits, three for every unit of a start
   begun with 100 units or more), its factory, the enums `ProductionUnitStatus` and `UnitLabelSize`; the workshop arch test lists it.
-- Migration `2026_11_14_200000`.
+- Migration `2026_11_14_200000` (after INV-31's `2026_11_14_100000`; re-check the date before the brief).
+- The tech-lead writes in this commit: ADR-0031's appendix applied to the costing skill, and `docs/ARCHITECTURE.md`.
 
 **Tests**
 - 1 schema dataset (PostgreSQL): a second unit 3 of one start, a unit in another workshop's batch, an unknown status or label size:
   refused.
 - 1 label dataset: B-0147-03, B-0147-11, B-0158-001 and B-0158-112 (a start of 130), B-10000-07.
 
-> [!example]- Files (≈9)
+> [!example]- Files (≈12)
+> - `.claude/skills/invory-costing-domain/SKILL.md`, `docs/adr/0031-per-unit-codes.md`, `docs/ARCHITECTURE.md`
 > - `app/Enums/{ProductionUnitStatus,UnitLabelSize}.php` (new), `app/Models/ProductionUnit.php` (new), `app/Models/{ProductionBatch,ProductionBatchMove}.php`
 > - `database/migrations/2026_11_14_200000_create_production_units_table.php` (new), `database/factories/ProductionUnitFactory.php` (new)
 > - `tests/Feature/Production/ProductionUnitsSchemaTest.php` (new), `tests/Arch/WorkshopScopeTest.php`
 
-#### INV-17-f · Making unit codes
-**Commit:** `feat(production): make unit codes at Start batch and with Print unit codes (INV-17-f)`
+#### INV-17-b · Making unit codes
+**Commit:** `feat(production): make unit codes at Start batch and with Print unit codes (INV-17-b)`
 
 - `MakeUnitCodes` (Action, under the production lock and the start's first batch): codes for a batch's units that have none, or for
   positions *from*–*to* of its units (coded units first by number, then the ones without a code), at most 100 at a time ("You can print
@@ -368,7 +283,8 @@ commit. The commits merge in the table's order; steps a to d are a whole on thei
   labels' lines ("B-0156-01 to B-0156-06 · Indigo M") and their count.
 - `GET progress/batches/{batch}/unit-codes` (the window's facts and its blue note, written by the server for the three cases, and "Total
   7 labels · Unit label A4 sheet, 24 labels (3 × 8)") and `POST` the same address (makes the codes, flashes the labels to print).
-  `UnitCodeList` writes every list of codes ("B-0149-01 to B-0149-06", "B-0147-01, 02, 04, 05, 07, 08 and 10").
+  `UnitCodeList` writes every list of codes ("B-0149-01 to B-0149-06", "B-0147-01, 02, 04, 05, 07, 08 and 10"; past 10 codes, the
+  first 10 and "and N more").
 - Policy on both routes; another workshop's batch is a 404.
 
 **Tests**
@@ -383,18 +299,21 @@ commit. The commits merge in the table's order; steps a to d are a whole on thei
 > - `resources/js/types/domain.ts`
 > - `tests/Feature/Production/{MakeUnitCodesTest,StartBatchTest}.php`
 
-#### INV-17-g · Coded units follow the windows' moves
-**Commit:** `feat(production): coded units move with their batch, lowest numbers first (INV-17-g)`
+#### INV-17-c · Coded units follow the windows' moves
+**Commit:** `feat(production): coded units move with their batch, lowest numbers first (INV-17-c)`
 
-- `MoveBatch` and `PutBatchInStock` carry coded units: a part takes the lowest numbers first, a joined batch hands all of them on, a
-  part put in stock marks its coded units `in_stock` with the restock. Coded units never exceed a batch's units.
-- `ProgressBatch` gains `unit_codes` (coded and units, or none); `GET progress/batches/{batch}/moving?units=` answers the line "Moves the
-  lowest unit numbers: …" for a typed number; Undo batch's preview gains the number of unit codes (its warning).
+- `MoveBatch` and `PutBatchInStock` (INV-31's join rule unchanged) carry coded units: a part takes the coded units with the lowest
+  numbers first, then the units without a code; a batch that joins another hands all of them on; a part put in stock marks its coded
+  units `in_stock` with the restock. Coded units never exceed a batch's units (ADR-0031 §2).
+- `ProgressBatch` gains `unit_codes` (coded and units, or none); `GET progress/batches/{batch}/moving?units=` answers the line for a
+  typed number: "Moves the lowest unit numbers: B-0147-01 to B-0147-04, and 1 unit without a code." ("… and 2 units without a code.";
+  nothing for a batch with no code); Undo batch's preview gains the number of unit codes (its warning).
 
 **Tests**
 - 1 invariant test: a fixed sequence of every kind of move (part, whole, join, back, put in stock, undo) keeps coded ≤ units on every
   batch and every unit on exactly one batch.
-- 1 dataset: lowest first (B-0147-01 and 02), all join (codes move to B-0155), part in stock, undone batch (codes stay on it).
+- 1 dataset: AC-5's B-0147 (7 units, 01 to 04 coded) moving 5 (four codes and one without), all join (codes move to B-0155), part in
+  stock, undone batch (codes stay on it).
 - 1 contract test for `unit_codes` and the moving line.
 
 > [!example]- Files (≈8)
@@ -402,13 +321,13 @@ commit. The commits merge in the table's order; steps a to d are a whole on thei
 > - `app/Http/Controllers/ProductionBatchMovingController.php` (new), `app/Http/Resources/ProgressBatchResource.php`, `resources/js/types/domain.ts`
 > - `tests/Feature/Production/CodedUnitMovesTest.php` (new)
 
-#### INV-17-h · The unit labels' data and their size setting
-**Commit:** `feat(production): unit label sheet data, the unit link and the label size setting (INV-17-h)`
+#### INV-17-d · The unit labels' data and their size setting
+**Commit:** `feat(production): unit label sheet data, the unit link and the label size setting (INV-17-d)`
 
 - `UnitLabelSheet`: the labels of some batches (every coded unit, in code order, batch by batch) or of one batch's range; each with its
   code, product, "Indigo · L" ("Camel" for One size) and the QR code of its link, through `TicketQr::encode()`.
 - `GET progress/unit-labels` (page `progress/unit-labels`); `GET scan/u/{code}` behind `auth`, so a guest signs in and comes back to the
-  unit's confirm (its lookup arrives in INV-17-l; until then the page opens with no confirm).
+  unit's confirm (its lookup arrives in INV-17-h; until then the page opens with no confirm).
 - Settings › Labels saves `unit_label_size` beside the ticket size; the props gain it and its two options.
 
 **Tests**
@@ -420,8 +339,8 @@ commit. The commits merge in the table's order; steps a to d are a whole on thei
 > - `app/Http/Controllers/Settings/LabelSettingsController.php`, `app/Services/Labels/LabelSettings.php`, `routes/web.php`, `resources/js/types/domain.ts`
 > - `tests/Feature/Production/UnitLabelSheetTest.php` (new), `tests/Feature/Settings/LabelSettingsTest.php`
 
-#### INV-17-i · The tick and the end screen of Start batch
-**Commit:** `feat(production): unit labels at Start batch (INV-17-i)`
+#### INV-17-e · The tick and the end screen of Start batch
+**Commit:** `feat(production): unit labels at Start batch (INV-17-e)`
 
 - The tick row under the grid (off every time the window opens), the total with "· 16 unit labels", the 200 refusal under it, and the
   end screen's two boxes, each with its own button that opens its own tab ("Print 2 tickets", "Print 16 unit labels"; "Print ticket",
@@ -436,8 +355,8 @@ commit. The commits merge in the table's order; steps a to d are a whole on thei
 > - `resources/js/components/production/start-batch-dialog.tsx`, `resources/js/components/production/start-batch-dialog.test.tsx`
 > - `resources/js/test/fixtures/production.ts`
 
-#### INV-17-j · Print unit codes, the badge, the Undo warning
-**Commit:** `feat(production): Print unit codes window and the Unit codes badge (INV-17-j)`
+#### INV-17-f · Print unit codes, the badge, the Undo warning
+**Commit:** `feat(production): Print unit codes window and the Unit codes badge (INV-17-f)`
 
 - **Print unit codes B-0147** in every batch's menu and the phone's More sheet; the window (the server's grey line and blue note, the
   total, **Change in Settings › Labels** in a new tab, **From unit** / **To unit** past 100, the spinner, "Couldn't make the unit codes.
@@ -453,8 +372,8 @@ commit. The commits merge in the table's order; steps a to d are a whole on thei
 > - `resources/js/components/production/print-unit-codes-dialog.tsx` (new), `resources/js/components/production/{phase-view,move-batch-dialog,undo-batch-dialog}.tsx`
 > - `resources/js/components/production/print-unit-codes-dialog.test.tsx` (new), `resources/js/components/production/undo-batch-dialog.test.tsx`
 
-#### INV-17-k · The unit label sheet and Settings › Labels
-**Commit:** `feat(production): unit label sheet and Unit label size (INV-17-k)`
+#### INV-17-g · The unit label sheet and Settings › Labels
+**Commit:** `feat(production): unit label sheet and Unit label size (INV-17-g)`
 
 - Page `progress/unit-labels`: no app frame, the browser's print window once drawn, a **Print** button. A4: 3 × 8 slots of 70 × 37 mm,
   the QR 28 mm, a second sheet past 24. 50 × 30 mm: the QR 22 mm with its quiet zone, one per page. Black on white in dark mode too; the
@@ -468,13 +387,15 @@ commit. The commits merge in the table's order; steps a to d are a whole on thei
 > - `resources/js/pages/progress/unit-labels.tsx` (new), `resources/js/pages/progress/unit-labels.test.tsx` (new)
 > - `resources/js/pages/settings/labels.tsx`, `resources/js/pages/settings/labels.test.tsx`, `resources/css/app.css`
 
-#### INV-17-l · What a unit scan or a ticket finds
-**Commit:** `feat(scan): unit lookup, the start's units ahead, and the new refusals (INV-17-l)`
+#### INV-17-h · What a unit scan or a ticket finds
+**Commit:** `feat(scan): unit lookup, the start's units ahead, and the new refusals (INV-17-h)`
 
 - `ScanLookup` reads a unit link (`/scan/u/<code>`) and a typed unit (B-0147-03, b-0147-3, B147-3, 147-3; batches as before) by the
   start's number and the unit's. The unit confirm: the unit code, 1 unit, "from batch B-0147", the path with "(now)", the grey-blue
   line ("B-0147 keeps 9 units. This unit goes to Finishing as a batch of its own." / "… This unit joins B-0155, already in Finishing (3
-  units, 4 after)."), the shelf now and after at the last phase, and INV-15's warning for a unit moved less than 2 minutes ago.
+  units, 4 after)."; for the batch's last unit "This was B-0147's last unit: B-0147 moves on to Finishing." or "This unit joins B-0155,
+  already in Finishing (3 units, 4 after). B-0147 then leaves Progress."), the shelf now and after at the last phase, and INV-15's
+  warning for a unit moved less than 2 minutes ago.
 - A ticket's confirm gains its "already ahead" line (AC-6's three forms).
 - The refusals of AC-9, word for word: in stock, undone, no unit 12, no batch B-0999, not a number (new wording), not a ticket or unit
   label of the workshop (new wording, also for another workshop's code).
@@ -484,22 +405,25 @@ commit. The commits merge in the table's order; steps a to d are a whole on thei
 - 1 parse dataset: the four unit forms and the five batch forms found; "B-0147-", "147-x", a foreign link refused with their sentences.
 - 1 refusal dataset (every AC-9 sentence of the lookup) and 1 isolation test (another workshop's unit link and number: the unknown-code
   sentence).
-- 1 confirm contract test (unit in Sewing with no sibling, with B-0155, at the last phase; ticket ahead in another step, in the step,
-  with In stock).
+- 1 confirm contract test (unit in Sewing with no sibling, with B-0155, the batch's last unit both ways, at the last phase; ticket
+  ahead in another step, in the step, with In stock).
 
 > [!example]- Files (≈6)
 > - `app/Services/Production/{ScanLookup,ScanMessages,ProductionUnits}.php`, `app/Http/Controllers/ScanController.php`, `resources/js/types/domain.ts`
 > - `tests/Feature/Production/{ScanUnitLookupTest,ScanLookupTest}.php`
 
-#### INV-17-m · Moving or stocking one unit
-**Commit:** `feat(scan): move a unit one step or put it in stock (INV-17-m)`
+#### INV-17-i · Moving or stocking one unit
+**Commit:** `feat(scan): move a unit one step or put it in stock (INV-17-i)`
 
 - `ScanUnit` (Action): under the production lock, the unit's batch and the unit, checks that the unit is still where the confirm saw
   it and that its next step is the same ("has moved since you scanned it", "The phases have changed since you scanned."); in fast mode
-  it also refuses a unit moved less than 2 minutes ago (`recent`, so the page asks first). Then it moves one unit through the join rule
-  (a target, a batch of one split from its batch, or the whole batch when it was the last unit), or at the last phase puts it in stock
-  through `PutBatchInStock` as a restock of 1 unit (Reference = its batch, Note "From production"; "Denim Jacket was deleted, so
-  B-0147-03 can't be put in stock."). The history entry names the unit.
+  it also refuses a unit moved less than 2 minutes ago (`recent`, so the page asks first). Then it moves one unit through INV-31's
+  join rule (a target, or a batch of one split from its batch; for the batch's last unit the batch itself moves on with its number,
+  or joins the target and leaves Progress), or at the last phase puts it in stock through `PutBatchInStock` as a restock of 1 unit
+  (Reference = its batch, Note "From production"; "Denim Jacket was deleted, so B-0147-03 can't be put in stock."). The history entry
+  names the unit.
+- `ScanBatch`: a ticket whose batch holds another count than its confirm showed gives "B-0147 has changed since you scanned it: it now
+  holds 6 units. Scan it again to move them on." (today it gives the "has moved" sentence).
 - `POST scan/units/{unit}`: a toast when confirmed, or the fast result (moved or put in stock, its line, the step to go back to, the
   restock) as a flash for the result card.
 - "Your scans today": a count, every scan of the day (up to 500 lines) with its units and, for a unit, its code; loaded as a deferred
@@ -509,17 +433,19 @@ commit. The commits merge in the table's order; steps a to d are a whole on thei
 - 1 sequence test on AC-4: B-0147-03 makes B-0155 (1, split from B-0147), -06 and -09 join it (B-0147 7, B-0155 3); the shelf,
   materials and "Can produce now" unchanged.
 - 1 stock test on AC-7: shelf 0 → 1, one restock by Admin with Reference B-0155 and Note "From production"; Undo restock leaves the
-  unit in stock and off Progress; 2 units scanned make 2 restocks.
-- 1 refusal dataset: moved since, phases changed, product deleted, fast and recent, already in stock; 1 policy dataset (guest, another
-  workshop's unit 404); 1 scans-today test (count, units column, unit code).
+  unit in stock and off Progress; INV-31's start line reads "Sewing 7 · Finishing 2 · In stock 1 of 10 started" before and after the
+  Undo restock; 2 units scanned make 2 restocks.
+- 1 last-unit dataset: B-0147 down to 1 unit moves on with its number, or joins B-0155 and leaves Progress.
+- 1 refusal dataset: moved since, phases changed, product deleted, fast and recent, already in stock, a ticket whose count changed
+  (AC-6); 1 policy dataset (guest, another workshop's unit 404); 1 scans-today test (count, units column, unit code).
 
-> [!example]- Files (≈8)
-> - `app/Actions/Production/{ScanUnit,PutBatchInStock}.php`, `app/Http/Controllers/{ScanUnitController,ScanController}.php` (one new), `app/Http/Requests/Production/ScanUnitRequest.php` (new)
+> [!example]- Files (≈9)
+> - `app/Actions/Production/{ScanUnit,ScanBatch,PutBatchInStock}.php`, `app/Services/Production/ScanMessages.php`, `app/Http/Controllers/{ScanUnitController,ScanController}.php` (one new), `app/Http/Requests/Production/ScanUnitRequest.php` (new)
 > - `routes/web.php`, `resources/js/types/domain.ts`
 > - `tests/Feature/Production/ScanUnitTest.php` (new)
 
-#### INV-17-n · Scan page: unit confirm, refusals, your scans
-**Commit:** `feat(scan): unit confirm, refusals and your scans today (INV-17-n)`
+#### INV-17-j · Scan page: unit confirm, refusals, your scans
+**Commit:** `feat(scan): unit confirm, refusals and your scans today (INV-17-j)`
 
 - The field ("Scan or type a batch or unit number"; phone "Or type the batch or unit number"), **Find** with its spinner, the camera
   text; the confirm for a unit (Move 1 unit to …, Put 1 unit in stock) and the ticket's "already ahead" line; each refusal in red with
@@ -535,8 +461,8 @@ commit. The commits merge in the table's order; steps a to d are a whole on thei
 > - `resources/js/pages/scan/index.tsx`, `resources/js/components/scan/{scan-confirm,scans-today}.tsx`
 > - `resources/js/pages/scan/index.test.tsx`, `resources/js/components/scan/scans-today.test.tsx` (new), `resources/js/test/fixtures/scan.ts`
 
-#### INV-17-o · Fast scanning
-**Commit:** `feat(scan): Move units as soon as I scan (INV-17-o)`
+#### INV-17-k · Fast scanning
+**Commit:** `feat(scan): Move units as soon as I scan (INV-17-k)`
 
 - The switch row (shadcn `switch`, added with the CLI; the whole row its target), Off at first, remembered on the device (storage
   guarded, Off when it can't be read), its two help sentences, the field hint, and the announcements "Scans now move units at once." /
@@ -556,8 +482,8 @@ commit. The commits merge in the table's order; steps a to d are a whole on thei
 > - `resources/js/pages/scan/index.tsx`, `resources/js/components/scan/camera-reader.tsx`
 > - `resources/js/components/scan/fast-scan.test.tsx` (new), `resources/js/components/scan/camera-reader.test.tsx`
 
-#### INV-17-p · Golden path in the browser, desktop and phone
-**Commit:** `test(production): unit codes golden path in the browser (INV-17-p)`
+#### INV-17-l · Golden path in the browser, desktop and phone
+**Commit:** `test(production): unit codes golden path in the browser (INV-17-l)`
 
 - One Pest browser test: Start batch with the tick, Print unit codes, scan a unit by typing its code, a second unit joins, the last
   phase puts one in stock; then the same pages at 375 px and 320 px: no sideways scroll, controls at least 44 px.
@@ -568,48 +494,42 @@ commit. The commits merge in the table's order; steps a to d are a whole on thei
 ### Contract (frozen before dispatch)
 Each block lands in the step named, in `resources/js/types/domain.ts`, with its Resource or controller.
 
-- **INV-17-c** · `ProgressBatch` gains `split_from: string | null` ("B-0147"), `start_line: string | null` ("Sewing 7 · Finishing 3 ·
-  In stock 2 of 12 started"; null when the start is in one place) and `joins: { forward: BatchJoin | null; back: BatchJoin | null }`
-  with `BatchJoin = { number: string; units: number }` (forward is null at the last phase).
-- **INV-17-f** · `StartBatchFormData` gains `unit_labels: boolean` (error key `unit_labels`). `BatchesStarted` gains `unit_labels: {
+- **INV-17-b** · `StartBatchFormData` gains `unit_labels: boolean` (error key `unit_labels`). `BatchesStarted` gains `unit_labels: {
   count: number; lines: { batch_id: number; codes: string; colour: string; size: string | null }[] } | null`.
   `GET progress.batches.unit-codes.show` → `UnitCodesPreview = { number: string; line: string; units: number; coded: number; note:
   string; total: string; limit: number }`. `POST progress.batches.unit-codes.store` with `{ from: number | null; to: number | null }`;
   errors `range`, `moved`; flash `unit_labels: { batch: number; from: number | null; to: number | null }`.
-- **INV-17-g** · `ProgressBatch` gains `unit_codes: { coded: number; units: number } | null`. `GET progress.batches.moving` (`?units=`)
+- **INV-17-c** · `ProgressBatch` gains `unit_codes: { coded: number; units: number } | null`. `GET progress.batches.moving` (`?units=`)
   → `{ codes: string | null }`. `UndoBatchPreview` gains `unit_codes: number`.
-- **INV-17-h** · `GET progress.unit-labels` (`?batches[]=…`, or `?batch=&from=&to=`) → `PrintUnitLabelsProps = { labels: UnitLabel[];
+- **INV-17-d** · `GET progress.unit-labels` (`?batches[]=…`, or `?batch=&from=&to=`) → `PrintUnitLabelsProps = { labels: UnitLabel[];
   size: UnitLabelSize }`, `UnitLabel = { code: string; product: string; variant: string; qr: TicketQr }`, `UnitLabelSize = 'a4_24' |
   'label_50x30'`. `LabelSettingsProps` gains `unit_label_size` and `unit_label_sizes`. Route `scan.unit` = `GET scan/u/{code}`.
-- **INV-17-l** · `ScanConfirm` gains `kind: 'batch' | 'unit'`, `unit: { id: number; code: string } | null` and `note: string | null` (the
+- **INV-17-h** · `ScanConfirm` gains `kind: 'batch' | 'unit'`, `unit: { id: number; code: string } | null` and `note: string | null` (the
   grey-blue line, written by the server); for a unit `number` is the batch it is in and `units` is 1.
-- **INV-17-m** · `POST scan.units.store` with `ScanUnitFormData = { from: PhaseRef; to: PhaseRef | 'stock'; fast: boolean }`; errors
+- **INV-17-i** · `POST scan.units.store` with `ScanUnitFormData = { from: PhaseRef; to: PhaseRef | 'stock'; fast: boolean }`; errors
   `moved`, `phases`, `units`, `recent`; flash `scan_result: { kind: 'moved' | 'stocked'; code: string; title: string; line: string;
   phase: PhaseRef | null; restock_id: number | null; at: string }`. `ScanIndexProps.scans_today` becomes a deferred `{ count: number;
   lines: ScanToday[] }` and `ScanToday` gains `units: number` (`number` is the unit code on a unit's line).
 
 ### Decisions
-- **A start is stored** (`start_id`), not worked out from the chain of splits on every page (ADR-0030 §1).
-- **The batch already in the step keeps its number and its day**; a batch emptied by a join is `joined`, never deleted, and its
-  ticket points onward (ADR-0030 §2; the human's decision on the UI card).
-- **Codes are rows made only when asked**; a batch's other units stay a count (ADR-0030 §3). The secret is 24 characters, so the
-  link fits a small QR code at 22 mm; the QR keeps error correction M, like tickets.
+- **Built on INV-31:** the start (`start_id`), the join rule and the start line with its In stock count are INV-31's (ADR-0030); this
+  card only carries coded units through them, and a unit put in stock shows in that line with no change to it.
+- **Codes are rows made only when asked**; a batch's other units stay a count, and a window takes coded units lowest number first,
+  then the others (ADR-0031 §1, §2). The secret is 24 characters, so the link fits a small QR code at 22 mm; the QR keeps error
+  correction M, like tickets.
 - **Limits:** 200 units at a start with the tick, 100 labels per print, 3 seconds before the camera reads the same code again, 500
-  lines in "Your scans today" (the count stays exact).
+  lines in "Your scans today" (the count stays exact), lists of codes cut after 10 ("and N more").
 - **The lookup stays JSON and read-only; moves are Inertia posts** (ADR-0009). Fast mode is the device's choice, and the server keeps the
-  2-minute rule itself (ADR-0030 §5).
-- **The server writes every sentence that lists codes or counts a start** (`UnitCodeList`, `StartLines`, the confirm's note); the
-  page writes only the join note from the batch numbers and units it receives.
-- **ADR-0030** records all this; it is accepted with this Technical work.
+  2-minute rule itself (ADR-0031 §3).
+- **The server writes every sentence that lists codes or counts a start** (`UnitCodeList`, `StartLines`, the confirm's note).
+- **ADR-0031** records all this; it is accepted with this Technical work.
 
 ### Order
-Wave 1 (backend): a → b → c. · Wave 2: d (frontend) beside e → f (backend). · Wave 3: g (backend) beside i (frontend, after f). ·
-Wave 4: h and l (two backend developers, separate files) beside j (frontend, after g). · Wave 5: m (backend) beside k (frontend, after
-h). · Wave 6 (frontend): n, then o, then p. Steps a to d can be delivered and accepted on their own before e starts.
+Starts after INV-31 is delivered. Wave 1 (backend): a → b. · Wave 2: c (backend) beside e (frontend, after b's types). · Wave 3: d and h
+(two backend developers, separate files) beside f (frontend, after c). · Wave 4: i (backend) beside g (frontend, after d). · Wave 5
+(frontend): j, then k, then l.
 
 ### Risks
-- Joining changes INV-5 for every workshop, also on the human's dev data → the backfill test, the rewritten INV-5 and INV-15 tests,
-  and the parity suite on every database step; the dev database is migrated by the human only.
 - Coded units drifting from the batch counts → one writer per move kind, and the invariant test after every kind of move.
 - Two phones scanning one start at once → every write takes the production lock first, then the batches in ascending id; the unit
   is read again under the lock.
@@ -619,5 +539,6 @@ h). · Wave 6 (frontend): n, then o, then p. Steps a to d can be delivered and a
   printer belongs in the click-through.
 - A scanner's Enter landing on a confirm's button, or a double read in fast mode → the 3-second camera pause and the server's 2-minute
   rule; a retry is a new lookup, never a replay.
-- Contract changes in six steps → each lands with its types and fixtures in one commit.
-- INV-27 (Live production screen) reads batches by step → it must ignore `joined` batches; noted for its plan.
+- Contract changes in five steps → each lands with its types and fixtures in one commit.
+- INV-31 changes before this card starts → the steps name INV-31's services (`JoinTarget`, `StartLines`); re-read them before the
+  briefs go out.
