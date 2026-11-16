@@ -2,6 +2,7 @@
 
 use App\Enums\ProductionBatchMoveKind;
 use App\Enums\ProductionBatchStatus;
+use App\Enums\ProductionUnitStatus;
 use App\Enums\StockMovementType;
 use App\Models\Material;
 use App\Models\Product;
@@ -11,12 +12,14 @@ use App\Models\ProductionCounter;
 use App\Models\ProductionCut;
 use App\Models\ProductionCutMaterial;
 use App\Models\ProductionCutVariant;
+use App\Models\ProductionUnit;
 use App\Models\Size;
 use App\Models\StockMovement;
 use App\Models\User;
 use App\Models\Workshop;
 use App\Services\Costing\ProductCostingService;
 use App\Services\Workshops\CurrentWorkshop;
+use Illuminate\Support\Facades\DB;
 use Tests\Support\VariantJacket;
 
 use function Pest\Laravel\actingAs;
@@ -98,7 +101,10 @@ it('starts one batch per colour and size, takes the materials for the total and 
                 ['id' => ProductionBatch::query()->where('number', 1)->value('id'), 'number' => 'B-0001', 'colour' => 'Indigo', 'size' => 'M', 'units' => 6],
                 ['id' => ProductionBatch::query()->where('number', 2)->value('id'), 'number' => 'B-0002', 'colour' => 'Indigo', 'size' => 'L', 'units' => 10],
             ],
+            'unit_labels' => null,
         ]);
+
+    expect(ProductionUnit::query()->count())->toBe(0);
 
     $batches = ProductionBatch::query()->orderBy('number')->with(['colour', 'size'])->get();
     expect($batches->map(fn (ProductionBatch $b): array => [$b->label, $b->colour->name, $b->size->label, $b->units, $b->status, $b->phase_id, $b->phase_since->toDateString()])->all())
@@ -133,6 +139,64 @@ it('starts one batch per colour and size, takes the materials for the total and 
 
     // "Can produce now" goes from 112 to 96.
     actingAs($this->user)->getJson(route('progress.products.line', $this->jacket))->assertJsonPath('can_produce', 96);
+});
+
+it('gives every unit a code when the tick is on, taking exactly what the same start takes without it (INV-17, AC-1)', function () {
+    $body = startBody($this->jacket, ['Indigo' => ['M' => 6, 'L' => 10]]);
+    $shelf = shelfByColour($this->jacket);
+
+    // The same start without the tick, rolled back: what it takes out of stock and what "Can produce now" becomes.
+    DB::beginTransaction();
+    actingAs($this->user)->post(route('progress.batches.store'), $body)->assertSessionHasNoErrors();
+    $stockWithout = startedJacketStock();
+    $canProduceWithout = actingAs($this->user)->getJson(route('progress.products.line', $this->jacket))->json('can_produce');
+    DB::rollBack();
+
+    actingAs($this->user)
+        ->post(route('progress.batches.store'), $body + ['unit_labels' => true])
+        ->assertSessionHasNoErrors()
+        ->assertInertiaFlash('batches_started.unit_labels', [
+            'count' => 16,
+            'lines' => [
+                ['batch_id' => ProductionBatch::query()->where('number', 1)->value('id'), 'codes' => 'B-0001-01 to B-0001-06', 'colour' => 'Indigo', 'size' => 'M'],
+                ['batch_id' => ProductionBatch::query()->where('number', 2)->value('id'), 'codes' => 'B-0002-01 to B-0002-10', 'colour' => 'Indigo', 'size' => 'L'],
+            ],
+        ]);
+
+    $batches = ProductionBatch::query()->orderBy('number')->get();
+    expect($batches->map(fn (ProductionBatch $b): array => [$b->units, $b->last_unit_number, $b->codedUnits()->orderBy('number')->pluck('number')->all()])->all())
+        ->toBe([[6, 6, [1, 2, 3, 4, 5, 6]], [10, 10, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]]]);
+
+    $units = ProductionUnit::query()->get();
+    expect($units)->toHaveCount(16)
+        ->and($units->pluck('code')->unique()->count())->toBe(16)
+        ->and($units->every(fn (ProductionUnit $u): bool => $u->start_id === $u->production_batch_id && $u->status === ProductionUnitStatus::InProduction))->toBeTrue()
+        ->and(startedJacketStock())->toBe($stockWithout)
+        ->and(shelfByColour($this->jacket))->toBe($shelf)
+        ->and(actingAs($this->user)->getJson(route('progress.products.line', $this->jacket))->json('can_produce'))->toBe($canProduceWithout)->toBe(96)
+        ->and(ProductionCounter::query()->sole()->last_batch_number)->toBe(2);
+});
+
+it('refuses a start of more than 200 units with unit labels before it takes anything, on unit_labels', function () {
+    $message = 'A start with unit labels can hold up to 200 units. Start fewer units, or untick the box.';
+    $before = startedJacketStock();
+
+    // 201 units are far more than the stock makes: the limit is checked first, so this is the answer, not the stock's.
+    actingAs($this->user)
+        ->post(route('progress.batches.store'), startBody($this->jacket, ['Indigo' => ['M' => 101, 'L' => 100]]) + ['unit_labels' => true])
+        ->assertSessionHasErrors(['unit_labels' => $message]);
+
+    expect(ProductionBatch::query()->count())->toBe(0)
+        ->and(ProductionUnit::query()->count())->toBe(0)
+        ->and(ProductionCut::query()->count())->toBe(0)
+        ->and(StockMovement::query()->where('type', StockMovementType::Cutting)->count())->toBe(0)
+        ->and(startedJacketStock())->toBe($before);
+
+    // 200 is within the limit (the stock then refuses it) and 201 without the tick is the stock's answer too.
+    actingAs($this->user)
+        ->post(route('progress.batches.store'), startBody($this->jacket, ['Indigo' => ['M' => 100, 'L' => 100]]) + ['unit_labels' => true])
+        ->assertSessionDoesntHaveErrors('unit_labels')
+        ->assertSessionHasErrors('units');
 });
 
 it('refuses the whole start when stock is short, with "Short by" in the preview, and writes nothing', function () {

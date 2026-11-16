@@ -65,6 +65,8 @@ it('gives every category the right list, by code, and keeps every product in its
     sizesPerWorkshopMigration()->down();
     deliveryCountsMigration()->down();
     orderLineColoursMigration()->down();
+    productionUnitsMigration()->down();
+    startsAndJoinsMigration()->down();
     labelSettingsMigration()->down();
     ticketCodesMigration()->down();
     productionMigration()->down();
@@ -98,6 +100,8 @@ it('round-trips: down takes the lists away and leaves the rest, up gives the sam
     sizesPerWorkshopMigration()->down();
     deliveryCountsMigration()->down();
     orderLineColoursMigration()->down();
+    productionUnitsMigration()->down();
+    startsAndJoinsMigration()->down();
     labelSettingsMigration()->down();
     ticketCodesMigration()->down();
     productionMigration()->down();
@@ -148,6 +152,8 @@ describe('the partial name index of product categories survives the table rebuil
         sizesPerWorkshopMigration()->down();
         deliveryCountsMigration()->down();
         orderLineColoursMigration()->down();
+        productionUnitsMigration()->down();
+        startsAndJoinsMigration()->down();
         labelSettingsMigration()->down();
         ticketCodesMigration()->down();
         productionMigration()->down();
@@ -168,6 +174,8 @@ describe('the partial name index of product categories survives the table rebuil
         sizesPerWorkshopMigration()->down();
         deliveryCountsMigration()->down();
         orderLineColoursMigration()->down();
+        productionUnitsMigration()->down();
+        startsAndJoinsMigration()->down();
         labelSettingsMigration()->down();
         ticketCodesMigration()->down();
         productionMigration()->down();
@@ -189,6 +197,8 @@ describe('the partial name index of product categories survives the table rebuil
         sizesPerWorkshopMigration()->down();
         deliveryCountsMigration()->down();
         orderLineColoursMigration()->down();
+        productionUnitsMigration()->down();
+        startsAndJoinsMigration()->down();
         labelSettingsMigration()->down();
         ticketCodesMigration()->down();
         productionMigration()->down();

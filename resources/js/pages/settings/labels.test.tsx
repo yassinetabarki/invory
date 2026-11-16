@@ -27,6 +27,14 @@ const props: LabelSettingsProps = {
             label: '100 × 60 mm, one per label (label printer)',
         },
     ],
+    unit_label_size: 'a4_24',
+    unit_label_sizes: [
+        { value: 'a4_24', label: 'A4 sheet, 24 labels (3 × 8)' },
+        {
+            value: 'label_50x30',
+            label: '50 × 30 mm, one per label (label printer)',
+        },
+    ],
 };
 
 describe('settings/labels (INV-15, AC-7)', () => {
@@ -42,7 +50,7 @@ describe('settings/labels (INV-15, AC-7)', () => {
             screen.getByRole('heading', { name: 'Labels', level: 2 }),
         ).toBeInTheDocument();
         expect(
-            screen.getByText('How your work tickets print.'),
+            screen.getByText('How your work tickets and unit labels print.'),
         ).toBeInTheDocument();
         expect(
             screen.getByRole('combobox', { name: 'Ticket size' }),
@@ -70,6 +78,33 @@ describe('settings/labels (INV-15, AC-7)', () => {
             action: '/settings/labels',
             method: 'put',
             data: { ticket_size: 'label_100x60' },
+        });
+    });
+
+    it('shows the Unit label size beside the ticket size and saves both (INV-17, AC-2)', async () => {
+        const user = userEvent.setup();
+        render(<Labels {...props} />);
+
+        const list = screen.getByRole('combobox', { name: 'Unit label size' });
+
+        expect(list).toHaveTextContent('A4 sheet, 24 labels (3 × 8)');
+        await user.click(list);
+        expect(
+            screen.getByRole('option', {
+                name: 'A4 sheet, 24 labels (3 × 8)',
+            }),
+        ).toBeInTheDocument();
+        await user.click(
+            screen.getByRole('option', {
+                name: '50 × 30 mm, one per label (label printer)',
+            }),
+        );
+        await user.click(
+            screen.getByRole('button', { name: 'Save label settings' }),
+        );
+
+        expect(inertiaMock.submissions[0]).toMatchObject({
+            data: { ticket_size: 'a4_8', unit_label_size: 'label_50x30' },
         });
     });
 

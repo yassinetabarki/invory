@@ -40,6 +40,8 @@ function referenceMigration(): Migration
     }
 
     if (Schema::hasTable('barcodes')) {
+        productionUnitsMigration()->down();
+        startsAndJoinsMigration()->down();
         labelSettingsMigration()->down();
         ticketCodesMigration()->down();
         productionMigration()->down();

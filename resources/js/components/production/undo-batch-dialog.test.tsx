@@ -18,6 +18,7 @@ const denim = { id: 5, sku: 'MAT-5', name: 'Denim 12oz', unit: 'm' } as const;
 
 const preview: UndoBatchPreview = {
     nothing_taken: false,
+    unit_codes: 0,
     rows: [
         {
             material: denim,
@@ -65,5 +66,40 @@ describe('UndoBatchDialog (INV-21-q, AC-14)', () => {
         expect(
             dialog.getByText('Light wash not on this material, not returned'),
         ).toBeInTheDocument();
+    });
+
+    it('warns that the unit codes of a coded batch stop working, in the singular for one, and not at all for none (INV-17, AC-9)', async () => {
+        for (const [codes, sentence] of [
+            [
+                4,
+                'Its 4 unit codes stop working. Scanning one will say the batch was undone.',
+            ],
+            [
+                1,
+                'Its 1 unit code stops working. Scanning one will say the batch was undone.',
+            ],
+            [0, null],
+        ] as const) {
+            respondToHttp(() => ({ ...preview, unit_codes: codes }));
+            const { unmount } = render(
+                <UndoBatchDialog batch={b0147} onClose={vi.fn()} />,
+            );
+            const dialog = within(
+                await screen.findByRole('alertdialog', {
+                    name: 'Undo batch B-0147?',
+                }),
+            );
+
+            // The materials line only shows once the preview has landed.
+            await dialog.findByText(/gives back what was cut: 7.92 m/);
+
+            if (sentence === null) {
+                expect(dialog.queryByText(/unit codes? stops?/)).toBeNull();
+            } else {
+                expect(dialog.getByText(sentence)).toBeInTheDocument();
+            }
+
+            unmount();
+        }
     });
 });

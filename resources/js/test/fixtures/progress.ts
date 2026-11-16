@@ -78,7 +78,10 @@ export function progressBatch(
     days: number,
     shelf = 0,
     extra: Partial<
-        Pick<ProgressBatch, 'split_from' | 'start_line' | 'joins'>
+        Pick<
+            ProgressBatch,
+            'split_from' | 'start_line' | 'joins' | 'unit_codes'
+        >
     > = {},
 ): ProgressBatch {
     return {
@@ -95,6 +98,7 @@ export function progressBatch(
         split_from: null,
         start_line: null,
         joins: { forward: null, back: null },
+        unit_codes: null,
         ...extra,
     };
 }

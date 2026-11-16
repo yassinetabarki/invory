@@ -5,7 +5,7 @@ import { MoveBatchDialog } from '@/components/production/move-batch-dialog';
 import { jacketRef } from '@/test/fixtures/restocks';
 import { finishing, progressBatch, sewing } from '@/test/fixtures/progress';
 import { sizeListSToXl } from '@/test/fixtures/products';
-import { resetInertiaMock } from '@/test/inertia';
+import { inertiaMock, resetInertiaMock, respondToHttp } from '@/test/inertia';
 import type { BatchJoin, ProgressBatch, Size } from '@/types/domain';
 
 vi.mock('@inertiajs/react', async (importOriginal) => {
@@ -133,5 +133,86 @@ describe('move-batch-dialog, what the move will do (INV-31, AC-1)', () => {
         expect(status).toHaveTextContent(
             'These 6 units join batch B-0153, already in Finishing (3 units, 9 after).',
         );
+    });
+});
+
+describe('move-batch-dialog, the unit codes a move takes (INV-17-f, AC-5)', () => {
+    beforeEach(() => resetInertiaMock());
+
+    it('says which unit numbers a coded batch moves first, asks only for a valid number, and says nothing for a batch without codes', async () => {
+        const user = userEvent.setup();
+        respondToHttp(({ params }) => ({
+            codes:
+                params.units === '5'
+                    ? 'B-0147-01 to B-0147-04, and 1 unit without a code'
+                    : null,
+        }));
+        const coded = progressBatch(
+            'B-0147',
+            jacketRef,
+            'Indigo',
+            S,
+            7,
+            '2026-10-28',
+            2,
+            0,
+            { unit_codes: { coded: 4, units: 7 } },
+        );
+        const { unmount } = render(
+            <MoveBatchDialog
+                target={{
+                    batch: coded,
+                    from: sewing,
+                    to: finishing,
+                    back: false,
+                }}
+                onClose={() => {}}
+            />,
+        );
+        const units = screen.getByLabelText('How many units?');
+
+        // 8 is more than the batch holds: nothing is asked.
+        await user.type(units, '8');
+        expect(inertiaMock.http.requests).toHaveLength(0);
+
+        await user.clear(units);
+        await user.type(units, '5');
+        expect(
+            await screen.findByText(
+                'Moves the lowest unit numbers: B-0147-01 to B-0147-04, and 1 unit without a code.',
+            ),
+        ).toBeInTheDocument();
+        expect(inertiaMock.http.requests).toHaveLength(1);
+        expect(inertiaMock.http.requests[0].path).toBe(
+            '/progress/batches/' + String(coded.id) + '/moving',
+        );
+        expect(inertiaMock.http.requests[0].params).toEqual({ units: '5' });
+        // INV-31's note and its live region are still there.
+        expect(screen.getByRole('status')).toHaveTextContent(
+            'Moving part of a batch splits it',
+        );
+
+        // The line goes when the number is no longer valid.
+        await user.clear(units);
+        expect(screen.queryByText(/Moves the lowest unit numbers/)).toBeNull();
+        unmount();
+
+        // A batch without codes asks nothing and says nothing.
+        inertiaMock.http.requests.length = 0;
+        render(
+            <MoveBatchDialog
+                target={{
+                    batch: batch('B-0147', S, 7),
+                    from: sewing,
+                    to: finishing,
+                    back: false,
+                }}
+                onClose={() => {}}
+            />,
+        );
+        await user.type(screen.getByLabelText('How many units?'), '5');
+        expect(screen.getByRole('status')).toHaveTextContent('Moving part');
+        expect(screen.queryByText(/Moves the lowest unit numbers/)).toBeNull();
+        expect(inertiaMock.http.requests).toHaveLength(0);
     });
 });

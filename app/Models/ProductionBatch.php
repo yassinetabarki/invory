@@ -37,6 +37,8 @@ use Illuminate\Support\Str;
  * @property int|null $start_id The first batch of its start (itself for a batch made by Start batch, a split's parent's start; INV-31,
  *                              ADR-0030). Made on create, never mass-assignable; null only for an instant while the batch is inserted.
  * @property int|null $joined_into_id The batch its units were added to, once it is `joined`. Never mass-assignable.
+ * @property int $last_unit_number The last number given to a unit code of this start (INV-17, ADR-0031): only the start's first
+ *                                 batch's value is used, 0 until codes are made. Never reused, so never lowered.
  * @property int $units What it holds now, 1 to 1,000,000.
  * @property ProductionBatchStatus $status
  * @property int|null $phase_id Null = In cutting while in production; null again once it left Progress.
@@ -197,6 +199,17 @@ class ProductionBatch extends Model
     public function moves(): HasMany
     {
         return $this->hasMany(ProductionBatchMove::class);
+    }
+
+    /**
+     * The batch's coded units (INV-17, ADR-0031): the units with their own code that it holds now, never more than its `units`
+     * column (named apart so `with()` and `->units` don't collide).
+     *
+     * @return HasMany<ProductionUnit, $this>
+     */
+    public function codedUnits(): HasMany
+    {
+        return $this->hasMany(ProductionUnit::class, 'production_batch_id');
     }
 
     /**

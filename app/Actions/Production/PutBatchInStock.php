@@ -10,11 +10,13 @@ use App\Enums\ProductionBatchStatus;
 use App\Models\ProductionBatch;
 use App\Models\ProductionBatchMove;
 use App\Models\ProductionCounter;
+use App\Models\ProductionUnit;
 use App\Models\ProductRestock;
 use App\Models\User;
 use App\Services\Production\BatchNames;
 use App\Services\Production\ProductionMessages;
 use App\Services\Production\ProductionPath;
+use App\Services\Production\ProductionUnits;
 use App\Services\Products\ProductSizes;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -31,17 +33,20 @@ final readonly class PutBatchInStock
         private RecordRestock $recordRestock,
         private ProductSizes $productSizes,
         private BatchNames $names,
+        private ProductionUnits $units,
     ) {}
 
     /**
      * @param  bool  $scanned  made from the Scan page (INV-15): written on the move, for "Your scans today"
+     * @param  ProductionUnit|null  $unit  the one coded unit a scan puts in stock (INV-17-i, always with 1 unit): it, not the lowest, goes,
+     *                                     and the history entry names it
      * @return array{message: string, restock: ProductRestock}
      *
      * @throws ValidationException on `moved` (stale page) or `units` (more than the batch holds, a deleted product, over 1,000,000)
      */
-    public function handle(ProductionBatch $batch, string|int $from, int $units, User $actor, bool $scanned = false): array
+    public function handle(ProductionBatch $batch, string|int $from, int $units, User $actor, bool $scanned = false, ?ProductionUnit $unit = null): array
     {
-        return DB::transaction(function () use ($batch, $from, $units, $actor, $scanned): array {
+        return DB::transaction(function () use ($batch, $from, $units, $actor, $scanned, $unit): array {
             ProductionCounter::lock();
             $locked = ProductionBatch::query()->lockForUpdate()->findOrFail($batch->id);
             $path = ProductionPath::current();
@@ -97,6 +102,9 @@ final readonly class PutBatchInStock
                 $locked->forceFill(['units' => $locked->units - $units, 'product_restock_id' => $restock->id])->save();
             }
 
+            // The lowest coded units go in stock with the restock (INV-17, AC-5); they stay on the batch they left.
+            $this->units->putInStock($locked, $units, $restock, $unit);
+
             $entry = new ProductionBatchMove([
                 'production_batch_id' => $locked->id,
                 'kind' => ProductionBatchMoveKind::Stock,
@@ -105,7 +113,7 @@ final readonly class PutBatchInStock
                 'to_label' => ProductionMessages::PUT_IN_STOCK,
                 'scanned' => $scanned,
             ]);
-            $entry->forceFill(['workshop_id' => $locked->workshop_id, 'user_id' => $actor->id])->save();
+            $entry->forceFill(['workshop_id' => $locked->workshop_id, 'user_id' => $actor->id, 'production_unit_id' => $unit?->id])->save();
 
             return ['message' => ProductionMessages::putInStock($units, $this->names->what($locked)), 'restock' => $restock];
         });

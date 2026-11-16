@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace App\Services\Production;
 
+use App\Enums\ProductionUnitStatus;
 use App\Models\Colour;
 use App\Models\Product;
 use App\Models\ProductionBatch;
+use App\Models\ProductionUnit;
 use App\Models\ProductSizeStock;
 use App\Models\Size;
 use App\Services\Products\ProductSizes;
@@ -156,7 +158,7 @@ final readonly class ProgressBook
      * since" and what its colour and size has on the shelf; and the heading's figures. Each batch also carries who it was split from,
      * its start line and the batch of its start in the next and the previous step (INV-31, ADR-0030 section 3).
      *
-     * @return array{units: int, batch_count: int, product_count: int, oldest_since: string|null, batches: LengthAwarePaginator<int, array{batch: ProductionBatch, one_size: bool, since_days: int, on_shelf: int, split_from: string|null, start_line: string|null, joins: array{forward: array{number: string, units: int}|null, back: array{number: string, units: int}|null}}>}
+     * @return array{units: int, batch_count: int, product_count: int, oldest_since: string|null, batches: LengthAwarePaginator<int, array{batch: ProductionBatch, one_size: bool, since_days: int, on_shelf: int, split_from: string|null, start_line: string|null, unit_codes: array{coded: int, units: int}|null, joins: array{forward: array{number: string, units: int}|null, back: array{number: string, units: int}|null}}>}
      */
     public function phase(string|int $ref, ?int $product, ?int $colour): array
     {
@@ -185,6 +187,7 @@ final readonly class ProgressBook
         $targets = JoinTarget::inSteps($startIds);
         $forward = $path->next($ref)['ref'] ?? null;
         $back = $path->previous($ref)['ref'] ?? null;
+        $coded = $this->codedCounts(array_values(array_map(static fn (ProductionBatch $batch): int => $batch->id, $page->items())));
 
         return [
             'units' => (int) ($stats->units ?? 0),
@@ -198,12 +201,35 @@ final readonly class ProgressBook
                 'on_shelf' => $shelf[$batch->product_id][$batch->colour_id][$batch->size_id] ?? 0,
                 'split_from' => $batch->splitFrom?->label,
                 'start_line' => $lines[(int) $batch->start_id] ?? null,
+                'unit_codes' => isset($coded[$batch->id]) ? ['coded' => $coded[$batch->id], 'units' => $batch->units] : null,
                 'joins' => [
                     'forward' => $forward === null ? null : ($targets[(int) $batch->start_id][$forward] ?? null),
                     'back' => $back === null ? null : ($targets[(int) $batch->start_id][$back] ?? null),
                 ],
             ]),
         ];
+    }
+
+    /**
+     * The coded units still in production per batch (INV-17-c), in one grouped query for the whole page.
+     *
+     * @param  list<int>  $batchIds
+     * @return array<int, int> batch id → coded units; a batch with none is absent
+     */
+    private function codedCounts(array $batchIds): array
+    {
+        if ($batchIds === []) {
+            return [];
+        }
+
+        $counts = [];
+
+        foreach (ProductionUnit::query()->whereIn('production_batch_id', $batchIds)->where('status', ProductionUnitStatus::InProduction->value)
+            ->groupBy('production_batch_id')->toBase()->selectRaw('production_batch_id, COUNT(*) as coded')->get() as $row) {
+            $counts[(int) $row->production_batch_id] = (int) $row->coded;
+        }
+
+        return $counts;
     }
 
     /** @return Builder<ProductionBatch> the batches in production, with the filters */

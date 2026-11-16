@@ -18,7 +18,7 @@ use Illuminate\Validation\ValidationException;
 /**
  * The scan confirm's button (INV-15-c, AC-4, AC-6, ADR-0024 decision 4): moves the whole batch to its next phase, or puts it in stock
  * at the last one, exactly as Progress does. It first checks, under the production lock and the batch's lock, that nothing changed
- * since the confirm was shown: the batch's phase and units (`moved`) and its next step (`phases`). Then it hands over to
+ * since the confirm was shown: the batch's phase and units (`moved`: "has moved", or "has changed" with the count it holds now) and its next step (`phases`). Then it hands over to
  * {@see MoveBatch} or {@see PutBatchInStock} in the same transaction, marking the move as scanned. Never back, never part of a batch.
  */
 final readonly class ScanBatch
@@ -55,8 +55,13 @@ final readonly class ScanBatch
 
             $now = ProductionPath::refOf($locked->phase_id);
 
-            if ($now !== $from || $locked->units !== $units) {
+            if ($now !== $from) {
                 throw ValidationException::withMessages(['moved' => ScanMessages::movedSince($locked->label, (string) $path->name($now))]);
+            }
+
+            // Units left or joined since the confirm was shown (AC-6): the phase is the same, the count is not.
+            if ($locked->units !== $units) {
+                throw ValidationException::withMessages(['moved' => ScanMessages::changedSince($locked->label, $locked->units)]);
             }
 
             $next = $path->next($from);

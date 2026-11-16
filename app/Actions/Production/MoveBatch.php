@@ -9,11 +9,13 @@ use App\Enums\ProductionBatchStatus;
 use App\Models\ProductionBatch;
 use App\Models\ProductionBatchMove;
 use App\Models\ProductionCounter;
+use App\Models\ProductionUnit;
 use App\Models\User;
 use App\Services\Production\BatchNames;
 use App\Services\Production\JoinTarget;
 use App\Services\Production\ProductionMessages;
 use App\Services\Production\ProductionPath;
+use App\Services\Production\ProductionUnits;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -24,22 +26,25 @@ use Illuminate\Validation\ValidationException;
  * the batch keeps the rest, its phase and its day; the units moved become a new batch with the next number. Unless a batch of the same
  * start is already in `$to` (INV-31, ADR-0030): then the units are added to it (the lowest number), which keeps its number, and a batch
  * that gave all of its units becomes `joined`. Moves never touch
- * materials or the shelf; forward from the last phase is Put in stock ({@see PutBatchInStock}), not a move.
+ * materials or the shelf; forward from the last phase is Put in stock ({@see PutBatchInStock}), not a move. Coded units follow (INV-17-c): the
+ * lowest numbers move first, a batch that joins hands on all of them; the production lock above guards the unit rows.
  */
 final readonly class MoveBatch
 {
-    public function __construct(private BatchNames $names) {}
+    public function __construct(private BatchNames $names, private ProductionUnits $units) {}
 
     /**
      * @param  bool  $scanned  made from the Scan page (INV-15): written on the move, for "Your scans today"
+     * @param  ProductionUnit|null  $unit  the one coded unit a scan moves (INV-17-i, always with 1 unit): it, not the lowest, travels, and the
+     *                                     history entry names it
      * @return array{message: string, batch: ProductionBatch, outcome: 'moved'|'split'|'joined'} the toast, the batch that holds the units
      *                                                                                           moved (the target when joined), and what happened
      *
      * @throws ValidationException on `moved` (stale page) or `units` (more than the batch holds)
      */
-    public function handle(ProductionBatch $batch, string|int $from, string|int $to, int $units, User $actor, bool $scanned = false): array
+    public function handle(ProductionBatch $batch, string|int $from, string|int $to, int $units, User $actor, bool $scanned = false, ?ProductionUnit $unit = null): array
     {
-        return DB::transaction(function () use ($batch, $from, $to, $units, $actor, $scanned): array {
+        return DB::transaction(function () use ($batch, $from, $to, $units, $actor, $scanned, $unit): array {
             $counter = ProductionCounter::lock();
             $locked = ProductionBatch::query()->lockForUpdate()->findOrFail($batch->id);
             $path = ProductionPath::current();
@@ -94,6 +99,11 @@ final readonly class MoveBatch
                 $outcome = 'split';
             }
 
+            // Coded units travel with the units (INV-17, AC-5): the lowest numbers first; a whole batch that only changes step keeps its own.
+            if ($outcome !== 'moved') {
+                $this->units->follow($locked, $units, $moved, $unit);
+            }
+
             $entry = new ProductionBatchMove([
                 'production_batch_id' => $moved->id,
                 'kind' => $kind,
@@ -102,7 +112,7 @@ final readonly class MoveBatch
                 'to_label' => $path->name($to),
                 'scanned' => $scanned,
             ]);
-            $entry->forceFill(['workshop_id' => $moved->workshop_id, 'user_id' => $actor->id])->save();
+            $entry->forceFill(['workshop_id' => $moved->workshop_id, 'user_id' => $actor->id, 'production_unit_id' => $unit?->id])->save();
 
             $what = $this->names->what($locked);
             $toName = (string) $path->name($to);

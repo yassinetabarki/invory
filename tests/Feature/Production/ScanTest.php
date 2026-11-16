@@ -60,6 +60,9 @@ it('finds a batch from the link in its QR code, scanned from any host', function
 it('shows the confirm of the next phase: B-0147 in Sewing goes to Finishing (AC-4)', function () {
     scanLookup($this, 'B-0147')->assertExactJson([
         'confirm' => [
+            'kind' => 'batch',
+            'unit' => null,
+            'note' => null,
             'batch_id' => $this->batches['B-0147']->id,
             'number' => 'B-0147',
             'units' => 4,
@@ -106,11 +109,11 @@ it('says why nothing can move (AC-6)', function (Closure $arrange, string $typed
         'B-0150', 'B-0150 was undone on 30 Oct 2026: its materials went back to stock. Nothing to move.',
     ],
     'an unknown number' => [fn () => null, 'B-0999', 'No batch B-0999 in your workshop. Check the number on the ticket.'],
-    'not a batch number' => [fn () => null, 'hello', 'A batch number looks like B-0142. Check what you typed.'],
-    'letters in the number' => [fn () => null, 'B-01a7', 'A batch number looks like B-0142. Check what you typed.'],
-    'a link that isn\'t a ticket' => [fn () => null, 'https://invory.test/scan/t/'.str_repeat('x', 32), 'This code isn\'t a work ticket of your workshop. Check the ticket, or type its number.'],
-    'a ticket link cut short' => [fn () => null, 'https://invory.test/scan/t/abc', 'This code isn\'t a work ticket of your workshop. Check the ticket, or type its number.'],
-    'another QR code' => [fn () => null, 'https://example.com/menu', 'This code isn\'t a work ticket of your workshop. Check the ticket, or type its number.'],
+    'not a batch number' => [fn () => null, 'hello', 'A batch number looks like B-0142 and a unit number like B-0142-03. Check what you typed.'],
+    'letters in the number' => [fn () => null, 'B-01a7', 'A batch number looks like B-0142 and a unit number like B-0142-03. Check what you typed.'],
+    'a link that isn\'t a ticket' => [fn () => null, 'https://invory.test/scan/t/'.str_repeat('x', 32), 'This code isn\'t a ticket or a unit label of your workshop. Check the paper, or type its number.'],
+    'a ticket link cut short' => [fn () => null, 'https://invory.test/scan/t/abc', 'This code isn\'t a ticket or a unit label of your workshop. Check the paper, or type its number.'],
+    'another QR code' => [fn () => null, 'https://example.com/menu', 'This code isn\'t a ticket or a unit label of your workshop. Check the paper, or type its number.'],
     'a deleted product at the last phase' => [
         fn (object $test) => $test->jacket->delete(),
         'B-0148', 'Denim Jacket was deleted, so B-0148 can\'t be put in stock.',
@@ -129,14 +132,14 @@ it('never finds another workshop\'s batch, by code or by number, and never says 
     $theirs = CurrentWorkshop::run(Workshop::factory()->create(), fn (): ProductionBatch => ProductionBatch::factory()->create(['number' => 160]));
 
     scanLookup($this, route('scan.ticket', $theirs->ticket_code))
-        ->assertExactJson(['confirm' => null, 'refusal' => 'This code isn\'t a work ticket of your workshop. Check the ticket, or type its number.']);
+        ->assertExactJson(['confirm' => null, 'refusal' => 'This code isn\'t a ticket or a unit label of your workshop. Check the paper, or type its number.']);
     scanLookup($this, 'B-0160')
         ->assertExactJson(['confirm' => null, 'refusal' => 'No batch B-0160 in your workshop. Check the number on the ticket.']);
 
     actingAs($this->user)->post(route('scan.batches.store', $theirs), ['from' => 'cutting', 'to' => 'stock', 'units' => 1])->assertNotFound();
     actingAs($this->user)->get(route('scan.ticket', $theirs->ticket_code))->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
         ->where('confirm', null)
-        ->where('refusal', 'This code isn\'t a work ticket of your workshop. Check the ticket, or type its number.'));
+        ->where('refusal', 'This code isn\'t a ticket or a unit label of your workshop. Check the paper, or type its number.'));
 });
 
 it('moves the whole batch to the next phase and goes back to the Scan page (AC-4)', function () {
@@ -201,7 +204,7 @@ it('moves nothing when the batch changed since the confirm (AC-6)', function (Cl
     ],
     'part put in stock meanwhile' => [
         fn (object $test) => actingAs($test->user)->post(route('progress.batches.stock', $test->batches['B-0148']), ['from_phase' => $test->finishing->id, 'units' => 1]),
-        'B-0148', [], 'moved', 'B-0148 has moved since you scanned it: it is now in Finishing. Scan it again to move it on.',
+        'B-0148', [], 'moved', 'B-0148 has changed since you scanned it: it now holds 3 units. Scan it again to move them on.',
     ],
     'a phase added after its phase' => [
         fn () => ProductionPhase::factory()->create(['name' => 'Quality check', 'position' => 3]),
@@ -257,10 +260,14 @@ it('lists this member\'s scans of today, newest first (AC-3)', function () {
         ->component('scan/index')
         ->where('confirm', null)
         ->where('refusal', null)
-        ->where('scans_today', [
-            ['number' => 'B-0147', 'product' => 'Denim Jacket', 'to' => 'Finishing', 'at' => now()->toIso8601String()],
-            ['number' => 'B-0148', 'product' => 'Denim Jacket', 'to' => 'Put in stock', 'at' => now()->toIso8601String()],
-        ]));
+        ->missing('scans_today')
+        ->loadDeferredProps(fn (AssertableInertia $deferred) => $deferred->where('scans_today', [
+            'count' => 2,
+            'lines' => [
+                ['number' => 'B-0147', 'product' => 'Denim Jacket', 'to' => 'Finishing', 'units' => 4, 'at' => now()->toIso8601String()],
+                ['number' => 'B-0148', 'product' => 'Denim Jacket', 'to' => 'Put in stock', 'units' => 4, 'at' => now()->toIso8601String()],
+            ],
+        ])));
 });
 
 it('opens the Scan page with the ticket\'s confirm from its QR link (AC-5)', function () {

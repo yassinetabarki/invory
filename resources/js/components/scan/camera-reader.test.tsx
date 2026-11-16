@@ -88,7 +88,7 @@ describe('CameraReader (INV-15, AC-3, AC-6)', () => {
 
         expect(
             screen.getByText(
-                'Point the camera at the QR code on a work ticket.',
+                'Point the camera at the QR code on a work ticket or a unit label.',
             ),
         ).toBeInTheDocument();
 
@@ -97,6 +97,32 @@ describe('CameraReader (INV-15, AC-3, AC-6)', () => {
 
         expect(onRead).toHaveBeenCalledTimes(1);
         expect(onRead).toHaveBeenCalledWith('https://invory.test/scan/t/abc');
+    });
+
+    it('ignores a code it has just read for 3 seconds, then reads it again', async () => {
+        const onRead = vi.fn();
+        const label = 'https://invory.test/scan/u/abc';
+        // Always in view; each pass of the reader sees it.
+        reader.reads = Array.from({ length: 40 }, () => label);
+        render(
+            <CameraReader
+                paused={false}
+                onRead={onRead}
+                onUnavailable={vi.fn()}
+            />,
+        );
+
+        await waitFor(() => expect(onRead).toHaveBeenCalledTimes(1));
+        await vi.advanceTimersByTimeAsync(2500);
+        expect(onRead).toHaveBeenCalledTimes(1);
+
+        // Out of view for 3.5 seconds (more than the 3 it is ignored for), then back: a new scan.
+        reader.reads = [];
+        await vi.advanceTimersByTimeAsync(3500);
+        expect(onRead).toHaveBeenCalledTimes(1);
+        reader.reads = Array.from({ length: 40 }, () => label);
+        await vi.advanceTimersByTimeAsync(1000);
+        expect(onRead).toHaveBeenCalledTimes(2);
     });
 
     it('serves its WebAssembly reader from Invory, never from a CDN', async () => {
@@ -158,7 +184,7 @@ describe('CameraReader (INV-15, AC-3, AC-6)', () => {
             CAMERA_REFUSED,
         );
         expect(CAMERA_REFUSED).toBe(
-            "Invory can't use the camera. Allow the camera for Invory in your browser's settings, or type the batch number.",
+            "Invory can't use the camera. Allow the camera for Invory in your browser's settings, or type the batch or unit number.",
         );
     });
 

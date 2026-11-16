@@ -304,6 +304,89 @@ final readonly class ProductionMessages
         return __('Batch :batch undone. Materials returned to stock.', ['batch' => $batch]);
     }
 
+    // Unit codes (INV-17, AC-1 and AC-3)
+
+    /** "A start with unit labels can hold up to 200 units. Start fewer units, or untick the box." */
+    public static function unitLabelsLimit(int $limit): string
+    {
+        return __('A start with unit labels can hold up to :limit units. Start fewer units, or untick the box.', ['limit' => self::count($limit)]);
+    }
+
+    /** "You can print up to 100 labels at a time. Choose a shorter range." (also every other range that can't be printed) */
+    public static function printLimit(int $limit): string
+    {
+        return __('You can print up to :limit labels at a time. Choose a shorter range.', ['limit' => self::count($limit)]);
+    }
+
+    /** "Denim Jacket · Indigo S · in Sewing: 7 units" (`$where` is "in Sewing" or "in cutting"). */
+    public static function unitCodesLine(string $what, string $where, int $units): string
+    {
+        return trans_choice(
+            '{1} :what · :where: :count unit|[2,*] :what · :where: :count units',
+            $units,
+            ['what' => $what, 'where' => $where, 'count' => self::count($units)],
+        );
+    }
+
+    /**
+     * The blue note when no unit has a code: "None of these 6 units has a code yet. Printing makes 6 codes, B-0149-01 to B-0149-06,
+     * and prints their labels. A code never changes." (one unit: "None of these units has a code yet. Printing makes 1 code, B-0149-01,
+     * and prints its label. A code never changes.")
+     */
+    public static function unitCodesNone(int $units, string $codes): string
+    {
+        return trans_choice(
+            '{1} None of these units has a code yet. Printing makes 1 code, :codes, and prints its label. A code never changes.'
+            .'|[2,*] None of these :count units has a code yet. Printing makes :count codes, :codes, and prints their labels. A code never changes.',
+            $units,
+            ['count' => self::count($units), 'codes' => $codes],
+        );
+    }
+
+    /**
+     * The blue note when every unit has a code: "All 7 units have a code. Printing again gives the same codes: B-0147-01, 02, 04, 05,
+     * 07, 08 and 10." (one unit: "This unit has a code. Printing again gives the same code: B-0149-01.")
+     */
+    public static function unitCodesAll(int $units, string $codes): string
+    {
+        return trans_choice(
+            '{1} This unit has a code. Printing again gives the same code: :codes.'
+            .'|[2,*] All :count units have a code. Printing again gives the same codes: :codes.',
+            $units,
+            ['count' => self::count($units), 'codes' => $codes],
+        );
+    }
+
+    /**
+     * The blue note when some units have a code: "4 of these 7 units have a code. Printing makes codes for the other 3, B-0147-11 to
+     * B-0147-13, and prints all 7 labels." (one coded: "has"; one uncoded: "a code for the other unit")
+     */
+    public static function unitCodesSome(int $coded, int $units, string $codes): string
+    {
+        $uncoded = $units - $coded;
+
+        return trans_choice(
+            '{1} :coded of these :units units has a code.|[2,*] :coded of these :units units have a code.',
+            $coded,
+            ['coded' => self::count($coded), 'units' => self::count($units)],
+        ).' '.trans_choice(
+            '{1} Printing makes a code for the other unit, :codes, and prints all :units labels.'
+            .'|[2,*] Printing makes codes for the other :count, :codes, and prints all :units labels.',
+            $uncoded,
+            ['count' => self::count($uncoded), 'codes' => $codes, 'units' => self::count($units)],
+        );
+    }
+
+    /** "Total 7 labels · Unit label A4 sheet, 24 labels (3 × 8)" */
+    public static function unitCodesTotal(int $labels, string $sizeLabel): string
+    {
+        return trans_choice(
+            '{1} Total :count label · Unit label :size|[2,*] Total :count labels · Unit label :size',
+            $labels,
+            ['count' => self::count($labels), 'size' => $sizeLabel],
+        );
+    }
+
     /** "Denim Jacket · Indigo M" (a "One size" product: "Leather Tote · Camel"). */
     public static function what(ProductionBatch $batch, string $variant): string
     {

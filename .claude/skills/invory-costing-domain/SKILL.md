@@ -48,6 +48,7 @@ If a rule here is wrong or incomplete, stop and ask the tech-lead to update it (
 | Production cut | What one Start batch took out of stock for all its batches, per material, like a Cut of an order line; Undo batch gives back from it (INV-5, ADR-0023) | `ProductionCut` / `production_cuts` |
 | Start | One batch as Start batch made it, with every batch its units were later split into: one product, colour, size and cut (INV-31, ADR-0030) | `production_batches.start_id` |
 | Join | Units moved into a step where a batch of their start already is are added to it, which keeps its number; a batch emptied that way is `joined` and leaves Progress (INV-31, ADR-0030) | `joined_into_id`, `ProductionBatchStatus::Joined` |
+| Unit code | One unit of a start with its own code, "B-0147-03" (the start's number and the unit's), made only when asked, never changed or reused; its label's QR holds a secret link; it follows its unit into every batch (INV-17, ADR-0031) | `ProductionUnit` / `production_units` |
 | Order line size | One size of an order line: the units ordered in that size and its stage counts (In cutting, Ready to ship, Shipped; To start derived). Only sizes ordered have one. The line's quantity and stage counts are the sums of its sizes. A line recorded before sizes holds one "One size" row (S-60, S-61, ADR-0016) | `OrderLineSize` / `order_line_sizes`, `OrderLineSizeMode` |
 | Size | One size of the workshop's list ("S", "36", "One size"): a name (at most 12 characters, unique in the workshop ignoring capitals) and a position. Never removed; renamed and moved in Settings › Sizes. Listed by position, then creation order. Every workshop starts with 19: XS, S, M, L, XL, XXL, XXXL, 36 … 46, One size, at 10, 20 … 190 (INV-18, ADR-0028) | `Size` / `sizes` |
 | One size | The one size of each workshop flagged `is_one_size`, whatever its name: a product that has it has no other size, no size in its variant SKU and one field per colour | `sizes.is_one_size` |
@@ -362,6 +363,30 @@ start_line(s)          = placed(s, step) for each step holding units, in path or
 Worked example: B-0149 (6, Sewing) and B-0153 (3, Finishing, split from B-0149). Moving 2 of B-0149 to Finishing: B-0153 holds 5, B-0149
 4, no new batch; "2 units of Denim Jacket · Indigo M moved to Finishing and joined batch B-0153." Moving all 6 instead: B-0153 holds 9,
 B-0149 is joined. Putting 1 of B-0153's 3 in stock: "Sewing 6 · Finishing 2 · In stock 1 of 9 started".
+
+
+### Unit codes (added 2026-11-14, INV-17, ADR-0031)
+
+```
+unit u                 = one unit of start s with a code: number(u) unique in s (from s's counter, never reused), batch(u) the batch
+                         that holds it now, a secret link code; status in_production or in_stock
+label(u)               = label(s) + "-" + number(u) on 2 digits, on 3 for every unit of a start begun with 100 units or more
+                         ("B-0147-03", "B-0158-001", "B-0158-112"); numbers past the width show all their digits
+coded(b) ≤ units(b)    for every batch, at all times
+window move of n       : takes the coded units of the batch with the lowest numbers first, then uncoded ones
+joined batch           : hands all its coded units to the batch it joined
+scan(u)                = move(batch(u), 1, next step) carrying u (INV-31's join rule; the batch's last unit: the batch moves on with
+                         its number, or joins and leaves Progress); at the last phase a restock of 1 unit (Reference = the batch it is
+                         in, Note "From production"), u in_stock
+make codes             : for a batch's units with none (or positions from–to: coded first by number, then the others), at most 100
+                         per print; at Start batch with the tick, every unit, at most 200 units in the start
+```
+- Codes are made only when asked. A unit put in stock counts in the start line's In stock like any Put in stock (INV-31). Undo batch
+  makes the batch's codes stop working ("… was undone on …"). Undo restock leaves the unit in stock and off Progress.
+- Lists of codes (one rule, server-side, `UnitCodeList`): a run of three or more "B-0149-01 to B-0149-06"; otherwise the first in full
+  and the others as their numbers ("B-0147-01, 02, 04, 05, 07, 08 and 10"); past 10 codes, the first 10 and "and N more".
+- Fast scanning (the device's choice) moves a unit at once unless it moved less than 2 minutes ago (the server checks); a ticket always
+  asks first.
 
 ### Orders list: open orders and their totals (added 2026-10-21, S-50)
 
@@ -785,3 +810,5 @@ gives back 22.0000 m to Indigo, nothing to Black. Keeping Indigo's cost for ever
   `VariantLine`'s colour stock and `BomLine::$stockColourId`.
 - Added 2026-11-14 (INV-31, ADR-0030): `production_batches.start_id` / `joined_into_id`, `ProductionBatchStatus::Joined`,
   `App\Services\Production\JoinTarget` (the join target of a move), `App\Services\Production\StartLines` (the start line).
+- Added 2026-11-14 (INV-17, ADR-0031): `App\Models\ProductionUnit` (`production_units`), `App\Enums\{ProductionUnitStatus,UnitLabelSize}`,
+  `App\Actions\Production\{MakeUnitCodes,ScanUnit}`, `App\Services\Production\{UnitCodeList,UnitLabelSheet,ProductionUnits}`.

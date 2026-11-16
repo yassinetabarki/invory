@@ -469,6 +469,10 @@ cuts → materials in ascending id.
 | `production_batches`.ticket_code                 | string(32)                     | unique, random, in the work ticket's QR (INV-15, [ADR-0024](adr/0024-work-tickets-and-scanning.md)); never sent to a page |
 | `production_batch_moves`.scanned                 | boolean                        | the move was made from the Scan page ("Your scans today")                              |
 | `workshop_label_settings`.ticket_size            | string(16)                     | one row per workshop, made on first save; `a4_8` (default) · `label_100x60` (INV-15)    |
+| `workshop_label_settings`.unit_label_size        | string(16)                     | INV-17: `a4_24` (default) · `label_50x30` ([ADR-0031](adr/0031-per-unit-codes.md))       |
+| `production_units`                               | FK → batches, start (restrict) | INV-17: one coded unit; `number` unique per start, `code` string(24) unique, never sent to a page; status `in_production` · `in_stock`, the restock that took it |
+| `production_batches`.last_unit_number            | unsigned integer               | INV-17: on a start's first batch, the last unit number given (never reused)              |
+| `production_batch_moves`.production_unit_id      | FK → production_units null     | INV-17: the unit a unit scan moved                                                       |
 
 PostgreSQL only: `unique(workshop_id, id)` on phases, cuts and batches, and composite keys on (`workshop_id`, …) for every parent.
 `production_counters` holds one row per workshop (made on first use): the batch counter and the production lock. Every production
@@ -481,6 +485,9 @@ Since INV-31 ([ADR-0030](adr/0030-starts-and-joining-moves.md)) a start never ha
 and ticket scans) asks `JoinTarget` for the in-production batch of the same start in the step moved to (lowest number) and adds the
 units to it; a batch emptied that way becomes `joined`. Only without a target does a move split as before. `StartLines` writes the
 Progress start line from one grouped query per page (units per step, the Stock entries, the Start entry).
+Since INV-17 ([ADR-0031](adr/0031-per-unit-codes.md)) units can carry codes (rows only when asked). Every writer that moves units
+(`MoveBatch`, `PutBatchInStock`, `ScanUnit`) carries the coded units with them, lowest numbers first, so a batch never holds more coded
+units than units; a unit label links to `/scan/u/<code>`.
 
 ### `stock_movements` (S-16-BE, material history)
 | Column | Type | Rules |

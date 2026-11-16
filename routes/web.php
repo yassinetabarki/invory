@@ -18,11 +18,14 @@ use App\Http\Controllers\ProductBarcodeController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProductionBatchController;
 use App\Http\Controllers\ProductionBatchMoveController;
+use App\Http\Controllers\ProductionBatchMovingController;
 use App\Http\Controllers\ProductionBatchStockController;
 use App\Http\Controllers\ProductionBatchUndoController;
 use App\Http\Controllers\ProductionProductController;
 use App\Http\Controllers\ProductionProductMaterialController;
 use App\Http\Controllers\ProductionTicketController;
+use App\Http\Controllers\ProductionUnitCodeController;
+use App\Http\Controllers\ProductionUnitLabelController;
 use App\Http\Controllers\ProductStockController;
 use App\Http\Controllers\ProgressController;
 use App\Http\Controllers\RestockBarcodeController;
@@ -33,6 +36,7 @@ use App\Http\Controllers\SaleController;
 use App\Http\Controllers\ScanBatchController;
 use App\Http\Controllers\ScanController;
 use App\Http\Controllers\ScanLookupController;
+use App\Http\Controllers\ScanUnitController;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'welcome')->name('home');
@@ -103,9 +107,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('progress/batches', [ProductionBatchController::class, 'store'])->name('progress.batches.store');
     // The work tickets of some batches (INV-15-b, ADR-0024): a page with no app frame that prints itself, opened in a new tab.
     Route::get('progress/tickets', [ProductionTicketController::class, 'index'])->name('progress.tickets');
+    // The unit labels of some batches (INV-17-d, ADR-0031): the same kind of page, one QR label per coded unit.
+    Route::get('progress/unit-labels', [ProductionUnitLabelController::class, 'index'])->name('progress.unit-labels');
     Route::post('progress/batches/{batch}/moves', [ProductionBatchMoveController::class, 'store'])
         ->where('batch', '[0-9]{1,18}')
         ->name('progress.batches.moves.store');
+    // Which unit codes a move takes (INV-17-c, AC-5): the Move window's line (JSON, read-only).
+    Route::get('progress/batches/{batch}/moving', [ProductionBatchMovingController::class, 'show'])
+        ->where('batch', '[0-9]{1,18}')
+        ->name('progress.batches.moving');
     Route::post('progress/batches/{batch}/stock', [ProductionBatchStockController::class, 'store'])
         ->where('batch', '[0-9]{1,18}')
         ->name('progress.batches.stock');
@@ -115,15 +125,26 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('progress/batches/{batch}/undo', [ProductionBatchUndoController::class, 'store'])
         ->where('batch', '[0-9]{1,18}')
         ->name('progress.batches.undo');
+    // Print unit codes (INV-17-b, AC-3): the window's facts and note (JSON, read-only), then making the codes.
+    Route::get('progress/batches/{batch}/unit-codes', [ProductionUnitCodeController::class, 'show'])
+        ->where('batch', '[0-9]{1,18}')
+        ->name('progress.batches.unit-codes.show');
+    Route::post('progress/batches/{batch}/unit-codes', [ProductionUnitCodeController::class, 'store'])
+        ->where('batch', '[0-9]{1,18}')
+        ->name('progress.batches.unit-codes.store');
 
     // Scan (INV-15-c, ADR-0024): the page, a ticket's QR link (guests sign in and come back), the field's lookup (JSON, read-only) and
     // the confirm's button.
     Route::get('scan', [ScanController::class, 'index'])->name('scan.index');
     Route::get('scan/t/{code}', [ScanController::class, 'show'])->where('code', '[A-Za-z0-9]{32}')->name('scan.ticket');
+    Route::get('scan/u/{code}', [ScanController::class, 'show'])->where('code', '[A-Za-z0-9]{24}')->name('scan.unit');
     Route::get('scan/lookup', [ScanLookupController::class, 'show'])->name('scan.lookup');
     Route::post('scan/batches/{batch}', [ScanBatchController::class, 'store'])
         ->where('batch', '[0-9]{1,18}')
         ->name('scan.batches.store');
+    Route::post('scan/units/{unit}', [ScanUnitController::class, 'store'])
+        ->where('unit', '[0-9]{1,18}')
+        ->name('scan.units.store');
 
     // New order's Client card (INV-4-b): the client with this phone, or with this name. JSON, read-only (ADR-0009 rule 5).
     Route::get('clients/lookup', [ClientLookupController::class, 'show'])->name('clients.lookup');

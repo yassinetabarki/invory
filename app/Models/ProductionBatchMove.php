@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $id
  * @property int $workshop_id Never mass-assignable.
  * @property int $production_batch_id
+ * @property int|null $production_unit_id The unit with its own code that a scan moved (INV-17, ADR-0031).
  * @property ProductionBatchMoveKind $kind
  * @property int $units
  * @property string|null $from_label "In cutting", a phase's name, or null for a start.
@@ -43,6 +44,12 @@ class ProductionBatchMove extends Model
     public function batch(): BelongsTo
     {
         return $this->belongsTo(ProductionBatch::class, 'production_batch_id');
+    }
+
+    /** @return BelongsTo<ProductionUnit, $this> the unit a scan moved; null for every other entry */
+    public function unit(): BelongsTo
+    {
+        return $this->belongsTo(ProductionUnit::class, 'production_unit_id');
     }
 
     /** @return BelongsTo<User, $this> who made it; null once their account is deleted */

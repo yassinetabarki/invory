@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Production;
 
 use App\Models\ProductionBatch;
+use App\Models\ProductionUnit;
 use BaconQrCode\Common\ErrorCorrectionLevel;
 use BaconQrCode\Encoder\Encoder;
 
@@ -28,6 +29,18 @@ final class TicketQr
     public function of(ProductionBatch $batch): array
     {
         return $this->encode($this->link($batch));
+    }
+
+    /** The link a unit label's QR code holds (INV-17, AC-2): the unit's secret code, never its number. */
+    public function unitLink(ProductionUnit $unit): string
+    {
+        return route('scan.unit', ['code' => $unit->code]);
+    }
+
+    /** @return array{size: int, path: string} */
+    public function ofUnit(ProductionUnit $unit): array
+    {
+        return $this->encode($this->unitLink($unit));
     }
 
     /** @return array{size: int, path: string} */

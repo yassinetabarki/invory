@@ -177,6 +177,8 @@ it('adds and removes materials.photo_path with its migration, keeping the rows a
     sizesPerWorkshopMigration()->down();
     deliveryCountsMigration()->down();
     orderLineColoursMigration()->down();
+    productionUnitsMigration()->down();
+    startsAndJoinsMigration()->down();
     labelSettingsMigration()->down();
     ticketCodesMigration()->down();
     productionMigration()->down();
@@ -212,6 +214,8 @@ it('adds and removes materials.photo_path with its migration, keeping the rows a
     productionMigration()->up();
     ticketCodesMigration()->up();
     labelSettingsMigration()->up();
+    startsAndJoinsMigration()->up();
+    productionUnitsMigration()->up();
     orderLineColoursMigration()->up();
     deliveryCountsMigration()->up();
     sizesPerWorkshopMigration()->up();

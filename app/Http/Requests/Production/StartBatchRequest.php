@@ -34,6 +34,7 @@ final class StartBatchRequest extends FormRequest
     {
         return [
             'product_id' => ['bail', 'required', 'integer'],
+            'unit_labels' => ['nullable', 'boolean'],
             'units' => ['present', 'array'],
             'units.*' => ['array'],
             'units.*.*' => ['bail', 'nullable', 'integer', 'min:0', 'max:'.ProductionBatch::MAX_UNITS],
@@ -92,6 +93,12 @@ final class StartBatchRequest extends FormRequest
     public function productId(): int
     {
         return $this->integer('product_id');
+    }
+
+    /** Whether the tick "Also print a QR code for each unit" is on (INV-17-b); off when missing. */
+    public function unitLabels(): bool
+    {
+        return $this->boolean('unit_labels');
     }
 
     /**

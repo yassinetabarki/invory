@@ -4,6 +4,7 @@ import { useState } from 'react';
 import type { BatchAction } from '@/components/production/phase-view';
 import { PhaseView } from '@/components/production/phase-view';
 import { PhaseTiles } from '@/components/production/phase-tiles';
+import { PrintUnitCodesDialog } from '@/components/production/print-unit-codes-dialog';
 import { MoveBatchDialog } from '@/components/production/move-batch-dialog';
 import type { BatchWindow } from '@/components/production/move-batch-dialog';
 import {
@@ -123,6 +124,7 @@ export default function Progress({
     }>({ open: false, preset: null });
     const [moving, setMoving] = useState<BatchWindow | null>(null);
     const [undoing, setUndoing] = useState<ProgressBatch | null>(null);
+    const [printing, setPrinting] = useState<ProgressBatch | null>(null);
     const filtered = filters.product !== null || filters.colour !== null;
     const phase =
         filters.phase === null
@@ -167,6 +169,9 @@ export default function Progress({
                 break;
             case 'undo':
                 setUndoing(action.batch);
+                break;
+            case 'unit-codes':
+                setPrinting(action.batch);
                 break;
         }
     }
@@ -219,7 +224,7 @@ export default function Progress({
                             >
                                 <Link href={scanIndex()}>
                                     <ScanQrCode aria-hidden="true" />
-                                    Scan a ticket
+                                    Scan
                                 </Link>
                             </Button>
                             {startButton}
@@ -353,6 +358,10 @@ export default function Progress({
             />
             <MoveBatchDialog target={moving} onClose={() => setMoving(null)} />
             <UndoBatchDialog batch={undoing} onClose={() => setUndoing(null)} />
+            <PrintUnitCodesDialog
+                batch={printing}
+                onClose={() => setPrinting(null)}
+            />
         </>
     );
 }

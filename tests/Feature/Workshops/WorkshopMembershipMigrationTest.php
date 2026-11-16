@@ -28,6 +28,8 @@ function rollBackWorkshops(): void
     sizesPerWorkshopMigration()->down();
     deliveryCountsMigration()->down();
     orderLineColoursMigration()->down();
+    productionUnitsMigration()->down();
+    startsAndJoinsMigration()->down();
     labelSettingsMigration()->down();
     ticketCodesMigration()->down();
     productionMigration()->down();
@@ -64,6 +66,8 @@ function migrateWorkshops(): void
     productionMigration()->up();
     ticketCodesMigration()->up();
     labelSettingsMigration()->up();
+    startsAndJoinsMigration()->up();
+    productionUnitsMigration()->up();
     orderLineColoursMigration()->up();
     deliveryCountsMigration()->up();
     sizesPerWorkshopMigration()->up();

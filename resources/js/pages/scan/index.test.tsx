@@ -2,14 +2,25 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import Scan from '@/pages/scan/index';
-import { confirm0147, confirm0148 } from '@/test/fixtures/tickets';
+import {
+    confirm0147,
+    confirm0148,
+    confirmTicketAhead,
+    confirmUnit0147,
+    confirmUnit0150,
+    confirmUnitInStock,
+} from '@/test/fixtures/tickets';
 import {
     inertiaMock,
     resetInertiaMock,
     respondToHttp,
     setPageProps,
 } from '@/test/inertia';
-import type { ScanIndexProps, ScanLookupResult } from '@/types/domain';
+import type {
+    ScanConfirm,
+    ScanIndexProps,
+    ScanLookupResult,
+} from '@/types/domain';
 
 vi.mock('@inertiajs/react', async (importOriginal) => {
     const { createInertiaModule } = await import('@/test/inertia');
@@ -22,7 +33,7 @@ vi.mock('@inertiajs/react', async (importOriginal) => {
 const device = vi.hoisted(() => ({ mobile: false }));
 vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => device.mobile }));
 
-// The camera has its own test; here a phone shows a stand-in that reads B-0147's link when asked.
+// The camera has its own test; here a phone shows a stand-in that reads a link when asked.
 const camera = vi.hoisted(() => ({
     available: true,
     read: null as ((value: string) => void) | null,
@@ -40,11 +51,22 @@ vi.mock('@/components/scan/camera-reader', () => ({
         camera.read = onRead;
         camera.paused = paused;
 
-        return <p>Point the camera at the QR code on a work ticket.</p>;
+        return (
+            <p>
+                Point the camera at the QR code on a work ticket or a unit
+                label.
+            </p>
+        );
     },
 }));
 
-const props: ScanIndexProps = { scans_today: [], confirm: null, refusal: null };
+const props: ScanIndexProps = {
+    scans_today: { count: 0, lines: [] },
+    confirm: null,
+    refusal: null,
+};
+
+const FIELD = 'Scan or type a batch or unit number';
 
 function renderPage(overrides: Partial<ScanIndexProps> = {}) {
     const page = { ...props, ...overrides };
@@ -72,7 +94,7 @@ function lastPost(): [string, unknown, PostOptions] {
     ];
 }
 
-describe('scan/index (INV-15, AC-3 to AC-6)', () => {
+describe('scan/index (INV-15, INV-17, AC-4 to AC-7, AC-9)', () => {
     beforeEach(() => {
         resetInertiaMock();
         device.mobile = false;
@@ -80,62 +102,49 @@ describe('scan/index (INV-15, AC-3 to AC-6)', () => {
         camera.read = null;
     });
 
-    it('on a laptop: the field with the focus and its hint, no camera, and no scan yet today', () => {
+    it('on a laptop: the field with the focus and its hint, Find, no camera, and no scan yet today', () => {
         renderPage();
 
-        const field = screen.getByLabelText('Scan or type a batch number');
+        const field = screen.getByLabelText(FIELD);
         expect(field).toHaveFocus();
         expect(field).toHaveAccessibleDescription(
-            'A scanner works like typing. Each ticket opens its move to confirm.',
+            'A scanner works like typing. Each ticket or unit label opens its move to confirm.',
         );
         expect(
-            screen.getByRole('button', { name: 'Find ticket' }),
+            screen.getByRole('button', { name: 'Find' }),
         ).toBeInTheDocument();
+        expect(screen.queryByText(/Point the camera/)).toBeNull();
         expect(
-            screen.queryByText(
-                'Point the camera at the QR code on a work ticket.',
-            ),
-        ).toBeNull();
-        expect(
-            screen.getByRole('heading', { name: 'Your scans today' }),
+            screen.getByRole('heading', { name: 'Your scans today · 0' }),
         ).toBeInTheDocument();
         expect(screen.getByText('No scan yet today.')).toBeInTheDocument();
     });
 
-    it('on a phone: the camera, then "Or type the batch number"; with no camera, the field only', () => {
+    it('on a phone: the camera, then "Or type the batch or unit number"; with no camera, the field only', () => {
         device.mobile = true;
         const { unmount } = renderPage();
 
         expect(
             screen.getByText(
-                'Point the camera at the QR code on a work ticket.',
+                'Point the camera at the QR code on a work ticket or a unit label.',
             ),
         ).toBeInTheDocument();
         expect(
-            screen.getByLabelText('Or type the batch number'),
+            screen.getByLabelText('Or type the batch or unit number'),
         ).toBeInTheDocument();
         unmount();
 
         camera.available = false;
         renderPage();
-        expect(
-            screen.queryByText(
-                'Point the camera at the QR code on a work ticket.',
-            ),
-        ).toBeNull();
-        expect(
-            screen.getByLabelText('Scan or type a batch number'),
-        ).toBeInTheDocument();
+        expect(screen.queryByText(/Point the camera/)).toBeNull();
+        expect(screen.getByLabelText(FIELD)).toBeInTheDocument();
     });
 
     it('finds what a scanner types (ending with Enter) and opens one confirm (AC-4)', async () => {
         answer({ confirm: confirm0147, refusal: null });
         const { user } = renderPage();
 
-        await user.type(
-            screen.getByLabelText('Scan or type a batch number'),
-            'b147{Enter}',
-        );
+        await user.type(screen.getByLabelText(FIELD), 'b147{Enter}');
 
         expect(inertiaMock.http.requests[0].params).toEqual({ q: 'b147' });
         const window = await screen.findByRole('dialog', {
@@ -159,37 +168,88 @@ describe('scan/index (INV-15, AC-3 to AC-6)', () => {
         ).toBeInTheDocument();
     });
 
-    it('moves the whole batch, then the field is empty and ready for the next ticket (AC-4)', async () => {
-        answer({ confirm: confirm0147, refusal: null });
-        const { user } = renderPage();
+    it.each<{
+        name: string;
+        confirm: ScanConfirm;
+        title: string;
+        facts: string;
+        extra: string;
+        button: string;
+        url: string;
+        body: unknown;
+    }>([
+        {
+            name: 'a unit in Sewing',
+            confirm: confirmUnit0147,
+            title: 'Move to Finishing?',
+            facts: 'B-0147-03 · 1 unit · Denim Jacket · Indigo · S · from batch B-0147',
+            extra: 'B-0147 keeps 9 units. This unit goes to Finishing as a batch of its own.',
+            button: 'Move 1 unit to Finishing',
+            url: '/scan/units/2203',
+            body: { from: 11, to: 12, fast: false },
+        },
+        {
+            name: 'a unit In cutting',
+            confirm: confirmUnit0150,
+            title: 'Move to Sewing?',
+            facts: 'B-0150-02 · 1 unit · Denim Jacket · Indigo · S · from batch B-0150',
+            extra: 'B-0150 keeps 3 units. This unit goes to Sewing as a batch of its own.',
+            button: 'Move 1 unit to Sewing',
+            url: '/scan/units/2252',
+            body: { from: 'cutting', to: 11, fast: false },
+        },
+        {
+            name: 'a unit at the last phase',
+            confirm: confirmUnitInStock,
+            title: 'Put 1 unit in stock?',
+            facts: 'B-0147-03 · 1 unit · Denim Jacket · Indigo · S · from batch B-0155',
+            extra: 'Adds to your finished stock: Indigo S goes from 0 to 1.',
+            button: 'Put 1 unit in stock',
+            url: '/scan/units/2203',
+            body: { from: 12, to: 'stock', fast: false },
+        },
+        {
+            name: 'a ticket with units of its start ahead',
+            confirm: confirmTicketAhead,
+            title: 'Move to Finishing?',
+            facts: 'B-0147 · 7 units · Denim Jacket · Indigo · S · started 23 Oct 2026',
+            extra: '3 units of this start are already ahead (B-0155). These 7 units join them in Finishing.',
+            button: 'Move 7 units to Finishing',
+            url: '/scan/batches/147',
+            body: { from: 11, to: 12, units: 7 },
+        },
+    ])(
+        'confirms $name and posts what it showed (AC-4, AC-6, AC-7)',
+        async ({ confirm, title, facts, extra, button, url, body }) => {
+            const { user } = renderPage({ confirm });
 
-        await user.type(
-            screen.getByLabelText('Scan or type a batch number'),
-            'B-0147',
-        );
-        await user.click(screen.getByRole('button', { name: 'Find ticket' }));
-        await user.click(
-            await screen.findByRole('button', {
-                name: 'Move 4 units to Finishing',
-            }),
-        );
+            const window = screen.getByRole('dialog', { name: title });
+            expect(window).toHaveAccessibleDescription(facts);
+            expect(within(window).getByText(extra)).toBeInTheDocument();
 
-        const [url, body, options] = lastPost();
-        expect(url).toBe('/scan/batches/147');
-        expect(body).toEqual({ from: 11, to: 12, units: 4 });
+            await user.click(
+                within(window).getByRole('button', { name: button }),
+            );
 
-        act(() => {
-            options.onSuccess();
-            options.onFinish();
-        });
+            const [postedUrl, postedBody, options] = lastPost();
+            expect(postedUrl).toBe(url);
+            expect(postedBody).toEqual(body);
 
-        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-        const field = screen.getByLabelText('Scan or type a batch number');
-        expect(field).toHaveValue('');
-        await waitFor(() => expect(field).toHaveFocus());
-    });
+            act(() => {
+                options.onSuccess();
+                options.onFinish();
+            });
 
-    it('offers Put in stock at the last phase, with where the shelf goes (AC-4)', async () => {
+            await waitFor(() =>
+                expect(screen.queryByRole('dialog')).toBeNull(),
+            );
+            const field = screen.getByLabelText(FIELD);
+            expect(field).toHaveValue('');
+            await waitFor(() => expect(field).toHaveFocus());
+        },
+    );
+
+    it('offers Put in stock for a ticket at the last phase, with where the shelf goes (AC-4)', () => {
         renderPage({ confirm: confirm0148 });
 
         const dialog = within(
@@ -205,14 +265,6 @@ describe('scan/index (INV-15, AC-3 to AC-6)', () => {
         ).toBeInTheDocument();
     });
 
-    it('opens with the confirm of the ticket whose QR link opened the page (AC-5)', () => {
-        renderPage({ confirm: confirm0147 });
-
-        expect(
-            screen.getByRole('dialog', { name: 'Move to Finishing?' }),
-        ).toBeInTheDocument();
-    });
-
     it('moves nothing on Not now', async () => {
         const { user } = renderPage({ confirm: confirm0147 });
 
@@ -222,79 +274,78 @@ describe('scan/index (INV-15, AC-3 to AC-6)', () => {
         expect(inertiaMock.router.post).not.toHaveBeenCalled();
     });
 
-    it('warns when the batch moved less than 2 minutes ago, and the button still works (AC-6)', () => {
+    it('warns when the unit moved less than 2 minutes ago, and the button still works (AC-6)', () => {
         renderPage({
             confirm: {
-                ...confirm0147,
+                ...confirmUnit0147,
                 warning:
-                    'B-0147 moved to Finishing 12 seconds ago (Admin). Scanning again moves it on to Put in stock.',
+                    'B-0147-03 moved to Finishing 12 seconds ago (Admin). Scanning again moves it on to Put in stock.',
             },
         });
 
         const dialog = within(screen.getByRole('dialog'));
         expect(dialog.getByRole('status')).toHaveTextContent(
-            'B-0147 moved to Finishing 12 seconds ago (Admin). Scanning again moves it on to Put in stock.',
+            'B-0147-03 moved to Finishing 12 seconds ago (Admin). Scanning again moves it on to Put in stock.',
         );
         expect(
-            dialog.getByRole('button', { name: 'Move 4 units to Finishing' }),
+            dialog.getByRole('button', { name: 'Move 1 unit to Finishing' }),
         ).toBeEnabled();
     });
 
     it.each([
-        'B-0139 was put in stock on 28 Oct 2026. Nothing left to do.',
-        "This code isn't a work ticket of your workshop. Check the ticket, or type its number.",
+        'B-0147-03 was put in stock on 6 Nov 2026. Nothing left to do.',
+        'B-0150-02 was undone on 6 Nov 2026: its materials went back to stock. Nothing to move.',
+        "This code isn't a ticket or a unit label of your workshop. Check the paper, or type its number.",
+        'B-0147 has no unit 12. Check the number on the label.',
         'No batch B-0999 in your workshop. Check the number on the ticket.',
-        'A batch number looks like B-0142. Check what you typed.',
-    ])('says "%s" with Scan another (AC-6)', async (refusal) => {
+        'A batch number looks like B-0142 and a unit number like B-0142-03. Check what you typed.',
+    ])('says "%s" in red with Scan another (AC-9)', async (refusal) => {
         answer({ confirm: null, refusal });
         const { user } = renderPage();
 
-        await user.type(
-            screen.getByLabelText('Scan or type a batch number'),
-            'x{Enter}',
-        );
+        await user.type(screen.getByLabelText(FIELD), 'x{Enter}');
 
         const alert = await screen.findByRole('alert');
         expect(alert).toHaveTextContent(refusal);
+        expect(alert).toHaveAttribute('data-tone', 'danger');
+        expect(screen.getByLabelText(FIELD)).toHaveValue('');
         await user.click(
             within(alert).getByRole('button', { name: 'Scan another' }),
         );
         expect(screen.queryByRole('alert')).toBeNull();
-        expect(
-            screen.getByLabelText('Scan or type a batch number'),
-        ).toHaveFocus();
+        expect(screen.getByLabelText(FIELD)).toHaveFocus();
     });
 
-    it('shows that the batch moved meanwhile, and only Scan another (AC-6)', async () => {
-        const { user } = renderPage({ confirm: confirm0147 });
+    it('shows that the unit moved meanwhile, and only Scan another (AC-9)', async () => {
+        const { user } = renderPage({ confirm: confirmUnit0147 });
 
         await user.click(
-            screen.getByRole('button', { name: 'Move 4 units to Finishing' }),
+            screen.getByRole('button', { name: 'Move 1 unit to Finishing' }),
         );
         act(() => {
             lastPost()[2].onError({
-                moved: 'B-0147 has moved since you scanned it: it is now in Finishing. Scan it again to move it on.',
+                moved: 'B-0147-03 has moved since you scanned it: it is now in Finishing. Scan it again to move it on.',
             });
             lastPost()[2].onFinish();
         });
 
         const dialog = within(screen.getByRole('dialog'));
         expect(dialog.getByRole('alert')).toHaveTextContent(
-            'B-0147 has moved since you scanned it: it is now in Finishing. Scan it again to move it on.',
+            'B-0147-03 has moved since you scanned it: it is now in Finishing. Scan it again to move it on.',
         );
         expect(
-            dialog.queryByRole('button', { name: 'Move 4 units to Finishing' }),
+            dialog.queryByRole('button', { name: 'Move 1 unit to Finishing' }),
         ).toBeNull();
         expect(
             dialog.getByRole('button', { name: 'Scan another' }),
         ).toBeInTheDocument();
     });
 
-    it('relabels the button when the phases changed, moving nothing (AC-6)', async () => {
-        const { user } = renderPage({ confirm: confirm0148 });
+    it("relabels the unit's button when the phases changed, moving nothing (AC-9)", async () => {
+        const { user } = renderPage({ confirm: confirmUnitInStock });
         answer({
             confirm: {
-                ...confirm0148,
+                ...confirmUnitInStock,
                 to: 13,
                 to_name: 'Quality check',
                 shelf: null,
@@ -303,11 +354,11 @@ describe('scan/index (INV-15, AC-3 to AC-6)', () => {
         });
 
         await user.click(
-            screen.getByRole('button', { name: 'Put 4 units in stock' }),
+            screen.getByRole('button', { name: 'Put 1 unit in stock' }),
         );
         act(() => {
             lastPost()[2].onError({
-                phases: 'The phases have changed since you scanned. B-0148 now goes to Quality check.',
+                phases: 'The phases have changed since you scanned. B-0147-03 now goes to Quality check.',
             });
             lastPost()[2].onFinish();
         });
@@ -318,35 +369,46 @@ describe('scan/index (INV-15, AC-3 to AC-6)', () => {
             }),
         );
         expect(dialog.getByRole('alert')).toHaveTextContent(
-            'The phases have changed since you scanned. B-0148 now goes to Quality check.',
+            'The phases have changed since you scanned. B-0147-03 now goes to Quality check.',
         );
         expect(
             dialog.getByRole('button', {
-                name: 'Move 4 units to Quality check',
+                name: 'Move 1 unit to Quality check',
             }),
         ).toBeInTheDocument();
         expect(inertiaMock.http.requests.at(-1)?.params).toEqual({
-            q: 'B-0148',
+            q: 'B-0147-03',
         });
     });
 
-    it('says when it could not move or could not load, with a way to try again (AC-6)', async () => {
-        const { user, unmount } = renderPage({ confirm: confirm0147 });
+    it('says when it could not move or could not load, and Try again looks the code up again (AC-9)', async () => {
+        const { user, unmount } = renderPage({ confirm: confirmUnit0147 });
 
         await user.click(
-            screen.getByRole('button', { name: 'Move 4 units to Finishing' }),
+            screen.getByRole('button', { name: 'Move 1 unit to Finishing' }),
         );
         act(() => {
             lastPost()[2].onNetworkError();
             lastPost()[2].onFinish();
         });
-        expect(
-            within(screen.getByRole('dialog')).getByRole('alert'),
-        ).toHaveTextContent(
-            "Couldn't move B-0147. Check the connection and try again.",
+        const dialog = within(screen.getByRole('dialog'));
+        expect(dialog.getByRole('alert')).toHaveTextContent(
+            "Couldn't move B-0147-03. Check the connection and try again.",
         );
         expect(
-            screen.getByRole('button', { name: 'Move 4 units to Finishing' }),
+            dialog.queryByRole('button', { name: 'Move 1 unit to Finishing' }),
+        ).toBeNull();
+
+        answer({ confirm: confirmUnit0147, refusal: null });
+        await user.click(dialog.getByRole('button', { name: 'Try again' }));
+        expect(inertiaMock.http.requests.at(-1)?.params).toEqual({
+            q: 'B-0147-03',
+        });
+        expect(inertiaMock.router.post).toHaveBeenCalledTimes(1);
+        expect(
+            await screen.findByRole('button', {
+                name: 'Move 1 unit to Finishing',
+            }),
         ).toBeEnabled();
         unmount();
 
@@ -354,13 +416,10 @@ describe('scan/index (INV-15, AC-3 to AC-6)', () => {
             throw new Error('offline');
         });
         renderPage();
-        await user.type(
-            screen.getByLabelText('Scan or type a batch number'),
-            'B-0147{Enter}',
-        );
+        await user.type(screen.getByLabelText(FIELD), 'B-0147-04{Enter}');
         const alert = await screen.findByRole('alert');
         expect(alert).toHaveTextContent(
-            "Couldn't load ticket B-0147. Try again.",
+            "Couldn't load unit B-0147-04. Try again.",
         );
 
         answer({ confirm: confirm0147, refusal: null });
@@ -372,7 +431,48 @@ describe('scan/index (INV-15, AC-3 to AC-6)', () => {
         ).toBeInTheDocument();
     });
 
-    it('finds the ticket the camera read, and stops the camera while the confirm is open', async () => {
+    // INV-17 UX review: one result slot under the camera for every outcome, in both switch modes.
+    it('shows a refusal and then a load failure in the one slot under the camera, before the field, one at a time', async () => {
+        device.mobile = true;
+        answer({
+            confirm: null,
+            refusal:
+                'B-0147-03 was put in stock on 6 Nov 2026. Nothing left to do.',
+        });
+        const { user } = renderPage();
+        const cameraLine = screen.getByText(/Point the camera/);
+        const field = screen.getByLabelText('Or type the batch or unit number');
+
+        act(() => camera.read?.('B-0147-03'));
+        const refusal = await screen.findByRole('alert');
+        expect(refusal).toHaveTextContent('Nothing left to do.');
+        expect(
+            cameraLine.compareDocumentPosition(refusal) &
+                Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+        expect(
+            refusal.compareDocumentPosition(field) &
+                Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+
+        // The next outcome replaces it in the same place.
+        respondToHttp(() => {
+            throw new Error('offline');
+        });
+        await user.type(field, 'B-0147-04{Enter}');
+        await waitFor(() =>
+            expect(screen.getByRole('alert')).toHaveTextContent(
+                "Couldn't load unit B-0147-04. Try again.",
+            ),
+        );
+        expect(screen.getAllByRole('alert')).toHaveLength(1);
+        expect(
+            cameraLine.compareDocumentPosition(screen.getByRole('alert')) &
+                Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+    });
+
+    it('finds the code the camera read, and stops the camera while the confirm is open', async () => {
         device.mobile = true;
         answer({ confirm: confirm0147, refusal: null });
         renderPage();
@@ -391,14 +491,14 @@ describe('scan/index (INV-15, AC-3 to AC-6)', () => {
 
     it('shows the confirm as a sheet from the bottom on a phone, its buttons one under another', () => {
         device.mobile = true;
-        renderPage({ confirm: confirm0147 });
+        renderPage({ confirm: confirmUnit0147 });
 
         const sheet = screen.getByRole('dialog', {
             name: 'Move to Finishing?',
         });
         expect(
             within(sheet).getByRole('button', {
-                name: 'Move 4 units to Finishing',
+                name: 'Move 1 unit to Finishing',
             }),
         ).toHaveClass('h-14', 'w-full');
         expect(
@@ -406,35 +506,49 @@ describe('scan/index (INV-15, AC-3 to AC-6)', () => {
         ).toHaveClass('w-full');
     });
 
-    it("lists this member's scans of today", () => {
-        renderPage({
-            scans_today: [
-                {
-                    number: 'B-0147',
-                    product: 'Denim Jacket',
-                    to: 'Finishing',
-                    at: '2026-10-30T09:05:00+00:00',
-                },
-                {
-                    number: 'B-0148',
-                    product: 'Denim Jacket',
-                    to: 'Put in stock',
-                    at: '2026-10-30T09:00:00+00:00',
-                },
-            ],
+    it('follows the deferred "Your scans today": placeholders, then the list, or the failure with Try again', async () => {
+        const { user, unmount, rerender } = renderPage({
+            scans_today: undefined,
         });
 
-        const items = within(
-            screen.getByRole('region', { name: 'Your scans today' }),
-        ).getAllByRole('listitem');
-        expect(items).toHaveLength(2);
-        expect(items[0]).toHaveTextContent('B-0147 · Denim Jacket → Finishing');
-        expect(items[1]).toHaveTextContent(
-            'B-0148 · Denim Jacket → Put in stock',
+        expect(
+            screen.getByRole('heading', { name: 'Your scans today' }),
+        ).toBeInTheDocument();
+        expect(
+            screen.getByRole('status', { name: 'Loading your scans' }),
+        ).toBeInTheDocument();
+
+        const loaded = {
+            count: 1,
+            lines: [
+                {
+                    number: 'B-0147-04',
+                    product: 'Denim Jacket',
+                    to: 'Finishing',
+                    units: 1,
+                    at: '2026-11-06T09:05:00+00:00',
+                },
+            ],
+        };
+        setPageProps({ ...props, scans_today: loaded });
+        rerender(<Scan {...props} scans_today={loaded} />);
+        expect(
+            screen.getByRole('heading', { name: 'Your scans today · 1' }),
+        ).toBeInTheDocument();
+        expect(screen.getByText('B-0147-04')).toBeInTheDocument();
+        unmount();
+
+        setPageProps(
+            { ...props, scans_today: undefined },
+            { url: '/scan', rescuedProps: ['scans_today'] },
         );
-        expect(items[0].querySelector('time')).toHaveAttribute(
-            'datetime',
-            '2026-10-30T09:05:00+00:00',
+        render(<Scan {...props} scans_today={undefined} />);
+        expect(screen.getByRole('alert')).toHaveTextContent(
+            "Couldn't load your scans. Try again.",
         );
+        await user.click(screen.getByRole('button', { name: 'Try again' }));
+        expect(inertiaMock.router.reload).toHaveBeenCalledWith({
+            only: ['scans_today'],
+        });
     });
 });

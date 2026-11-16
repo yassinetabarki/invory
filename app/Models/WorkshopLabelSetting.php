@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\TicketSize;
+use App\Enums\UnitLabelSize;
 use App\Models\Concerns\BelongsToWorkshop;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -17,20 +18,21 @@ use Illuminate\Database\Eloquent\Model;
  * @property int $id
  * @property int $workshop_id Never mass-assignable.
  * @property TicketSize $ticket_size
+ * @property UnitLabelSize $unit_label_size How unit labels print (INV-17, ADR-0031).
  * @property CarbonInterface $created_at
  * @property CarbonInterface $updated_at
  */
-#[Fillable(['ticket_size'])]
+#[Fillable(['ticket_size', 'unit_label_size'])]
 class WorkshopLabelSetting extends Model
 {
     use BelongsToWorkshop;
 
     /** @var array<string, mixed> */
-    protected $attributes = ['ticket_size' => 'a4_8'];
+    protected $attributes = ['ticket_size' => 'a4_8', 'unit_label_size' => 'a4_24'];
 
     /** @return array<string, string> */
     protected function casts(): array
     {
-        return ['ticket_size' => TicketSize::class];
+        return ['ticket_size' => TicketSize::class, 'unit_label_size' => UnitLabelSize::class];
     }
 }

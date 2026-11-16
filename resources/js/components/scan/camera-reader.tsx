@@ -2,13 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 
 /** What the page says when the browser refuses the camera (INV-15, AC-6). */
 export const CAMERA_REFUSED =
-    "Invory can't use the camera. Allow the camera for Invory in your browser's settings, or type the batch number.";
+    "Invory can't use the camera. Allow the camera for Invory in your browser's settings, or type the batch or unit number.";
 
 /** How often the camera's picture is read, in milliseconds. */
 const READ_EVERY = 250;
 
-/** A code read again within this many milliseconds is the same ticket still in view, not a new scan. */
-const SAME_CODE_FOR = 4000;
+/** A code read again within this many milliseconds is the same ticket or label still in view, not a new scan. */
+const SAME_CODE_FOR = 3000;
 
 type Detector = {
     detect: (source: HTMLVideoElement) => Promise<{ rawValue: string }[]>;
@@ -53,7 +53,7 @@ type CameraReaderProps = {
 };
 
 /**
- * The camera view on the Scan page (INV-15-f, AC-3): "Point the camera at the QR code on a work ticket." The camera runs only while
+ * The camera view on the Scan page (INV-15-f, INV-17-k): "Point the camera at the QR code on a work ticket or a unit label." The camera runs only while
  * the page shows and no confirm is open; leaving the page stops it.
  */
 export function CameraReader({
@@ -159,7 +159,7 @@ export function CameraReader({
         return (
             <p
                 role="alert"
-                className="rounded-lg border border-destructive/40 p-3 text-sm text-destructive"
+                className="rounded-lg border border-destructive/40 p-3 text-sm text-destructive-foreground"
             >
                 {CAMERA_REFUSED}
             </p>
@@ -182,7 +182,8 @@ export function CameraReader({
                 />
             </div>
             <figcaption className="text-center text-sm">
-                Point the camera at the QR code on a work ticket.
+                Point the camera at the QR code on a work ticket or a unit
+                label.
             </figcaption>
         </figure>
     );

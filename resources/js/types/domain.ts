@@ -1044,17 +1044,48 @@ export type BatchesStarted = {
         size: string | null;
         units: number;
     }[]; // size null for a "One size" product
+    // INV-17: null unless "Also print a QR code for each unit" was ticked; then one line per batch ("B-0156-01 to B-0156-06"), `count` the labels
+    unit_labels: {
+        count: number;
+        lines: {
+            batch_id: number;
+            codes: string;
+            colour: string;
+            size: string | null;
+        }[];
+    } | null;
 };
-/** `POST progress.batches.store`. Errors: `product_id`, `units` (changed, nothing typed, short stock), `units.{colour}.{size}`. */
+/** `POST progress.batches.store`. Errors: `product_id`, `units` (changed, nothing typed, short stock), `units.{colour}.{size}`, `unit_labels` (over 200 units). */
 export type StartBatchFormData = {
     product_id: number | null;
     units: Record<number, Record<number, string>>; // colour id → size id → typed ('' = 0)
+    unit_labels?: boolean; // INV-17: the tick, off when missing
+};
+/** `GET progress.batches.unit-codes.show` (INV-17-b): the "Print unit codes" window's facts and blue note, all written by the server. */
+export type UnitCodesPreview = {
+    number: string; // "B-0147"
+    line: string; // "Denim Jacket · Indigo S · in Sewing: 7 units"
+    units: number;
+    coded: number; // units with a code
+    note: string; // the case sentence: none, all or some coded
+    total: string; // "Total 7 labels · Unit label A4 sheet, 24 labels (3 × 8)"
+    limit: number; // labels printed at a time (100)
+};
+/** `POST progress.batches.unit-codes.store`. Errors: `range`, `moved`. Flash `unit_labels`: `{ batch, from, to }` (the labels to open). */
+export type MakeUnitCodesFormData = {
+    from: number | null;
+    to: number | null;
 };
 
 /** `GET progress.batches.undo-preview`: what Undo batch gives back ("7.92 m Denim 12oz Indigo, 32 pc …"), by material name. */
 export type UndoBatchPreview = {
     rows: MaterialMoveRow[]; // `quantity` is what comes back; `not_returned` for a material deleted or whose unit changed
     nothing_taken: boolean; // a product with no composition: nothing comes back
+    unit_codes: number; // coded units on the batch; 0 = no warning ("Its 4 unit codes stop working. …")
+};
+/** `GET progress.batches.moving?units=n`: the Move window's line under "How many units?" (INV-17-c, AC-5). */
+export type MovingUnits = {
+    codes: string | null; // "B-0147-01 to B-0147-04, and 1 unit without a code" (window: "Moves the lowest unit numbers: …."); null = no coded unit, or n not a whole number in range
 };
 /** `POST progress.batches.moves.store`. Errors: `units`, `moved` ("These units have moved on since you opened this page."). */
 export type MoveBatchFormData = {
@@ -1111,6 +1142,7 @@ export type ProgressBatch = {
     on_shelf: number; // its colour and size on the shelf now (for "Indigo M goes from 0 to 4")
     split_from: string | null; // "B-0147": the batch it was split from; null when it wasn't
     start_line: string | null; // "Sewing 6 · Finishing 2 · In stock 1 of 9 started"; null when every unit of its start is in one step and none is in stock
+    unit_codes: { coded: number; units: number } | null; // "Unit codes: 4 of 7"; null when no unit of the batch has a code (INV-17)
     joins: { forward: BatchJoin | null; back: BatchJoin | null }; // the batch of its start in the next / previous step (forward null at the last phase; back null In cutting)
 };
 /** `?phase=`: the heading "15 units · 3 batches · 2 products · oldest since 26 Oct 2026" and the table "In Sewing". */
@@ -1158,13 +1190,30 @@ export type WorkTicket = {
 /** How tickets print (Settings › Labels): an A4 sheet of 8 (2 × 4) or one per 100 × 60 mm label. */
 export type TicketSize = 'a4_8' | 'label_100x60';
 export type PrintTicketsProps = { tickets: WorkTicket[]; size: TicketSize };
+/** How unit labels print (Settings › Labels, INV-17): an A4 sheet of 24 (3 × 8) or one per 50 × 30 mm label. */
+export type UnitLabelSize = 'a4_24' | 'label_50x30';
+/** `GET progress.unit-labels`: one unit label. No price, client, phone or barcode; the unit's secret is only inside the QR link. */
+export type UnitLabel = {
+    code: string; // "B-0157-03"
+    product: string;
+    variant: string; // "Indigo · L"; "Camel" for a "One size" product
+    qr: TicketQr;
+};
+/** `GET progress.unit-labels` (`?batches[]=…`, or `?batch=&from=&to=`): the labels in code order, batch by batch. */
+export type PrintUnitLabelsProps = { labels: UnitLabel[]; size: UnitLabelSize };
 /** One step of the scan confirm's path: "In cutting ✓ · Sewing (now) · **Finishing** · Put in stock". */
 export type ScanPathStep = {
     name: string;
     state: 'done' | 'now' | 'next' | 'later';
 };
-/** What a scan found: the confirm of the batch's next step. */
+/**
+ * What a scan found: the confirm of the batch's next step (`kind: 'batch'`, a ticket) or of one unit of a batch (`kind: 'unit'`, INV-17).
+ * For a unit `number` is the batch it is in now, `units` is 1 and `unit.code` its label "B-0147-03" (never the secret).
+ */
 export type ScanConfirm = {
+    kind: 'batch' | 'unit';
+    unit: { id: number; code: string } | null;
+    note: string | null; // a unit: where it goes; a ticket: "3 units of this start are already ahead (B-0155)." (server-written)
     batch_id: number;
     number: string;
     units: number;
@@ -1182,16 +1231,17 @@ export type ScanConfirm = {
 export type ScanLookupResult =
     | { confirm: ScanConfirm; refusal: null }
     | { confirm: null; refusal: string };
-/** "Your scans today": batch, product, "→ Finishing", the time (ISO). */
+/** "Your scans today": batch or unit code, product, "→ Finishing", the units moved ("1 unit", "5 units"), the time (ISO). */
 export type ScanToday = {
-    number: string;
+    number: string; // a unit scan's line shows the unit code ("B-0147-04"), a batch's its number
     product: string;
     to: string;
+    units: number;
     at: string;
 };
 /** `GET scan.index` and `GET scan.ticket` (a ticket's QR link opens the page with its confirm or refusal). */
 export type ScanIndexProps = {
-    scans_today: ScanToday[];
+    scans_today?: { count: number; lines: ScanToday[] } | null; // deferred, rescued prop (INV-17-i): count = every scan of today, lines = the newest 500; null and listed in rescuedProps when it couldn't load
     confirm: ScanConfirm | null;
     refusal: string | null;
 };
@@ -1201,8 +1251,26 @@ export type ScanBatchFormData = {
     to: PhaseRef | 'stock';
     units: number;
 };
+/** `POST scan.units.store` (INV-17-i): what the unit's confirm showed; `fast` when the device moves it at once. Errors: `moved`, `phases`, `recent`. */
+export type ScanUnitFormData = {
+    from: PhaseRef;
+    to: PhaseRef | 'stock';
+    fast: boolean;
+};
+/** The `scan_result` flash of a fast unit scan: the result card under the field (written by the server). */
+export type ScanResult = {
+    kind: 'moved' | 'stocked';
+    code: string; // "B-0147-04"
+    title: string; // "B-0147-04 moved to Finishing" | "B-0147-03 put in stock"
+    line: string; // "1 unit · Denim Jacket · Indigo · S · joined batch B-0155 (now 4 units)"
+    phase: PhaseRef | null; // the step moved to ("Move it back on Progress › Finishing"); null when put in stock
+    restock_id: number | null; // "See the restock"
+    at: string; // ISO time
+};
 /** `GET settings.labels.edit`: Settings › Labels (INV-15-g; INV-9 adds its label settings). */
 export type LabelSettingsProps = {
     ticket_size: TicketSize;
     ticket_sizes: { value: TicketSize; label: string }[];
+    unit_label_size: UnitLabelSize; // INV-17
+    unit_label_sizes: { value: UnitLabelSize; label: string }[];
 };

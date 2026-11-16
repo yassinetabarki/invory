@@ -1,5 +1,5 @@
-import { useForm } from '@inertiajs/react';
-import { useId } from 'react';
+import { useForm, useHttp } from '@inertiajs/react';
+import { useEffect, useId, useState } from 'react';
 import type { FormEvent } from 'react';
 import { moveNote, variantName } from '@/components/production/batch-names';
 import { FormField } from '@/components/materials/form-field';
@@ -16,11 +16,13 @@ import {
 import { Input } from '@/components/ui/input';
 import { Spinner } from '@/components/ui/spinner';
 import { useAppSettings } from '@/hooks/use-app-settings';
+import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { formatCount } from '@/lib/format';
-import { stock } from '@/routes/progress/batches';
+import { moving, stock } from '@/routes/progress/batches';
 import { store as storeMove } from '@/routes/progress/batches/moves';
 import type {
     MoveBatchFormData,
+    MovingUnits,
     ProgressBatch,
     ProgressStep,
     PutInStockFormData,
@@ -53,6 +55,52 @@ function typedUnits(text: string): number | null {
     return /^\d+$/.test(text.trim()) ? Number(text.trim()) : null;
 }
 
+/**
+ * "Moves the lowest unit numbers: B-0147-01 to B-0147-04, and 1 unit without a code" for the units typed, asked of the server once
+ * the typing settles (INV-17, AC-5). Null for a batch without codes, a number that isn't one, or while the answer is on its way.
+ */
+function useMovingCodes(batch: ProgressBatch, typed: string): string | null {
+    const { get, cancel } = useHttp<Record<string, never>, MovingUnits>();
+    const text = typed.trim();
+    const number = /^\d+$/.test(text) ? Number(text) : 0;
+    const units =
+        batch.unit_codes !== null && number >= 1 && number <= batch.units
+            ? number
+            : null;
+    const settled = useDebouncedValue(units, 250);
+    const [answer, setAnswer] = useState<{
+        units: number;
+        codes: string | null;
+    } | null>(null);
+
+    useEffect(() => {
+        if (settled === null) {
+            return;
+        }
+
+        let current = true;
+
+        get(moving.url(batch.id, { query: { units: settled } })).then(
+            (data) =>
+                current &&
+                setAnswer({ units: settled, codes: data?.codes ?? null }),
+            () => undefined,
+        );
+
+        return () => {
+            current = false;
+            cancel();
+        };
+    }, [get, cancel, batch.id, settled]);
+
+    return units !== null &&
+        settled === units &&
+        answer !== null &&
+        answer.units === units
+        ? answer.codes
+        : null;
+}
+
 function MoveForm({
     target,
     onClose,
@@ -71,6 +119,7 @@ function MoveForm({
     );
     const { data, errors, processing } = form;
     const moved = (errors as Record<string, string | undefined>).moved;
+    const codes = useMovingCodes(batch, data.units);
 
     function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -132,6 +181,12 @@ function MoveForm({
                     />
                 )}
             </FormField>
+
+            {batch.unit_codes !== null && (
+                <p aria-live="polite" className="text-sm">
+                    {codes && `Moves the lowest unit numbers: ${codes}.`}
+                </p>
+            )}
 
             {/* Always in the DOM, so a screen reader announces each new note; the Callout is only the visible copy. */}
             <p role="status" className="sr-only">

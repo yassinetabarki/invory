@@ -10,6 +10,7 @@ use App\Models\ProductionBatch;
 use App\Models\User;
 use App\Services\Production\ProductionMessages;
 use App\Services\Production\ProductionReturns;
+use App\Services\Production\ProductionUnits;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -21,11 +22,11 @@ use Inertia\Inertia;
  */
 final class ProductionBatchUndoController extends Controller
 {
-    public function show(ProductionBatch $batch, ProductionReturns $returns): UndoBatchPreviewResource
+    public function show(ProductionBatch $batch, ProductionReturns $returns, ProductionUnits $units): UndoBatchPreviewResource
     {
         Gate::authorize('view', $batch);
 
-        return new UndoBatchPreviewResource($returns->plan($batch));
+        return new UndoBatchPreviewResource([...$returns->plan($batch), 'unit_codes' => $units->codedCount($batch)]);
     }
 
     public function store(Request $request, ProductionBatch $batch, UndoBatch $undo): RedirectResponse

@@ -2,6 +2,7 @@ import { router } from '@inertiajs/react';
 import { Check, TriangleAlert } from 'lucide-react';
 import { Fragment } from 'react';
 import type { ReactNode } from 'react';
+import { Callout } from '@/components/shared/callout';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -24,16 +25,21 @@ import { useAppSettings } from '@/hooks/use-app-settings';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { formatCount, formatDate } from '@/lib/format';
 import { store } from '@/routes/scan/batches';
-import type { ScanBatchFormData, ScanConfirm } from '@/types/domain';
+import { store as storeUnit } from '@/routes/scan/units';
+import type {
+    ScanBatchFormData,
+    ScanConfirm,
+    ScanUnitFormData,
+} from '@/types/domain';
 
-/** "Move to Finishing?" · "Put 4 units in stock?" */
+/** "Move to Finishing?" · "Put 4 units in stock?" · "Put 1 unit in stock?" */
 export function confirmTitle(confirm: ScanConfirm, locale: string): string {
     return confirm.to === 'stock'
         ? `Put ${units(confirm.units, locale)} in stock?`
         : `Move to ${confirm.to_name}?`;
 }
 
-/** "Move 4 units to Finishing" · "Put 4 units in stock" */
+/** "Move 4 units to Finishing" · "Move 1 unit to Sewing" · "Put 1 unit in stock" */
 export function confirmButton(confirm: ScanConfirm, locale: string): string {
     return confirm.to === 'stock'
         ? `Put ${units(confirm.units, locale)} in stock`
@@ -78,21 +84,26 @@ type ScanConfirmProps = {
     refusal: string | null;
     /** A notice that keeps the button: "The phases have changed since you scanned. B-0147 now goes to Quality check." */
     notice: string | null;
+    /** "Couldn't move B-0147-04. Check the connection and try again.": the move button gives way to Try again, which looks the code up again. */
+    failure: string | null;
     processing: boolean;
     onConfirm: () => void;
+    onRetry: () => void;
     onClose: () => void;
 };
 
 /**
- * The scan confirm (INV-15, AC-4): one per scan, it never moves anything by itself and never times out. A dialog on a laptop, a sheet
- * from the bottom on a phone with its buttons one under another.
+ * The scan confirm (INV-15, INV-17, AC-4): one per scan, a ticket's or one unit's, it never moves anything by itself and never times
+ * out. A dialog on a laptop, a sheet from the bottom on a phone with its buttons one under another.
  */
 export function ScanConfirmWindow({
     confirm,
     refusal,
     notice,
+    failure,
     processing,
     onConfirm,
+    onRetry,
     onClose,
 }: ScanConfirmProps) {
     const { locale } = useAppSettings();
@@ -104,16 +115,27 @@ export function ScanConfirmWindow({
     }
 
     const title = confirmTitle(confirm, locale);
-    const description = (
-        <>
-            {confirm.number} · <strong>{units(confirm.units, locale)}</strong> ·{' '}
-            {confirm.product} · {confirm.variant} · started{' '}
-            {formatDate(confirm.started_on, locale)}
-        </>
-    );
+    const description =
+        confirm.kind === 'unit' && confirm.unit ? (
+            <>
+                {confirm.unit.code} ·{' '}
+                <strong>{units(confirm.units, locale)}</strong> ·{' '}
+                {confirm.product} · {confirm.variant} · from batch{' '}
+                {confirm.number}
+            </>
+        ) : (
+            <>
+                {confirm.number} ·{' '}
+                <strong>{units(confirm.units, locale)}</strong> ·{' '}
+                {confirm.product} · {confirm.variant} · started{' '}
+                {formatDate(confirm.started_on, locale)}
+            </>
+        );
+    const problem = refusal ?? failure ?? notice;
     const body: ReactNode = (
         <div className="flex flex-col gap-3">
             <PathLine confirm={confirm} />
+            {confirm.note && <Callout tone="info">{confirm.note}</Callout>}
             {confirm.shelf && (
                 <p className="text-sm">
                     Adds to your finished stock:{' '}
@@ -134,11 +156,7 @@ export function ScanConfirmWindow({
                     {confirm.warning}
                 </p>
             )}
-            {(refusal ?? notice) && (
-                <p role="alert" className="text-sm text-destructive">
-                    {refusal ?? notice}
-                </p>
-            )}
+            {problem && <Callout tone="danger">{problem}</Callout>}
         </div>
     );
     const buttons = refusal ? (
@@ -147,15 +165,25 @@ export function ScanConfirmWindow({
         </Button>
     ) : (
         <>
-            <Button
-                type="button"
-                className="h-14 w-full text-base"
-                disabled={processing}
-                onClick={onConfirm}
-            >
-                {processing && <Spinner />}
-                {confirmButton(confirm, locale)}
-            </Button>
+            {failure ? (
+                <Button
+                    type="button"
+                    className="h-14 w-full text-base"
+                    onClick={onRetry}
+                >
+                    Try again
+                </Button>
+            ) : (
+                <Button
+                    type="button"
+                    className="h-14 w-full text-base"
+                    disabled={processing}
+                    onClick={onConfirm}
+                >
+                    {processing && <Spinner />}
+                    {confirmButton(confirm, locale)}
+                </Button>
+            )}
             <Button
                 type="button"
                 variant="outline"
@@ -201,51 +229,68 @@ export function ScanConfirmWindow({
     );
 }
 
-/** "Couldn't move B-0147. Check the connection and try again." */
-export function couldntMove(confirm: ScanConfirm): string {
-    return `Couldn't move ${confirm.number}. Check the connection and try again.`;
+/** What was scanned: "B-0147-04" for a unit, "B-0147" for a ticket. */
+export function scanCode(confirm: ScanConfirm): string {
+    return confirm.unit?.code ?? confirm.number;
 }
 
-/** What the confirm's button posts: what the confirm showed, so the server refuses anything that changed since. */
+/** "Couldn't move B-0147-04. Check the connection and try again." */
+export function couldntMove(confirm: ScanConfirm): string {
+    return `Couldn't move ${scanCode(confirm)}. Check the connection and try again.`;
+}
+
+/** What a ticket's button posts: what the confirm showed, so the server refuses anything that changed since. */
 export function scanBody(confirm: ScanConfirm): ScanBatchFormData {
     return { from: confirm.from, to: confirm.to, units: confirm.units };
 }
 
 /**
- * Posts the confirm: the whole batch moves on (or is put in stock), then the page is `/scan` again. `onError` gets the server's
- * sentence and which kind it is: `moved` (nothing can move: Scan another) or `phases` (look the batch up again: the button relabels).
+ * Posts the confirm: a ticket moves its whole batch (`scan.batches.store`), a unit label moves that unit alone (`scan.units.store`;
+ * `fast` says the device moved it without asking), either one a step on or into stock; then the page is `/scan` again. `onError` gets
+ * the server's sentence and which kind it is: `moved` (nothing can move: Scan another), `phases` (look the code up again: the button
+ * relabels) or `failed` (the move could not be sent: Try again).
  */
 export function postScan(
     confirm: ScanConfirm,
     handlers: {
+        fast?: boolean;
         onSuccess: () => void;
         onError: (kind: 'moved' | 'phases' | 'failed', message: string) => void;
         onFinish: () => void;
     },
 ): void {
-    router.post(store.url(confirm.batch_id), scanBody(confirm), {
-        preserveScroll: true,
-        preserveState: true,
-        onSuccess: handlers.onSuccess,
-        onError: (errors) => {
-            if (errors.phases) {
-                handlers.onError('phases', errors.phases);
-            } else if (errors.moved ?? errors.units) {
-                handlers.onError('moved', errors.moved ?? errors.units);
-            } else {
+    const unit = confirm.kind === 'unit' ? confirm.unit : null;
+    const body: ScanBatchFormData | ScanUnitFormData = unit
+        ? { from: confirm.from, to: confirm.to, fast: handlers.fast ?? false }
+        : scanBody(confirm);
+
+    router.post(
+        unit ? storeUnit.url(unit.id) : store.url(confirm.batch_id),
+        body,
+        {
+            preserveScroll: true,
+            preserveState: true,
+            onSuccess: handlers.onSuccess,
+            onError: (errors) => {
+                if (errors.phases) {
+                    handlers.onError('phases', errors.phases);
+                } else if (errors.moved ?? errors.units) {
+                    handlers.onError('moved', errors.moved ?? errors.units);
+                } else {
+                    handlers.onError('failed', couldntMove(confirm));
+                }
+            },
+            onNetworkError: () => {
                 handlers.onError('failed', couldntMove(confirm));
-            }
-        },
-        onNetworkError: () => {
-            handlers.onError('failed', couldntMove(confirm));
 
-            return false;
-        },
-        onHttpException: () => {
-            handlers.onError('failed', couldntMove(confirm));
+                return false;
+            },
+            onHttpException: () => {
+                handlers.onError('failed', couldntMove(confirm));
 
-            return false;
+                return false;
+            },
+            onFinish: handlers.onFinish,
         },
-        onFinish: handlers.onFinish,
-    });
+    );
 }

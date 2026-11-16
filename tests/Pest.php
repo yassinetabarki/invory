@@ -1004,6 +1004,27 @@ function labelSettingsMigration(): Migration
 }
 
 /**
+ * The starts and joins migration object (INV-31-a): `start_id` and `joined_into_id` on `production_batches`, the wider status CHECK. It is
+ * newer than the production, ticket codes and label settings ones, so a test that rolls the production migration back (or anything below it)
+ * rolls this one back right after the unit codes one (which is newer) and before the label settings one, and brings it back up right after the label settings one.
+ */
+function startsAndJoinsMigration(): Migration
+{
+    return require database_path('migrations/2026_11_14_100000_add_starts_and_joins_to_production_batches.php');
+}
+
+/**
+ * The unit codes migration object (INV-17-a): `production_units`, `last_unit_number` on `production_batches`, `production_unit_id` on the
+ * batch moves and `unit_label_size` on the label settings. Its units point at `production_batches` (PostgreSQL refuses to drop the batches
+ * while they exist), so it is the newest of the hand-kept list (F-60): a test that rolls the production migration back (or anything below
+ * it) rolls this one back first of all, then the starts and joins one, and brings both back up last, the starts one first.
+ */
+function productionUnitsMigration(): Migration
+{
+    return require database_path('migrations/2026_11_14_200000_create_production_units_table.php');
+}
+
+/**
  * The order line colours migration object (INV-13-a): `colour_id` on `order_line_sizes`, filled with each line's product's first colour.
  * It is the newest of the hand-kept list (F-60): a test that rolls back the order line sizes, the colours or the product colours (or
  * anything below them) rolls this one back first, and brings it back up last.
@@ -1245,7 +1266,8 @@ function restockCatalogue(): array
 }
 
 /**
- * Finished units straight in the table, colour NAME → size label → units.
+ * Finished units straight in the table, colour NAME → size label → units. A row exists only while it holds 1 or more (the PostgreSQL
+ * `product_size_stocks_units_check`), so 0 deletes the row and creates none.
  *
  * @param  array<string, array<string, int>>  $byColour
  */
@@ -1255,6 +1277,12 @@ function setShelf(Product $product, array $byColour, string $list = 's_to_xl'): 
         foreach (sizeIds($bySize, $list) as $sizeId => $units) {
             $key = ['product_id' => $product->id, 'colour_id' => Colour::query()->where('name', $name)->value('id'), 'size_id' => $sizeId];
             $row = ProductSizeStock::query()->where($key)->first();
+            if ($units === 0) {
+                $row?->delete();
+
+                continue;
+            }
+
             $row === null ? ProductSizeStock::factory()->create([...$key, 'units' => $units]) : $row->update(['units' => $units]);
         }
     }

@@ -128,7 +128,10 @@ describe('StartBatchDialog (INV-5, AC-2)', () => {
 
         expect(inertiaMock.router.post).toHaveBeenCalledWith(
             '/progress/batches',
-            expect.objectContaining({ product_id: jacketRef.id }),
+            expect.objectContaining({
+                product_id: jacketRef.id,
+                unit_labels: false,
+            }),
             expect.anything(),
         );
 
@@ -433,6 +436,225 @@ describe('StartBatchDialog (INV-5, AC-2)', () => {
             await user.click(button);
             await user.keyboard('{Enter}');
             expect(inertiaMock.router.post).not.toHaveBeenCalled();
+        },
+    );
+
+    // INV-17-e (AC-1, AC-10): the tick is off at open, adds the labels to the total and is sent with the start.
+    it('offers the unit labels tick, off, and counts the labels in the total', async () => {
+        const user = userEvent.setup();
+        render(<StartBatchDialog open preset={jacketRef} onClose={vi.fn()} />);
+
+        const dialog = within(
+            screen.getByRole('dialog', { name: 'Start batch' }),
+        );
+        const tick = await dialog.findByRole('checkbox', {
+            name: 'Also print a QR code for each unit',
+        });
+        expect(tick).not.toBeChecked();
+        expect(tick).toHaveAccessibleDescription(
+            'Each unit gets a label to scan on its own. The batch still gets its ticket.',
+        );
+
+        await user.type(dialog.getByLabelText('Indigo M'), '6');
+        await user.type(dialog.getByLabelText('Indigo L'), '10');
+        expect(
+            dialog.getByText(
+                'Total 16 units · 2 batches (Indigo M 6, Indigo L 10)',
+            ),
+        ).toBeInTheDocument();
+
+        await user.click(tick);
+        expect(
+            dialog.getByText(
+                'Total 16 units · 2 batches (Indigo M 6, Indigo L 10) · 16 unit labels',
+            ),
+        ).toBeInTheDocument();
+
+        await user.clear(dialog.getByLabelText('Indigo L'));
+        await user.clear(dialog.getByLabelText('Indigo M'));
+        await user.type(dialog.getByLabelText('Indigo M'), '1');
+        expect(
+            dialog.getByText(
+                'Total 1 unit · 1 batch (Indigo M 1) · 1 unit label',
+            ),
+        ).toBeInTheDocument();
+
+        await user.click(dialog.getByRole('button', { name: 'Start batch' }));
+        expect(inertiaMock.router.post).toHaveBeenCalledWith(
+            '/progress/batches',
+            expect.objectContaining({ unit_labels: true }),
+            expect.anything(),
+        );
+    });
+
+    it('ticks from anywhere in the boxed row, not only the box and its title (AC-1, AC-10)', async () => {
+        const user = userEvent.setup();
+        render(<StartBatchDialog open preset={jacketRef} onClose={vi.fn()} />);
+
+        const dialog = within(
+            screen.getByRole('dialog', { name: 'Start batch' }),
+        );
+        const tick = await dialog.findByRole('checkbox', {
+            name: 'Also print a QR code for each unit',
+        });
+
+        // The help line sits in the row but is neither the box nor the title.
+        await user.click(
+            dialog.getByText(
+                'Each unit gets a label to scan on its own. The batch still gets its ticket.',
+            ),
+        );
+        expect(tick).toBeChecked();
+
+        await user.click(tick.closest('label') as HTMLElement);
+        expect(tick).not.toBeChecked();
+    });
+
+    it('shows the 200 units refusal under the tick and keeps what was typed', async () => {
+        const user = userEvent.setup();
+        render(<StartBatchDialog open preset={jacketRef} onClose={vi.fn()} />);
+
+        const dialog = within(
+            screen.getByRole('dialog', { name: 'Start batch' }),
+        );
+        const field = await dialog.findByLabelText('Indigo M');
+        await user.type(field, '250');
+        await user.click(
+            dialog.getByRole('checkbox', {
+                name: 'Also print a QR code for each unit',
+            }),
+        );
+        await user.click(dialog.getByRole('button', { name: 'Start batch' }));
+
+        const options = inertiaMock.router.post.mock.calls[0][2] as {
+            onError: (errors: Record<string, string>) => void;
+        };
+        const refusal =
+            'A start with unit labels can hold up to 200 units. Start fewer units, or untick the box.';
+        act(() => options.onError({ unit_labels: refusal }));
+
+        const tick = dialog.getByRole('checkbox', {
+            name: 'Also print a QR code for each unit',
+        });
+        expect(dialog.getByRole('alert')).toHaveTextContent(refusal);
+        expect(tick).toHaveAccessibleDescription(
+            `Each unit gets a label to scan on its own. The batch still gets its ticket. ${refusal}`,
+        );
+        expect(tick).toBeChecked();
+        expect(field).toHaveValue('250');
+    });
+
+    // INV-17-e (AC-1): the end screen of a ticked start is two boxes, each button opening its own tab.
+    it.each([
+        {
+            name: 'two batches',
+            started: {
+                units: 16,
+                batches: [
+                    { id: 21, number: 'B-0156', size: 'M', units: 6 },
+                    { id: 22, number: 'B-0157', size: 'L', units: 10 },
+                ],
+                unit_labels: {
+                    count: 16,
+                    lines: [
+                        {
+                            batch_id: 21,
+                            codes: 'B-0156-01 to B-0156-06',
+                            size: 'M',
+                        },
+                        {
+                            batch_id: 22,
+                            codes: 'B-0157-01 to B-0157-10',
+                            size: 'L',
+                        },
+                    ],
+                },
+            },
+            boxes: [
+                '2 tickets to print',
+                'B-0156 · Indigo M · 6 units',
+                'B-0157 · Indigo L · 10 units',
+                'Print 2 tickets',
+                '16 unit labels to print',
+                'B-0156-01 to B-0156-06 · Indigo M',
+                'B-0157-01 to B-0157-10 · Indigo L',
+                'Print 16 unit labels',
+            ],
+            url: '/progress/unit-labels?batches[]=21&batches[]=22',
+        },
+        {
+            name: 'one batch and one unit',
+            started: {
+                units: 1,
+                batches: [{ id: 23, number: 'B-0158', size: null, units: 1 }],
+                unit_labels: {
+                    count: 1,
+                    lines: [{ batch_id: 23, codes: 'B-0158-01', size: null }],
+                },
+            },
+            boxes: [
+                '1 ticket to print',
+                'B-0158 · Indigo · 1 unit',
+                'Print ticket',
+                '1 unit label to print',
+                'B-0158-01 · Indigo',
+                'Print unit label',
+            ],
+            url: '/progress/unit-labels?batches[]=23',
+        },
+    ])(
+        'ends with a ticket box and a unit labels box: $name',
+        async ({ started, boxes, url }) => {
+            const user = userEvent.setup();
+            render(
+                <StartBatchDialog open preset={jacketRef} onClose={vi.fn()} />,
+            );
+
+            const dialog = within(
+                screen.getByRole('dialog', { name: 'Start batch' }),
+            );
+            await user.type(await dialog.findByLabelText('Indigo M'), '1');
+            await user.click(
+                dialog.getByRole('button', { name: 'Start batch' }),
+            );
+
+            const options = inertiaMock.router.post.mock.calls[0][2] as {
+                onFlash: (flash: unknown) => void;
+            };
+            act(() =>
+                options.onFlash({
+                    batches_started: {
+                        product: 'Denim Jacket',
+                        ...started,
+                        batches: started.batches.map((batch) => ({
+                            ...batch,
+                            colour: 'Indigo',
+                        })),
+                        unit_labels: {
+                            ...started.unit_labels,
+                            lines: started.unit_labels.lines.map((line) => ({
+                                ...line,
+                                colour: 'Indigo',
+                            })),
+                        },
+                    },
+                }),
+            );
+
+            for (const text of boxes) {
+                expect(dialog.getByText(text)).toBeInTheDocument();
+            }
+            expect(
+                dialog.getByRole('button', { name: 'Done' }),
+            ).toBeInTheDocument();
+
+            const open = vi.spyOn(window, 'open').mockReturnValue({} as Window);
+            await user.click(
+                dialog.getByRole('button', { name: boxes.at(-1) as string }),
+            );
+            expect(decodeURIComponent(String(open.mock.calls[0][0]))).toBe(url);
+            expect(open.mock.calls[0][1]).toBe('_blank');
+            open.mockRestore();
         },
     );
 });

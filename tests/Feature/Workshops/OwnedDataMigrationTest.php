@@ -69,6 +69,8 @@ it('moves today\'s data into the one workshop of its accounts, and back, losing 
         sizesPerWorkshopMigration()->down();
         deliveryCountsMigration()->down();
         orderLineColoursMigration()->down();
+        productionUnitsMigration()->down();
+        startsAndJoinsMigration()->down();
         labelSettingsMigration()->down();
         ticketCodesMigration()->down();
         productionMigration()->down();
@@ -102,6 +104,8 @@ it('moves today\'s data into the one workshop of its accounts, and back, losing 
         productionMigration()->up();
         ticketCodesMigration()->up();
         labelSettingsMigration()->up();
+        startsAndJoinsMigration()->up();
+        productionUnitsMigration()->up();
         orderLineColoursMigration()->up();
         deliveryCountsMigration()->up();
         sizesPerWorkshopMigration()->up();
@@ -129,6 +133,8 @@ it('gives every owned table a NOT NULL workshop and per-workshop indexes, and cr
     sizesPerWorkshopMigration()->down();
     deliveryCountsMigration()->down();
     orderLineColoursMigration()->down();
+    productionUnitsMigration()->down();
+    startsAndJoinsMigration()->down();
     labelSettingsMigration()->down();
     ticketCodesMigration()->down();
     productionMigration()->down();
@@ -157,6 +163,8 @@ it('gives every owned table a NOT NULL workshop and per-workshop indexes, and cr
     productionMigration()->up();
     ticketCodesMigration()->up();
     labelSettingsMigration()->up();
+    startsAndJoinsMigration()->up();
+    productionUnitsMigration()->up();
     orderLineColoursMigration()->up();
     deliveryCountsMigration()->up();
     sizesPerWorkshopMigration()->up();

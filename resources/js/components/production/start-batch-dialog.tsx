@@ -10,6 +10,7 @@ import { RestockProductPicker } from '@/components/restocks/restock-product-pick
 import { variantName } from '@/components/restocks/restock-line';
 import { ColourTag } from '@/components/shared/colour-tag';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
     Dialog,
     DialogContent,
@@ -24,7 +25,7 @@ import { useAppSettings } from '@/hooks/use-app-settings';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { formatCount, formatQuantity } from '@/lib/format';
-import { printTickets } from '@/lib/print-tickets';
+import { printTickets, printUnitLabels } from '@/lib/print-tickets';
 import { cn } from '@/lib/utils';
 import { store } from '@/routes/progress/batches';
 import {
@@ -336,6 +337,50 @@ function MaterialsTable({
     );
 }
 
+/** "Indigo M", or "Indigo" for a "One size" product. */
+function colourSize(colour: string, size: string | null) {
+    return size === null ? colour : `${colour} ${size}`;
+}
+
+/** A box of the end screen (INV-17, AC-1): a heading, a list and its own main button, full width on a phone. */
+function PrintBox({
+    title,
+    lines,
+    button,
+    onPrint,
+}: {
+    title: string;
+    lines: string[];
+    button: string;
+    onPrint: () => void;
+}) {
+    const headingId = useId();
+
+    return (
+        <section
+            aria-labelledby={headingId}
+            className="flex flex-col gap-2 rounded-lg border p-3"
+        >
+            <h3 id={headingId} className="text-sm font-semibold">
+                {title}
+            </h3>
+            <ul className="flex flex-col gap-0.5 text-sm">
+                {lines.map((line) => (
+                    <li key={line}>{line}</li>
+                ))}
+            </ul>
+            <Button
+                type="button"
+                onClick={onPrint}
+                className="mt-1 self-start max-sm:h-11 max-sm:w-full"
+            >
+                <Printer aria-hidden="true" />
+                {button}
+            </Button>
+        </section>
+    );
+}
+
 function Started({
     started,
     onClose,
@@ -345,12 +390,26 @@ function Started({
 }) {
     const { locale } = useAppSettings();
     const count = started.batches.length;
-    const lines = started.batches
-        .map(
-            (batch) =>
-                `${batch.number} · ${batch.size === null ? batch.colour : `${batch.colour} ${batch.size}`} · ${formatCount(batch.units, locale)} ${batch.units === 1 ? 'unit' : 'units'}`,
-        )
-        .join(', ');
+    const batchIds = started.batches.map((batch) => batch.id);
+    const unitLabels = started.unit_labels;
+    const tickets = started.batches.map(
+        (batch) =>
+            `${batch.number} · ${colourSize(batch.colour, batch.size)} · ${formatCount(batch.units, locale)} ${batch.units === 1 ? 'unit' : 'units'}`,
+    );
+    const ticketsButton =
+        count === 1
+            ? 'Print ticket'
+            : `Print ${formatCount(count, locale)} tickets`;
+    const done = (
+        <Button
+            type="button"
+            variant="outline"
+            onClick={onClose}
+            className="max-sm:h-11"
+        >
+            Done
+        </Button>
+    );
 
     return (
         <div className="flex flex-col gap-3">
@@ -363,32 +422,49 @@ function Started({
                 {started.units === 1 ? 'unit' : 'units'} of {started.product}{' '}
                 started. Materials taken out of stock.
             </p>
-            <p className="text-sm">
-                {formatCount(count, locale)}{' '}
-                {count === 1 ? 'ticket' : 'tickets'} to print: {lines}
-            </p>
-            <DialogFooter>
-                <Button
-                    type="button"
-                    variant="outline"
-                    onClick={onClose}
-                    className="max-sm:h-11"
-                >
-                    Done
-                </Button>
-                <Button
-                    type="button"
-                    onClick={() =>
-                        printTickets(started.batches.map((batch) => batch.id))
-                    }
-                    className="max-sm:h-11"
-                >
-                    <Printer aria-hidden="true" />
-                    {count === 1
-                        ? 'Print ticket'
-                        : `Print ${formatCount(count, locale)} tickets`}
-                </Button>
-            </DialogFooter>
+            {unitLabels ? (
+                <>
+                    <PrintBox
+                        title={`${formatCount(count, locale)} ${count === 1 ? 'ticket' : 'tickets'} to print`}
+                        lines={tickets}
+                        button={ticketsButton}
+                        onPrint={() => printTickets(batchIds)}
+                    />
+                    <PrintBox
+                        title={`${formatCount(unitLabels.count, locale)} unit ${unitLabels.count === 1 ? 'label' : 'labels'} to print`}
+                        lines={unitLabels.lines.map(
+                            (line) =>
+                                `${line.codes} · ${colourSize(line.colour, line.size)}`,
+                        )}
+                        button={
+                            unitLabels.count === 1
+                                ? 'Print unit label'
+                                : `Print ${formatCount(unitLabels.count, locale)} unit labels`
+                        }
+                        onPrint={() => printUnitLabels(batchIds)}
+                    />
+                    <DialogFooter>{done}</DialogFooter>
+                </>
+            ) : (
+                <>
+                    <p className="text-sm">
+                        {formatCount(count, locale)}{' '}
+                        {count === 1 ? 'ticket' : 'tickets'} to print:{' '}
+                        {tickets.join(', ')}
+                    </p>
+                    <DialogFooter>
+                        {done}
+                        <Button
+                            type="button"
+                            onClick={() => printTickets(batchIds)}
+                            className="max-sm:h-11"
+                        >
+                            <Printer aria-hidden="true" />
+                            {ticketsButton}
+                        </Button>
+                    </DialogFooter>
+                </>
+            )}
         </div>
     );
 }
@@ -405,6 +481,8 @@ function StartForm({
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [processing, setProcessing] = useState(false);
     const [started, setStarted] = useState<BatchesStarted | null>(null);
+    // INV-17: off every time the window opens, never remembered.
+    const [unitLabels, setUnitLabels] = useState(false);
     const { line, failed, retry } = useStartLine(product?.id ?? null);
     const variants = line ? typedVariants(line, typed) : [];
     const total = variants.reduce((sum, variant) => sum + variant.units, 0);
@@ -463,6 +541,7 @@ function StartForm({
             {
                 product_id: product?.id ?? null,
                 units: line ? payloadUnits(line, typed) : {},
+                unit_labels: unitLabels,
             },
             {
                 preserveScroll: true,
@@ -667,6 +746,54 @@ function StartForm({
                                     </div>
                                 </div>
                             ))}
+                            <div className="flex flex-col gap-1">
+                                {/* The whole boxed row is the target (a label around the box, as on the Scan page's switch). */}
+                                <label
+                                    htmlFor={`${uid}-unit-labels`}
+                                    className="flex min-h-11 cursor-pointer items-start gap-3 rounded-md border px-3 py-2.5"
+                                >
+                                    <Checkbox
+                                        id={`${uid}-unit-labels`}
+                                        checked={unitLabels}
+                                        aria-labelledby={`${uid}-unit-labels-title`}
+                                        aria-invalid={
+                                            errors.unit_labels
+                                                ? true
+                                                : undefined
+                                        }
+                                        aria-describedby={`${uid}-unit-labels-help${errors.unit_labels ? ` ${uid}-unit-labels-error` : ''}`}
+                                        onCheckedChange={(next) =>
+                                            setUnitLabels(next === true)
+                                        }
+                                        className="mt-0.5"
+                                    />
+                                    <span className="flex flex-col gap-0.5">
+                                        <span
+                                            id={`${uid}-unit-labels-title`}
+                                            className="text-sm leading-none font-medium"
+                                        >
+                                            Also print a QR code for each unit
+                                        </span>
+                                        <span
+                                            id={`${uid}-unit-labels-help`}
+                                            className="text-xs text-muted-foreground"
+                                        >
+                                            Each unit gets a label to scan on
+                                            its own. The batch still gets its
+                                            ticket.
+                                        </span>
+                                    </span>
+                                </label>
+                                {errors.unit_labels && (
+                                    <p
+                                        id={`${uid}-unit-labels-error`}
+                                        role="alert"
+                                        className="text-sm text-destructive-foreground"
+                                    >
+                                        {errors.unit_labels}
+                                    </p>
+                                )}
+                            </div>
                             <p className="text-sm" aria-live="polite">
                                 Total {formatCount(total, locale)}{' '}
                                 {total === 1 ? 'unit' : 'units'} ·{' '}
@@ -674,6 +801,9 @@ function StartForm({
                                 {variants.length === 1 ? 'batch' : 'batches'}
                                 {variants.length > 0 &&
                                     ` (${variants.map((variant) => `${variant.name} ${formatCount(variant.units, locale)}`).join(', ')})`}
+                                {unitLabels &&
+                                    total > 0 &&
+                                    ` · ${formatCount(total, locale)} unit ${total === 1 ? 'label' : 'labels'}`}
                             </p>
                         </fieldset>
                     )}

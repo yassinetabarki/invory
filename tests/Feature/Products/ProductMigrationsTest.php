@@ -229,6 +229,8 @@ describe('up, down, up', function () {
         sizesPerWorkshopMigration()->down();
         deliveryCountsMigration()->down();
         orderLineColoursMigration()->down();
+        productionUnitsMigration()->down();
+        startsAndJoinsMigration()->down();
         labelSettingsMigration()->down();
         ticketCodesMigration()->down();
         productionMigration()->down();
@@ -274,6 +276,8 @@ describe('up, down, up', function () {
         productionMigration()->up();
         ticketCodesMigration()->up();
         labelSettingsMigration()->up();
+        startsAndJoinsMigration()->up();
+        productionUnitsMigration()->up();
         orderLineColoursMigration()->up();
         deliveryCountsMigration()->up();
         sizesPerWorkshopMigration()->up();
@@ -295,6 +299,8 @@ describe('up, down, up', function () {
         sizesPerWorkshopMigration()->down();
         deliveryCountsMigration()->down();
         orderLineColoursMigration()->down();
+        productionUnitsMigration()->down();
+        startsAndJoinsMigration()->down();
         labelSettingsMigration()->down();
         ticketCodesMigration()->down();
         productionMigration()->down();
@@ -327,6 +333,8 @@ describe('up, down, up', function () {
         sizesPerWorkshopMigration()->down();
         deliveryCountsMigration()->down();
         orderLineColoursMigration()->down();
+        productionUnitsMigration()->down();
+        startsAndJoinsMigration()->down();
         labelSettingsMigration()->down();
         ticketCodesMigration()->down();
         productionMigration()->down();
@@ -361,6 +369,8 @@ describe('up, down, up', function () {
         productionMigration()->up();
         ticketCodesMigration()->up();
         labelSettingsMigration()->up();
+        startsAndJoinsMigration()->up();
+        productionUnitsMigration()->up();
         orderLineColoursMigration()->up();
         deliveryCountsMigration()->up();
         sizesPerWorkshopMigration()->up();

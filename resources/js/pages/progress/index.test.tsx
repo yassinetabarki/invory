@@ -75,9 +75,10 @@ describe('progress/index, all phases (INV-5, AC-3)', () => {
             screen.getByRole('link', { name: 'Production phases' }),
         ).toHaveAttribute('href', '/settings/production-phases');
         // INV-15 (AC-3): the Scan page.
-        expect(
-            screen.getByRole('link', { name: 'Scan a ticket' }),
-        ).toHaveAttribute('href', '/scan');
+        expect(screen.getByRole('link', { name: 'Scan' })).toHaveAttribute(
+            'href',
+            '/scan',
+        );
 
         const tiles = within(screen.getByRole('group', { name: 'Phases' }));
         expect(
@@ -433,6 +434,128 @@ describe('progress/index, one phase (INV-5, AC-4)', () => {
         }
 
         open.mockRestore();
+    });
+
+    it('shows the Unit codes badge before "Split from" in the table and on a phone card, with the count when only some units are coded, and nothing without codes (INV-17, AC-3)', () => {
+        const props: Partial<ProgressIndexProps> = {
+            filters: { phase: sewing.phase, product: null, colour: null },
+            products: null,
+            phase_view: {
+                ...sewingView,
+                batches: {
+                    ...sewingView.batches,
+                    data: [
+                        {
+                            ...b0147,
+                            unit_codes: { coded: 4, units: 4 },
+                            split_from: 'B-0145',
+                        },
+                        { ...b0149, unit_codes: { coded: 4, units: 6 } },
+                        b0148,
+                    ],
+                },
+            },
+        };
+
+        // Phone: the badge is a row of the card, before "Split from …".
+        device.mobile = true;
+        const phone = renderPage(props);
+        const card = within(
+            within(
+                screen.getByRole('list', { name: 'In Sewing' }),
+            ).getAllByRole('listitem')[0],
+        );
+        expect(
+            card
+                .getByText('Unit codes')
+                .compareDocumentPosition(card.getByText('Split from B-0145')) &
+                Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+        phone.unmount();
+        device.mobile = false;
+
+        // Desktop: "Unit codes" when every unit has one, "Unit codes: 4 of 6" when some do, nothing otherwise.
+        renderPage(props);
+        const table = within(screen.getByRole('table', { name: 'In Sewing' }));
+        const row = (number: string) =>
+            within(table.getByRole('row', { name: new RegExp(number) }));
+        expect(row('B-0147').getByText('Unit codes')).toBeInTheDocument();
+        expect(
+            row('B-0149').getByText('Unit codes: 4 of 6'),
+        ).toBeInTheDocument();
+        expect(row('B-0148').queryByText(/Unit codes/)).toBeNull();
+    });
+
+    it('lists Print unit codes right after Print ticket in the "⋯" menu, and opens its window', async () => {
+        const { user } = renderPage({
+            filters: { phase: 'cutting', product: null, colour: null },
+            products: null,
+            phase_view: cuttingView,
+        });
+
+        await user.click(
+            screen.getByRole('button', { name: 'More moves for batch B-0150' }),
+        );
+        // In cutting: Undo batch, Print ticket, then Print unit codes.
+        expect(
+            screen.getAllByRole('menuitem').map((item) => item.textContent),
+        ).toEqual([
+            'Undo batch',
+            'Print ticket B-0150',
+            'Print unit codes B-0150',
+        ]);
+
+        await user.click(
+            screen.getByRole('menuitem', { name: 'Print unit codes B-0150' }),
+        );
+        expect(
+            screen.getByRole('dialog', { name: 'Print unit codes · B-0150' }),
+        ).toBeInTheDocument();
+        expect(inertiaMock.http.requests[0].path).toBe(
+            '/progress/batches/150/unit-codes',
+        );
+    });
+
+    it('opens More on a phone card as a bottom sheet with the menu items in order, closes on Esc back to More, and runs Print unit codes (INV-17, AC-10)', async () => {
+        device.mobile = true;
+        const { user } = renderPage({
+            filters: { phase: 'cutting', product: null, colour: null },
+            products: null,
+            phase_view: cuttingView,
+        });
+        const more = screen.getByRole('button', {
+            name: 'More moves for batch B-0150',
+        });
+
+        await user.click(more);
+        const sheet = screen.getByRole('dialog', { name: 'B-0150' });
+        expect(
+            within(sheet)
+                .getAllByRole('button')
+                .filter((button) => button.textContent !== 'Close')
+                .map((button) => button.textContent),
+        ).toEqual([
+            'Undo batch',
+            'Print ticket B-0150',
+            'Print unit codes B-0150',
+        ]);
+        expect(screen.queryByRole('menu')).toBeNull();
+
+        await user.keyboard('{Escape}');
+        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(more).toHaveFocus();
+
+        await user.click(more);
+        await user.click(
+            screen.getByRole('button', { name: 'Print unit codes B-0150' }),
+        );
+        expect(
+            screen.getByRole('dialog', { name: 'Print unit codes · B-0150' }),
+        ).toBeInTheDocument();
+        expect(screen.queryByRole('dialog', { name: 'B-0150' })).toBeNull();
+        expect(inertiaMock.http.requests[0].path).toBe(
+            '/progress/batches/150/unit-codes',
+        );
     });
 
     it('puts a batch in stock from the last phase, saying where the shelf goes', async () => {

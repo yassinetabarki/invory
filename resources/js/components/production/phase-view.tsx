@@ -1,5 +1,7 @@
 import { Link } from '@inertiajs/react';
-import { MoreHorizontal, SearchX } from 'lucide-react';
+import { MoreHorizontal, QrCode, SearchX } from 'lucide-react';
+import { BatchMoreSheet } from '@/components/production/batch-more-sheet';
+import type { MoreItem } from '@/components/production/batch-more-sheet';
 import { daysLabel, variantName } from '@/components/production/batch-names';
 import { ReasonedButton } from '@/components/production/reasoned-button';
 import { ColourTag } from '@/components/shared/colour-tag';
@@ -28,7 +30,8 @@ export type BatchAction =
     | { kind: 'forward'; batch: ProgressBatch }
     | { kind: 'back'; batch: ProgressBatch }
     | { kind: 'stock'; batch: ProgressBatch }
-    | { kind: 'undo'; batch: ProgressBatch };
+    | { kind: 'undo'; batch: ProgressBatch }
+    | { kind: 'unit-codes'; batch: ProgressBatch };
 
 type PhaseViewProps = {
     view: ProgressPhaseView;
@@ -113,18 +116,73 @@ function ForwardButton({
     );
 }
 
+/** Menu items are 48 px high on a phone (INV-17, AC-10). */
+const ITEM = 'max-sm:min-h-12';
+
+/** The "More" items, in order; the "⋯" menu and the phone's sheet both list them. */
+function moreItems(
+    batch: ProgressBatch,
+    view: ProgressPhaseView,
+    onAction: PhaseViewProps['onAction'],
+): MoreItem[] {
+    return [
+        ...(view.previous
+            ? [
+                  {
+                      key: 'back',
+                      label: `Move back to ${view.previous.name}`,
+                      run: () => onAction({ kind: 'back', batch }),
+                  },
+              ]
+            : []),
+        ...(view.phase.phase === 'cutting'
+            ? [
+                  {
+                      key: 'undo',
+                      label: 'Undo batch',
+                      destructive: true,
+                      run: () => onAction({ kind: 'undo', batch }),
+                  },
+              ]
+            : []),
+        {
+            key: 'ticket',
+            label: `Print ticket ${batch.number}`,
+            run: () => printTickets([batch.id]),
+        },
+        {
+            key: 'unit-codes',
+            label: `Print unit codes ${batch.number}`,
+            run: () => onAction({ kind: 'unit-codes', batch }),
+        },
+    ];
+}
+
 function MoreMenu({
     batch,
     view,
     onAction,
     className,
+    sheet = false,
 }: {
     batch: ProgressBatch;
     view: ProgressPhaseView;
     onAction: PhaseViewProps['onAction'];
     className?: string;
+    /** On the phone card, More opens a bottom sheet instead of the menu. */
+    sheet?: boolean;
 }) {
-    const inCutting = view.phase.phase === 'cutting';
+    const items = moreItems(batch, view, onAction);
+
+    if (sheet) {
+        return (
+            <BatchMoreSheet
+                number={batch.number}
+                items={items}
+                className={className}
+            />
+        );
+    }
 
     return (
         <DropdownMenu>
@@ -140,24 +198,16 @@ function MoreMenu({
                 </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-                {view.previous && (
+                {items.map((item) => (
                     <DropdownMenuItem
-                        onSelect={() => onAction({ kind: 'back', batch })}
+                        key={item.key}
+                        variant={item.destructive ? 'destructive' : 'default'}
+                        className={ITEM}
+                        onSelect={item.run}
                     >
-                        Move back to {view.previous.name}
+                        {item.label}
                     </DropdownMenuItem>
-                )}
-                {inCutting && (
-                    <DropdownMenuItem
-                        variant="destructive"
-                        onSelect={() => onAction({ kind: 'undo', batch })}
-                    >
-                        Undo batch
-                    </DropdownMenuItem>
-                )}
-                <DropdownMenuItem onSelect={() => printTickets([batch.id])}>
-                    Print ticket {batch.number}
-                </DropdownMenuItem>
+                ))}
             </DropdownMenuContent>
         </DropdownMenu>
     );
@@ -177,6 +227,25 @@ function ProductCell({ batch }: { batch: ProgressBatch }) {
                 {batch.product.sku}
             </p>
         </div>
+    );
+}
+
+/** "Unit codes" (every unit has a code) or "Unit codes: 4 of 7", in the info tone with a QR icon; the words always show (INV-17, AC-3). */
+function UnitCodesBadge({ batch }: { batch: ProgressBatch }) {
+    const { locale } = useAppSettings();
+    const codes = batch.unit_codes;
+
+    if (codes === null) {
+        return null;
+    }
+
+    return (
+        <span className="inline-flex items-center gap-1 rounded-full bg-info px-2 py-0.5 font-sans text-xs font-semibold text-info-foreground">
+            <QrCode className="size-3" aria-hidden="true" />
+            Unit codes
+            {codes.coded < codes.units &&
+                `: ${formatCount(codes.coded, locale)} of ${formatCount(codes.units, locale)}`}
+        </span>
     );
 }
 
@@ -309,6 +378,11 @@ export function PhaseView({
                             {formatCount(batch.units, locale)}{' '}
                             {batch.units === 1 ? 'unit' : 'units'}
                         </p>
+                        {batch.unit_codes && (
+                            <p>
+                                <UnitCodesBadge batch={batch} />
+                            </p>
+                        )}
                         <StartNotes batch={batch} phone />
                         <p className="text-sm text-muted-foreground">
                             In {name} since {formatDate(batch.since, locale)} ·{' '}
@@ -325,6 +399,7 @@ export function PhaseView({
                             view={view}
                             onAction={onAction}
                             className="h-11 w-full border"
+                            sheet
                         />
                     </li>
                 ))}
@@ -374,6 +449,11 @@ export function PhaseView({
                                 </td>
                                 <td className="px-4 py-2 font-mono">
                                     {batch.number}
+                                    {batch.unit_codes && (
+                                        <p className="mt-1">
+                                            <UnitCodesBadge batch={batch} />
+                                        </p>
+                                    )}
                                     <StartNotes batch={batch} />
                                 </td>
                                 <td className="px-4 py-2">

@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Settings;
 
 use App\Actions\Labels\SaveLabelSettings;
 use App\Enums\TicketSize;
+use App\Enums\UnitLabelSize;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Settings\LabelSettingsRequest;
 use App\Models\WorkshopLabelSetting;
@@ -28,12 +29,14 @@ final class LabelSettingsController extends Controller
         return Inertia::render('settings/labels', [
             'ticket_size' => $settings->ticketSize()->value,
             'ticket_sizes' => array_map(static fn (TicketSize $size): array => ['value' => $size->value, 'label' => $size->label()], TicketSize::cases()),
+            'unit_label_size' => $settings->unitLabelSize()->value,
+            'unit_label_sizes' => array_map(static fn (UnitLabelSize $size): array => ['value' => $size->value, 'label' => $size->label()], UnitLabelSize::cases()),
         ]);
     }
 
     public function update(LabelSettingsRequest $request, SaveLabelSettings $save): RedirectResponse
     {
-        $save->handle($request->ticketSize());
+        $save->handle($request->ticketSize(), $request->unitLabelSize());
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Label settings saved.')]);
 

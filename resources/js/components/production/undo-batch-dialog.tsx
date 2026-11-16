@@ -155,8 +155,22 @@ export function UndoBatchDialog({ batch, onClose }: UndoBatchDialogProps) {
                         ))}
                     </ul>
                 )}
+                {loaded !== null && loaded.unit_codes > 0 && (
+                    <p className="inline-flex items-center gap-1.5 text-sm text-warning-foreground">
+                        <TriangleAlert
+                            className="size-4 shrink-0"
+                            aria-hidden="true"
+                        />
+                        Its {formatCount(loaded.unit_codes, locale)} unit{' '}
+                        {loaded.unit_codes === 1 ? 'code stops' : 'codes stop'}{' '}
+                        working. Scanning one will say the batch was undone.
+                    </p>
+                )}
                 {error && (
-                    <p role="alert" className="text-sm text-destructive">
+                    <p
+                        role="alert"
+                        className="text-sm text-destructive-foreground"
+                    >
                         {error}
                     </p>
                 )}

@@ -20,7 +20,12 @@ final class ProductionBatchController extends Controller
     {
         $user = $request->user();
 
-        Inertia::flash('batches_started', $start->handle($request->productId(), $request->grid(), $user instanceof User ? $user : abort(401)));
+        Inertia::flash('batches_started', $start->handle(
+            $request->productId(),
+            $request->grid(),
+            $user instanceof User ? $user : abort(401),
+            $request->unitLabels(),
+        ));
 
         return back();
     }

@@ -9,6 +9,7 @@ use App\Actions\Materials\MaterialStockWriter;
 use App\Actions\Products\UpdateFinishedStock;
 use App\Enums\ProductionBatchMoveKind;
 use App\Enums\ProductionBatchStatus;
+use App\Enums\ProductionUnitStatus;
 use App\Enums\StockMovementType;
 use App\Models\Product;
 use App\Models\ProductionBatch;
@@ -17,9 +18,12 @@ use App\Models\ProductionCounter;
 use App\Models\ProductionCut;
 use App\Models\ProductionCutVariant;
 use App\Models\ProductionCutVariantMaterial;
+use App\Models\ProductionUnit;
 use App\Models\User;
 use App\Services\Orders\CuttingPreview;
 use App\Services\Production\ProductionMessages;
+use App\Services\Production\ProductionUnits;
+use App\Services\Production\UnitCodeList;
 use App\Services\Products\ProductSizes;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -33,6 +37,9 @@ use LogicException;
  * Lock order (ADR-0023 decision 6): the workshop's production counter, the product (the lock Update product, Update stock and Delete
  * product take), then its materials in ascending id, then the cells of its composition (inside {@see CuttingPreview::plan()}). The
  * plan is made on the stock read under those locks, so the window and the refusal can't disagree; every figure written is the plan's.
+ *
+ * With `$unitLabels` (INV-17-b, AC-1) every unit of every batch it makes also gets a code, 1 to its units (each batch is its own
+ * start), in the same transaction; a total over 200 units is refused before anything is taken. Materials and the shelf are as without it.
  */
 final readonly class StartBatch
 {
@@ -45,13 +52,14 @@ final readonly class StartBatch
 
     /**
      * @param  array<int, array<int, int>>  $grid  units by colour id then size id, 0 for an empty field
-     * @return array{product: string, units: int, batches: list<array{id: int, number: string, colour: string, size: string|null, units: int}>}
+     * @param  bool  $unitLabels  also make a code for each unit
+     * @return array{product: string, units: int, batches: list<array{id: int, number: string, colour: string, size: string|null, units: int}>, unit_labels: array{count: int, lines: list<array{batch_id: int, codes: string, colour: string, size: string|null}>}|null}
      *
-     * @throws ValidationException on `product_id` (deleted) or `units` (changed colours or sizes, nothing typed, short stock)
+     * @throws ValidationException on `product_id` (deleted), `units` (changed colours or sizes, nothing typed, short stock) or `unit_labels` (over 200 units)
      */
-    public function handle(int $productId, array $grid, User $actor): array
+    public function handle(int $productId, array $grid, User $actor, bool $unitLabels = false): array
     {
-        return DB::transaction(function () use ($productId, $grid, $actor): array {
+        return DB::transaction(function () use ($productId, $grid, $actor, $unitLabels): array {
             $counter = ProductionCounter::lock();
             $product = Product::withTrashed()->lockForUpdate()->findOrFail($productId);
 
@@ -87,6 +95,10 @@ final readonly class StartBatch
 
             if ($total < 1) {
                 throw ValidationException::withMessages(['units' => ProductionMessages::nothingToStart()]);
+            }
+
+            if ($unitLabels && $total > ProductionUnits::START_LIMIT) {
+                throw ValidationException::withMessages(['unit_labels' => ProductionMessages::unitLabelsLimit(ProductionUnits::START_LIMIT)]);
             }
 
             ['plan' => $plan, 'materials' => $materials] = $this->preview->plan($product, $cutGrid, lock: true);
@@ -157,6 +169,8 @@ final readonly class StartBatch
 
             $oneSize = $sizeSet->oneSize;
             $started = [];
+            $labels = [];
+            $codes = [];
 
             foreach ($variants as $variant) {
                 $batch = new ProductionBatch([
@@ -171,7 +185,11 @@ final readonly class StartBatch
                     'phase_since' => $today,
                     'started_on' => $today,
                 ]);
-                $batch->forceFill(['workshop_id' => $product->workshop_id, 'user_id' => $actor->id])->save();
+                $batch->forceFill([
+                    'workshop_id' => $product->workshop_id,
+                    'user_id' => $actor->id,
+                    'last_unit_number' => $unitLabels ? $variant['units'] : 0,
+                ])->save();
 
                 $move = new ProductionBatchMove([
                     'production_batch_id' => $batch->id,
@@ -182,16 +200,48 @@ final readonly class StartBatch
                 ]);
                 $move->forceFill(['workshop_id' => $product->workshop_id, 'user_id' => $actor->id])->save();
 
+                $size = $oneSize ? null : $variant['size']->label;
                 $started[] = [
                     'id' => $batch->id,
                     'number' => $batch->label,
                     'colour' => $variant['colour']->name,
-                    'size' => $oneSize ? null : $variant['size']->label,
+                    'size' => $size,
                     'units' => $batch->units,
                 ];
+
+                if ($unitLabels) {
+                    $labels[] = [
+                        'batch_id' => $batch->id,
+                        'codes' => UnitCodeList::of($batch->number, $batch->units, range(1, $batch->units)),
+                        'colour' => $variant['colour']->name,
+                        'size' => $size,
+                    ];
+
+                    for ($number = 1; $number <= $batch->units; $number++) {
+                        $codes[] = [
+                            'workshop_id' => $batch->workshop_id,
+                            'start_id' => $batch->id,
+                            'number' => $number,
+                            'production_batch_id' => $batch->id,
+                            'code' => ProductionUnit::newCode(),
+                            'status' => ProductionUnitStatus::InProduction->value,
+                            'created_at' => $now,
+                            'updated_at' => $now,
+                        ];
+                    }
+                }
             }
 
-            return ['product' => $product->name, 'units' => $total, 'batches' => $started];
+            if ($codes !== []) {
+                ProductionUnit::query()->insert($codes);
+            }
+
+            return [
+                'product' => $product->name,
+                'units' => $total,
+                'batches' => $started,
+                'unit_labels' => $unitLabels ? ['count' => $total, 'lines' => $labels] : null,
+            ];
         });
     }
 }
