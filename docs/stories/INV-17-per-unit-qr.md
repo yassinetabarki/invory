@@ -63,7 +63,7 @@ units later split into (so always one product, one colour and one size).
 - [ ] **AC-1 · The tick at Start batch.** Start batch for the Denim Jacket with Indigo M 6 and Indigo L 10.
   - Under the grid "How many units of each colour and size?" and above the total there is a tick row: **Also print a QR code for each
     unit**, with the help line "Each unit gets a label to scan on its own. The batch still gets its ticket.". It is **off every time**
-    the window opens; the choice is not remembered.
+    the window opens; the choice is not remembered. **The whole boxed row ticks the box.**
   - Ticked, the total reads "Total 16 units · 2 batches (Indigo M 6, Indigo L 10) · 16 unit labels" ("1 unit label" for one). The
     materials taken, "Can produce now" and the shelf are exactly what Start batch gives without the tick.
   - After **Start batch**, ticked: the window reads "2 batches started" and "16 units of Denim Jacket started. Materials taken out of
@@ -93,7 +93,8 @@ units later split into (so always one product, one colour and one size).
 
 - [ ] **AC-3 · Print unit codes.** The "⋯" menu of every batch, with or without codes, in every phase, has **Print unit codes B-0147** after
   **Print ticket B-0147** (In cutting: after **Undo batch**). It opens "Print unit codes · B-0147", the grey line "Denim Jacket · Indigo
-  S · in Sewing: 7 units" (B-0147 after three units left) and one blue note:
+  S · in Sewing: 7 units" (B-0147 after three units left) and one blue note. **When the window has loaded, the focus is on its print
+  button (From unit, when a range is asked), so pressing Enter prints rather than closing the window:**
   - No unit has a code (B-0149, 6 units): "None of these 6 units has a code yet. Printing makes 6 codes, B-0149-01 to B-0149-06, and
     prints their labels. A code never changes."
   - All have a code (B-0147, 7 units): "All 7 units have a code. Printing again gives the same codes: B-0147-01, 02, 04, 05, 07, 08 and 10."
@@ -167,11 +168,13 @@ units later split into (so always one product, one colour and one size).
     units at once." / "Scans now ask first." The field hint reads "A scanner works like typing. Each ticket or unit label opens its move
     to confirm." (On: "A scanner works like typing. Unit labels move at once; a ticket opens its move to confirm.")
   - On, scanning B-0147-04 moves the unit with no confirm, and a result card under the field (under the camera on a phone) replaces the
-    last one: "Moving B-0147-04 …" (waiting); then **B-0147-04 moved to Finishing** with "1 unit · Denim Jacket · Indigo · S · joined
+    last one: only one card ever shows there, success or refusal alike, and the one before it is gone the moment the next outcome is
+    known. "Moving B-0147-04 …" (waiting); then **B-0147-04 moved to Finishing** with "1 unit · Denim Jacket · Indigo · S · joined
     batch B-0155 (now 4 units)" (or "new batch B-0155, split from B-0147"), the time, and the link "Wrong unit? Move it back on Progress ›
     Finishing."; a unit at the last phase puts itself in stock at once: **B-0147-03 put in stock**, "1 unit · Denim Jacket · Indigo · S ·
-    Indigo S goes from 0 to 1" and **See the restock**; a refusal shows "Not moved" and its sentence (AC-9); idle: "Ready. Scan the next unit
-    label." The field stays empty and focused, and the camera ignores a code it has just read for a few seconds (the tech-lead sets how many).
+    Indigo S goes from 0 to 1" and **See the restock**; a refusal shows "Not moved" and its sentence (AC-9), in that same card, replacing
+    whatever was there; idle: "Ready. Scan the next unit label." The field stays empty and focused, and the camera ignores a code it has
+    just read for a few seconds (the tech-lead sets how many).
   - Every batch ticket, and a unit moved less than 2 minutes ago, still opens the normal confirm. That unit's confirm carries the warning
     "B-0147-04 moved to Finishing 12 seconds ago (Admin). Scanning again moves it on to Put in stock." and the line "\"Move units as soon
     as I scan\" is on, but this unit was just moved, so Invory asks first."
@@ -198,19 +201,20 @@ units later split into (so always one product, one colour and one size).
   - **Undo batch B-0150?** on a coded batch adds the warning "Its 4 unit codes stop working. Scanning one will say the batch was undone."
 
 - [ ] **AC-10 · Phone.** At 375 px nothing scrolls sideways (also at 320 px) and every control is at least 44 px.
-  - Start batch: the tick is a boxed 44 px row under the grid; the bar fixed at the bottom keeps **Start batch** and **Cancel**; the end
-    screen is the two boxes one under the other, each button full width.
+  - Start batch: the tick is a boxed 44 px row under the grid, and the whole boxed row ticks the box; the bar fixed at the bottom keeps
+    **Start batch** and **Cancel**; the end screen is the two boxes one under the other, each button full width.
   - Progress: the badge, "Split from …" and the start line sit inside the batch card; **More** opens a bottom sheet with its items at 48 px
     (the moves, **Print ticket B-0147**, **Print unit codes B-0147**).
   - Scan: the switch row first, then the camera ("Point the camera at the QR code on a work ticket or a unit label."), the result card
-    directly under it so it stays on screen on a 375 × 812 phone, then the field ("Or type the batch or unit number") and **Find**. The
+    directly under it so it stays on screen on a 375 × 812 phone, then the field ("Or type the batch or unit number") and **Find**. Every
+    outcome (moved, put in stock, Not moved, a refusal, Couldn't load) shows in that same slot, whether the switch is On or Off. The
     confirm is a sheet from the bottom, its buttons one under another (the move button 56 px). **Your scans today** lines wrap.
 
 ---
 
 ## Technical work
 > [!warning] Complex · CRITICAL · backend + frontend · 12 commits
-> Tech-lead · 2026-11-13 · approved 2026-11-14
+> Tech-lead · 2026-11-13 · approved 2026-11-14 · delivered 2026-11-15
 > Why complex: a new table of unit codes, new contracts on Progress, Start batch, Print and Scan, and a write path that puts single
 > units in stock. Size: about **3,320 lines** of production code (L–XL). Builds on [[INV-31-batch-joining]], which must be delivered
 > first (starts, joining, the start line with its In stock count). Design record: [ADR-0031](../adr/0031-per-unit-codes.md) (§1 codes, §2 coded units in
