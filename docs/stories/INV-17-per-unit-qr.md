@@ -5,7 +5,7 @@ type: feature
 phase: Colour × size variants
 priority: Should
 size: L
-status: Planned
+status: Done
 created: 2026-11-06
 tags:
   - story
@@ -60,7 +60,7 @@ B-0153 was split from B-0149 on 5 Nov 2026. The shelf for Denim Jacket Indigo S 
 **never changes**, even after the unit has joined another batch. A **start** is one batch as Start batch made it, with every batch its
 units later split into (so always one product, one colour and one size).
 
-- [ ] **AC-1 · The tick at Start batch.** Start batch for the Denim Jacket with Indigo M 6 and Indigo L 10.
+- [x] **AC-1 · The tick at Start batch.** Start batch for the Denim Jacket with Indigo M 6 and Indigo L 10.
   - Under the grid "How many units of each colour and size?" and above the total there is a tick row: **Also print a QR code for each
     unit**, with the help line "Each unit gets a label to scan on its own. The batch still gets its ticket.". It is **off every time**
     the window opens; the choice is not remembered. **The whole boxed row ticks the box.**
@@ -73,9 +73,9 @@ units later split into (so always one product, one colour and one size).
     One batch and one unit read "1 ticket to print" · **Print ticket** and "1 unit label to print" · **Print unit label**.
   - Not ticked: the window ends as today, with the ticket box only, and no unit codes are made.
   - Over the limit (200 units, a placeholder), ticked: "A start with unit labels can hold up to 200 units. Start fewer units, or
-    untick the box." Nothing is started and everything typed stays.
+    untick the box." Nothing is started and everything typed stays. ✅ 2026-11-16 · aff6d03, 7faa6bb
 
-- [ ] **AC-2 · The unit label, and its size.** A unit label shows, in this order: the QR code on the left; the unit code in the number
+- [x] **AC-2 · The unit label, and its size.** A unit label shows, in this order: the QR code on the left; the unit code in the number
   font, bold (**B-0157-03**); the product name in bold, two lines at most (**Denim Jacket**); colour and size ("Indigo · L"; only the
   colour, "Camel", for a "One size" product). No price, client, phone or variant barcode. It is always black on white, in dark mode too.
   - **Unit label size** is a second list in Settings › Labels, beside **Ticket size**: "A4 sheet, 24 labels (3 × 8)" (the default) or "50
@@ -89,9 +89,9 @@ units later split into (so always one product, one colour and one size).
     blocked the unit labels' tab. Allow pop-ups for Invory, then print again."
   - The QR code holds a link with a secret code of its own, not the unit's number, and is readable at 22 mm. The phone's own camera,
     a scanner and the Scan page all read it: signed in, it opens the Scan page with that unit's confirm; not signed in, the sign-in
-    page, then straight back to that confirm.
+    page, then straight back to that confirm. ✅ 2026-11-16 · aff6d03, 7faa6bb
 
-- [ ] **AC-3 · Print unit codes.** The "⋯" menu of every batch, with or without codes, in every phase, has **Print unit codes B-0147** after
+- [x] **AC-3 · Print unit codes.** The "⋯" menu of every batch, with or without codes, in every phase, has **Print unit codes B-0147** after
   **Print ticket B-0147** (In cutting: after **Undo batch**). It opens "Print unit codes · B-0147", the grey line "Denim Jacket · Indigo
   S · in Sewing: 7 units" (B-0147 after three units left) and one blue note. **When the window has loaded, the focus is on its print
   button (From unit, when a range is asked), so pressing Enter prints rather than closing the window:**
@@ -110,9 +110,10 @@ units later split into (so always one product, one colour and one size).
     range." Nothing is made or printed. The limit applies to this window; the end screen of AC-1 prints the whole start.
   - **Listing codes, one rule, everywhere.** A run of 3 or more codes in a row is written "B-0149-01 to B-0149-06"; otherwise the
     first code in full and the rest as bare numbers, joined the usual way ("B-0147-01, 02, 04, 05, 07, 08 and 10"; two codes:
-    "B-0147-01 and 02"). A list of more than 10 codes this way shows the first 10 and then "and 37 more" (the exact count).
+    "B-0147-01 and 02"). A list of more than 10 codes this way shows the first 10 and then "and 37 more" (the exact count). ✅ 2026-11-16
+    · aff6d03, 7faa6bb
 
-- [ ] **AC-4 · A unit moves alone.** The Scan page keeps its header **Scan**; the button is **Find** (it said **Find ticket**), the field
+- [x] **AC-4 · A unit moves alone.** The Scan page keeps its header **Scan**; the button is **Find** (it said **Find ticket**), the field
   reads "Scan or type a batch or unit number" and takes a unit as **B-0147-03**, **b-0147-3**, **B147-3** or **147-3**, and a batch as before
   (**B-0147**, **b-0147**, **B147**, **0147**, **147**). With the switch **Off** (AC-8) every scan opens a confirm that never moves
   anything by itself and never times out. B-0147 (10 units, coded, in Sewing), nothing of its start in Finishing:
@@ -131,15 +132,15 @@ units later split into (so always one product, one colour and one size).
   - Invory cannot know where a unit was scanned. The phase it has the unit in is always named "(now)"; a unit it has ahead of the floor
     is **not refused**, and **Move back** on Progress corrects one that was moved too far.
   - **Your scans today · 4** lists one line per scan, newest first, with a **Units** column ("1 unit", "5 units") that tells a unit line
-    from a batch line; the newest 10, then **Show all 37 scans**. Empty: "No scan yet today."
+    from a batch line; the newest 10, then **Show all 37 scans**. Empty: "No scan yet today." ✅ 2026-11-16 · aff6d03, 7faa6bb
 
-- [ ] **AC-5 · Coded units move lowest numbers first.** On a batch with some units coded, moving part of it through the **Move to …** /
+- [x] **AC-5 · Coded units move lowest numbers first.** On a batch with some units coded, moving part of it through the **Move to …** /
   **Move back to …** window moves the lowest-numbered coded units first, then the uncoded ones. Given B-0147 (7 units, 4 of them coded
   B-0147-01 to 04), typing 5 under "How many units?" shows "Moves the lowest unit numbers: B-0147-01 to B-0147-04, and 1 unit without a
   code." (plural "…and 2 units without a code."). A batch with no coded units shows no such line, and which batch the moved units land
-  on still follows INV-31's rule (join a batch of the same start already there, or split off a new one).
+  on still follows INV-31's rule (join a batch of the same start already there, or split off a new one). ✅ 2026-11-16 · aff6d03, 7faa6bb
 
-- [ ] **AC-6 · A ticket after units left.** A ticket still moves a batch, with its current units, and always asks first, with the switch
+- [x] **AC-6 · A ticket after units left.** A ticket still moves a batch, with its current units, and always asks first, with the switch
   on or off. B-0147's ticket (7 units in Sewing; B-0155 holds 3 units of its start in Finishing) opens **Move to Finishing?**, "B-0147 ·
   **7 units** · Denim Jacket · Indigo · S · started 3 Nov 2026", **Move 7 units to Finishing**, and a grey-blue line:
   - units of the start ahead in another phase: "3 units of this start are already ahead (B-0155).";
@@ -147,9 +148,10 @@ units later split into (so always one product, one colour and one size).
     Finishing.";
   - units also put in stock: "5 units of this start are already ahead (3 in B-0155, 2 put in stock).".
   - Pressing the button: B-0155 holds 10 units and B-0147 leaves Progress. If B-0147 holds 6 units when the button is pressed, nothing
-    moves and the confirm says "B-0147 has changed since you scanned it: it now holds 6 units. Scan it again to move them on."
+    moves and the confirm says "B-0147 has changed since you scanned it: it now holds 6 units. Scan it again to move them on." ✅
+    2026-11-16 · aff6d03, 7faa6bb
 
-- [ ] **AC-7 · Put 1 unit in stock.** B-0155 holds 3 units in Finishing, the last phase (B-0147-03, -06 and -09). Scanning B-0147-03 (switch
+- [x] **AC-7 · Put 1 unit in stock.** B-0155 holds 3 units in Finishing, the last phase (B-0147-03, -06 and -09). Scanning B-0147-03 (switch
   Off) opens **Put 1 unit in stock?**, "B-0147-03 · **1 unit** · Denim Jacket · Indigo · S · from batch B-0155", the path "Finishing (now) ·
   **Put in stock**", "Adds to your finished stock: Indigo S goes from 0 to 1.", **Put 1 unit in stock** and **Not now**.
   - Pressing it puts the shelf for Indigo S at 1 and Restocks lists one restock of 1 unit, dated today, by Admin, Reference "B-0155"
@@ -159,9 +161,9 @@ units later split into (so always one product, one colour and one size).
   - Each unit is its own restock: a pile of 40 finished jackets scanned one by one lists 40 restocks.
   - **Undo restock** takes the unit off the shelf (Indigo S back to 0); the unit does not come back to Progress and its materials stay
     used. The start line's **In stock** count (INV-31) is unaffected by this: it stays "Sewing 7 · Finishing 2 · In stock 1 of 10
-    started" even after Indigo S's shelf count returns to 0.
+    started" even after Indigo S's shelf count returns to 0. ✅ 2026-11-16 · aff6d03, 7faa6bb
 
-- [ ] **AC-8 · Fast scanning.** The first row of the Scan page is a switch, the whole row its target: the label **Move units as soon as I
+- [x] **AC-8 · Fast scanning.** The first row of the Scan page is a switch, the whole row its target: the label **Move units as soon as I
   scan**, the word **Off** or **On** in a pill, and one help sentence. It is **Off** at first and is remembered on this device.
   - Off: "Off: every scan asks you to confirm first. Remembered on this device." On: "On: a unit label moves its unit at once, with no
     confirm. A batch ticket still asks first. Remembered on this device." Changing it moves nothing and is announced: "Scans now move
@@ -179,9 +181,10 @@ units later split into (so always one product, one colour and one size).
     "B-0147-04 moved to Finishing 12 seconds ago (Admin). Scanning again moves it on to Put in stock." and the line "\"Move units as soon
     as I scan\" is on, but this unit was just moved, so Invory asks first."
   - The switch is named "Move units as soon as I scan", reads "on" or "off" with its help sentence, and works with Space and Enter. A move
-    result is read politely; a refusal and "Couldn't move …" are read as alerts. Colour is never the only signal.
+    result is read politely; a refusal and "Couldn't move …" are read as alerts. Colour is never the only signal. ✅ 2026-11-16 ·
+    aff6d03, 7faa6bb
 
-- [ ] **AC-9 · Refusals, errors and Undo batch.** Nothing moves in these cases; each is shown in red with the alert icon (in fast mode with
+- [x] **AC-9 · Refusals, errors and Undo batch.** Nothing moves in these cases; each is shown in red with the alert icon (in fast mode with
   the words "Not moved") and the field is ready again:
   - Unit already in stock: "B-0147-03 was put in stock on 6 Nov 2026. Nothing left to do." · **Scan another**.
   - Batch undone: "B-0150-02 was undone on 6 Nov 2026: its materials went back to stock. Nothing to move." · **Scan another**.
@@ -199,8 +202,9 @@ units later split into (so always one product, one colour and one size).
     your scans. Try again." While loading, **Find** and **Print unit codes** show a spinner and keep their label; Your scans today shows its
     heading and 3 placeholder lines.
   - **Undo batch B-0150?** on a coded batch adds the warning "Its 4 unit codes stop working. Scanning one will say the batch was undone."
+    ✅ 2026-11-16 · aff6d03, 7faa6bb
 
-- [ ] **AC-10 · Phone.** At 375 px nothing scrolls sideways (also at 320 px) and every control is at least 44 px.
+- [x] **AC-10 · Phone.** At 375 px nothing scrolls sideways (also at 320 px) and every control is at least 44 px.
   - Start batch: the tick is a boxed 44 px row under the grid, and the whole boxed row ticks the box; the bar fixed at the bottom keeps
     **Start batch** and **Cancel**; the end screen is the two boxes one under the other, each button full width.
   - Progress: the badge, "Split from …" and the start line sit inside the batch card; **More** opens a bottom sheet with its items at 48 px
@@ -208,7 +212,8 @@ units later split into (so always one product, one colour and one size).
   - Scan: the switch row first, then the camera ("Point the camera at the QR code on a work ticket or a unit label."), the result card
     directly under it so it stays on screen on a 375 × 812 phone, then the field ("Or type the batch or unit number") and **Find**. Every
     outcome (moved, put in stock, Not moved, a refusal, Couldn't load) shows in that same slot, whether the switch is On or Off. The
-    confirm is a sheet from the bottom, its buttons one under another (the move button 56 px). **Your scans today** lines wrap.
+    confirm is a sheet from the bottom, its buttons one under another (the move button 56 px). **Your scans today** lines wrap. ✅
+    2026-11-16 · aff6d03, 7faa6bb
 
 ---
 

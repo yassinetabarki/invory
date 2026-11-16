@@ -1,7 +1,8 @@
 # Invory — product roadmap
 
-> Owner: **product-owner** · Last updated: 2026-11-14 (INV-31 accepted and done)
-> INV-10 is done (`76b1770`), so new cards can be added again. INV-2 is done (`46af1cc`, `ab313eb`, `4088200`). INV-8 is done (`9f93175` … `3b55319`). INV-4 is done, with INV-12 (accepted 2026-11-02, on `PI-DEV`). INV-5 is done (accepted 2026-11-02, on `PI-DEV`). INV-15 is done (accepted 2026-11-03, on `PI-DEV`). INV-3 is done (accepted 2026-11-06; `2575dd0` … `cbdae79`, `aeee262`). INV-18 is done (2026-11-07, `e069997`), INV-16 is done (accepted 2026-11-09 without a click-through; `e01b2ea`) and INV-21 is done (accepted 2026-11-13; `3393a0b`). INV-31 ("Every move joins its start's batch", carved out of INV-17) is done (accepted 2026-11-14; `88ad89a`, `0cc198a`, `2a7da95`, `eb40a9f`; `composer test:pgsql` and the dev-database migration still owed once Docker is up). Next: INV-17 (per-unit QR codes themselves; `Planned`, Technical work approved 2026-11-14), then INV-27 (Live production screen), then INV-9, then INV-7 (D-36). Next free ID: INV-32.
+> Owner: **product-owner** · Last updated: 2026-11-16 (INV-17 accepted and done)
+> INV-10 is done (`76b1770`), so new cards can be added again. INV-2 is done (`46af1cc`, `ab313eb`, `4088200`). INV-8 is done (`9f93175` … `3b55319`). INV-4 is done, with INV-12 (accepted 2026-11-02, on `PI-DEV`). INV-5 is done (accepted 2026-11-02, on `PI-DEV`). INV-15 is done (accepted 2026-11-03, on `PI-DEV`). INV-3 is done (accepted 2026-11-06; `2575dd0` … `cbdae79`, `aeee262`). INV-18 is done (2026-11-07, `e069997`), INV-16 is done (accepted 2026-11-09 without a click-through; `e01b2ea`) and INV-21 is done (accepted 2026-11-13; `3393a0b`). INV-31 ("Every move joins its start's batch", carved out of INV-17) is done (accepted 2026-11-14; `88ad89a`, `0cc198a`, `2a7da95`, `eb40a9f`). INV-17 (per-unit QR codes themselves) is done (accepted 2026-11-16; `7faa6bb`, `aff6d03`; docs `b104bed`). `composer test:pgsql` is now green and the dev-database migration has run, closing the items left owed by INV-21 and INV-31 too. Next: INV-27 (Live production screen; `UI approved`), then INV-9, then INV-7 (D-36). `INV-33` is confirmed as the tech-lead's small
+tech-debt item from the INV-17 delivery (see TECH-DEBT.md). Next free ID: INV-34.
 
 ## Product goal
 A small fashion workshop knows, at any moment, what each product costs to make, how many it can make from the stock
@@ -26,7 +27,7 @@ Work goes one item at a time, in the order below. A UI card comes first, then th
 | INV-16 | Material use per colour and size                   | `Done`        | Each size and colour uses its own material |
 | INV-21 | Material stock per colour                          | `Done`        | A material has its own stock per colour    |
 | INV-31 | Every move joins its start's batch (from INV-17)   | `Done`        | Progress doesn't scatter one start's units |
-| INV-17 | Per-unit QR codes, moved one by one                | `Planned`     | Follow each unit, not only its batch       |
+| INV-17 | Per-unit QR codes, moved one by one                | `Done`        | Follow each unit, not only its batch       |
 | INV-9  | Print barcode labels                               | `Ready`       | Print a label for a variant, or a sheet    |
 | INV-15 | Work tickets and the Scan page                     | `Done`        | Move a batch on by scanning its ticket     |
 | INV-12 | Refactor the order, 1 of 3: client first           | `Done`        | Built within INV-4                         |
@@ -42,8 +43,11 @@ the order.
 - D-21 (2026-10-24): the order is INV-1, INV-2, INV-3, INV-4, INV-5.
 - D-29 (2026-11-06): INV-18 (sizes chosen per product, managed in Settings) came first and is done (2026-11-07); INV-16 was on hold until then. Decided with it: one workshop-wide size list, the category pre-selects sizes on Add product, existing products keep their sizes, a size is never deleted and a used size can't be taken off a product, at least one size per product, order by position in Settings.
 - INV-31 is done (accepted 2026-11-14 after the ui-ux-designer's review, one small fix round inside the card, and a click-through;
-  code `88ad89a`, `0cc198a`, `2a7da95`, `eb40a9f`). Still owed once Docker is up: `composer test:pgsql` and `php artisan migrate` on
-  the dev database `laravel`.
+  code `88ad89a`, `0cc198a`, `2a7da95`, `eb40a9f`).
+- INV-17 is done (accepted 2026-11-16 after the ui-ux-designer's review, one more fix round inside the card, and a click-through;
+  code `7faa6bb`, `aff6d03`; docs `b104bed`). `composer test:pgsql` is now green (3,373 tests, 30,626 assertions) and `php artisan
+  migrate` has run on the dev database `laravel` — this closes the PostgreSQL items left owed by INV-21 and INV-31 as well.
+  `INV-33` (minor tech debt from this delivery) is confirmed, see TECH-DEBT.md.
 - D-37 (2026-11-14): the human approved the tech-lead's Technical work for INV-31 and INV-17 (steps e–p). Both moved to `Planned`;
   INV-31 is now `Done`.
 - D-36 (2026-11-13): INV-17 (per-unit QR codes) is split: INV-31 ("Every move joins its start's batch") takes the "every move joins"

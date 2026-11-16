@@ -5,6 +5,22 @@
 > **Phases & Goals:** [ROADMAP.md](ROADMAP.md) · **Progress:** [STATUS.md](STATUS.md)
 
 > [!history] Last Cleaned: 2026-11-09
+> - **INV-17 Done** (accepted by the human 2026-11-16 after the click-through; code `7faa6bb` (the feature), `aff6d03` (PostgreSQL
+>   parity fix); docs `b104bed`). A unit gets its own QR code (**B-0147-03**) and a unit label; scanning it moves or puts in stock
+>   only that unit; batches and tickets keep working as before. New: the tick **Also print a QR code for each unit** at Start batch,
+>   **Print unit codes**, **Unit label size** in Settings › Labels, the Scan page's unit confirm and **Move units as soon as I scan**
+>   switch. It left the open list. `composer test:pgsql` is now green (3,373 tests, 30,626 assertions) and the dev database `laravel`
+>   is migrated — nothing still owed. **Fixed in the same round** (the ui-ux-designer's review): every Scan-page outcome (moved, put
+>   in stock, Not moved, a refusal, Couldn't load) shows in one slot, replacing the one before it, whether fast scanning is On or Off;
+>   the Start batch tick's whole boxed row ticks the box; Print unit codes opens with focus on its print button; dark-mode red error
+>   text reads at 4.5:1 or more; the Progress header's button reads **Scan**, not "Scan a ticket". `INV-33` (minor tech-debt
+>   clean-up) was proposed by the tech-lead with this delivery and is already in [TECH-DEBT.md](TECH-DEBT.md). **`INV-27` is next**,
+>   then `INV-9`, `INV-7`.
+> - **Added 2026-11-15:** `INV-32` (Orders grid with a working status) — a request from the human: a wider Orders data grid (Date,
+>   Full name, Phone, Status, City, Address 1, Product and variant, Total price, Note, Source, Quantity) and a manual order status of
+>   13 values that can be changed from the grid and from Edit order. Status `Idea`; waits for the human's answers to the
+>   product-owner's questions and for the ui-ux-designer. Proposed place: right after `INV-17`, before `INV-27` (the human decides).
+>   Next free ID is now **INV-33**.
 > - **INV-31 Done** (accepted by the human 2026-11-14 after the click-through; code `88ad89a` (a) · `0cc198a` (b) · `2a7da95` (c) ·
 >   `eb40a9f` (d)). A move into a phase now joins the batch already there for the same start instead of always making a new one; the
 >   batch card on Progress shows **Split from …** and a start line; a ticket of a batch whose units all moved on names the batch that
@@ -103,7 +119,12 @@
 - **Size:** `S` ($\le 1$ day agent work) · `M` · `L` *(needs split)*
 - **Card:** Full story cards (story, AC with examples, visual scope, out of scope, questions) live in `docs/stories/<id>-<slug>.md`. This backlog displays the short version.
 - **IDs & History:**
-  - Everything new since **2026-10-24 (D-20, D-21)** is numbered **INV-n** (including technical items without UI cards). Next free ID: **INV-32**.
+  - Everything new since **2026-10-24 (D-20, D-21)** is numbered **INV-n** (including technical items without UI cards). Next free ID: **INV-34** (`INV-33` is confirmed, see below).
+  - `INV-32`: Orders grid with a working status (a wider Orders list and a manual order status of 13 values). Added 2026-11-15; `Idea`.
+  - `INV-33`: minor tech-debt clean-up proposed by the tech-lead with the INV-17 delivery (2026-11-15): the fast-scan post repeats
+    the confirm's post because the confirm's post has no flash callback or `recent` error kind; a fast-mode confirm's extra line is
+    appended to `note` instead of its own prop; two lock files both had to change for one package (INV-20). Confirmed by the
+    product-owner 2026-11-16, no objection. See [TECH-DEBT.md](TECH-DEBT.md).
   - `INV-31`: Every move joins its start's batch — **Done** 2026-11-14 (`88ad89a`, `0cc198a`, `2a7da95`, `eb40a9f`; `composer
     test:pgsql` and the dev-database migration still owed, Docker was down). Carved out of `INV-17` (steps a–d of its Technical work), because it changes how
     every move on Progress behaves app-wide, with or without a QR code. Built and accepted first. Added 2026-11-13 (D-36); development
@@ -115,7 +136,7 @@
   - `INV-21`: Material stock per colour (stock and cost per colour for materials such as fabric). Added 2026-11-08 (D-30); UI card `Approved` 2026-11-08; development card `Ready` (approved 2026-11-08); **`Done` 2026-11-13 (`3393a0b`)**.
   - `INV-18`: Sizes chosen per product, managed in Settings (done 2026-11-07, `e069997`).
   - `INV-19`, `INV-20`: tech-debt items proposed by the tech-lead on 2026-11-07 (the stale orders browser test; one package manager and lock file), see [TECH-DEBT.md](TECH-DEBT.md).
-  - `INV-17`: Per-unit QR codes, moving units one by one besides whole batches. Added 2026-11-06 (D-28), placed after `INV-16` and before `INV-9`. UI card `Approved` 2026-11-06, development card `Ready` 2026-11-06, split with `INV-31` on 2026-11-13 (D-36); Technical work for steps e–p approved 2026-11-14 (`Planned`) (see Item Details).
+  - `INV-17`: Per-unit QR codes, moving units one by one besides whole batches. Added 2026-11-06 (D-28), placed after `INV-16` and before `INV-9`. UI card `Approved` 2026-11-06, development card `Ready` 2026-11-06, split with `INV-31` on 2026-11-13 (D-36); Technical work for steps e–p approved 2026-11-14 (`Planned`); **`Done` 2026-11-16 (`7faa6bb`, `aff6d03`)** (see Item Details).
   - `INV-15`: Work tickets and Scan, split from INV-5 on 2026-11-02 (D-24); shares INV-5's UI card (done 2026-11-03).
   - `INV-1` to `INV-5`: Variant rework items (`INV-1`, `INV-2`, `INV-3`, `INV-4` and `INV-5` are all done).
   - `INV-6`: Picker-row swatch edge item.
@@ -151,7 +172,8 @@
 11. **INV-16** (Material use per colour and size) — `#done` *(Accepted 2026-11-09, `e01b2ea`, without a click-through)*
 12. **INV-21** (Material stock per colour) — `#done` *(Accepted 2026-11-13, `3393a0b`; PostgreSQL parity run and dev-database migration still owed)*
 13. **INV-31** (Every move joins its start's batch) — `#done` *(Accepted 2026-11-14, `88ad89a` · `0cc198a` · `2a7da95` · `eb40a9f`; PostgreSQL parity run and dev-database migration still owed)*
-14. **Next Sequence:** `INV-17` *(Per-unit QR codes)* ➔ `INV-27` *(Live production screen)* ➔ `INV-9` ➔ `INV-7`
+14. **INV-17** (Per-unit QR codes) — `#done` *(Accepted 2026-11-16, `7faa6bb` · `aff6d03`; PostgreSQL parity run green, dev-database migrated)*
+15. **Next Sequence:** `INV-27` *(Live production screen)* ➔ `INV-9` ➔ `INV-7`
 8. **Card Structure:** Each feature receives a UI card first (`INV-n-<slug>-ui.md`), followed by a development card (`INV-n-<slug>.md`).
 9. **Shared UI Cards:** `INV-2`, `INV-8`, and `INV-9` share the same UI card but are accepted individually; so do `INV-5` and `INV-15`.
 10. **Phase 7 Tech Allowance:** `F-43` · `F-46` · `F-52` · `F-53`
@@ -160,7 +182,7 @@
 
 | ID         | What it brings                                               | Type    | Status                        | Priority / Size    |
 | ---------- | ------------------------------------------------------------ | ------- | ----------------------------- | ------------------ |
-| **INV-17** | Per-unit QR codes: move units one by one, besides batches    | Feature | `Planned`                     | Should / L         |
+| **INV-32** | Orders grid with a working status (place proposed)           | Feature | `Idea`                        | Should / L         |
 | **INV-27** | Live production screen: a TV board of batches and new orders | Feature | `UI approved` 2026-11-12      | Should / M–L       |
 | **INV-9**  | Print barcode labels                                         | Feature | `Ready`                       | Must / M           |
 | **INV-7**  | Bigger tap targets on Settings pages                         | Feature | `Idea`                        | Could / S–M        |
@@ -260,6 +282,17 @@
 - **Type:** Feature | **Priority:** Could | **Size:** S | **Status:** `Idea` (no card yet; collected on 2026-11-13, D-34, from the designer's review of the delivered INV-21; the human chose to keep these out of the INV-21 acceptance)
 - **What it brings:** (1) **Check in a browser:** the composition table, dark mode and the phone width (375 px) of INV-21 have not been seen on screen yet. (2) **Find colour with no match** shows nothing; it should say `No colour named "teal".` (3) After **Switch to one stock**, the quantity field is read-only with no reason on screen; say why. (4) The Stock by colour buttons say "Restock" (accessible name "Restock Black"); make the visible text match the name. (5) A dashboard "Needs restock" row's second line reads "290 m · reorder at 100 m"; for a per-colour material it should say "each colour", as the other screens do. (6) The **Add colour** window: the cost field shifts the layout when it appears, and the field that takes focus on opening brings up the phone keyboard; neither should happen. (7) The focus ring of the radio cards has a contrast of 2.7:1 (the target is 3:1); it is the same card everywhere in the app, so the tech-lead decides whether this becomes a tech-debt item. (8) The one-stock **Restock** overflow message reads "The stock would exceed 9999999999.9999." with no separators, while the per-colour screens write "9,999,999,999.9999"; make it match (decided 2026-11-13, D-35). (9) A colour at 0 on the material reads "Denim 12oz has no Black in stock, so Black, size XL can't be made." with no extra reorder-level sentence. (10) The Products list, when only some colours lack a cost, keeps the range of the costed colours (the product page does the same, decided D-35). (11) On a phone, the list card's label reads "Needs restock: Black". (12) The failure toast gets a **Try again** action. (13) The "No unit cost yet" sentence: its size and its full stop. (14) The **Add colour** window: focus jumps when the cost field appears. (15) The list markup: the **2 colours** button points (aria-controls) at a list that doesn't exist while the panel is closed. Order: after `INV-21`; the human places it.
 
+#### `INV-32` · Orders grid with a working status
+- **Type:** Feature | **Priority:** Should (the human's own request) | **Size:** L as asked (new fields, a new status, a wider grid); likely split in two once the questions are answered | **Status:** `Idea` (2026-11-15; no UI card yet, the ui-ux-designer proposes first)
+- **Proposed place (the product-owner recommends; the human decides):** right after `INV-17`, before `INV-27`: `INV-17` → `INV-32` → `INV-27` → `INV-9` → `INV-7`. Why: it is the human's own request and `INV-27`'s orders zone shows order status, so it is better drawn once this exists.
+- **The request, from the human (2026-11-15):** "let's create a card improve the order i want the order data grid to show this information: Date / Full Name / Phone / statut / City / Address 1 / Product title + Variant / Total Price / Note / source / Quantity. and i want to be able to change the status from data grid and from edit with theses status: Confirmé, Nrp, Réalisation, Pickup, En cours de livraison, Annuler, Échange, En attente, Numéro incorrecte, Reportée, Achat tissu, Disponible en stock, Remboursement"
+- **Scope as understood:**
+  1. **Orders list as a data grid** with the 11 columns above, one row per order.
+  2. **A manual order status** with the 13 values above, shown in the grid and changed from the grid (one click) and from Edit order. It is a new field the workshop sets by hand.
+  3. **Three things the order does not hold today:** an address (Address 1), a total price, and (depending on a question) a per-order source. Phone, city and source come from the client; the full name is the client's name on the order.
+- **What exists today:** an order's state is worked out from its units (Not started, In progress, Delivered, Cancelled; INV-14) and filtered Open orders / Delivered / Cancelled / All orders. Orders carry a client, a date, a note and lines (product, colour, size, quantity); they carry no price and no address. Clients carry name, phone, city and source.
+- **Open questions:** asked in the product-owner's hand-off of 2026-11-15; the answers are recorded here once the human gives them.
+
 #### `INV-27` · Live production screen
 - **Type:** Feature | **Priority:** Should | **Size:** M–L (the tech-lead sizes it) | **Status:** `UI approved` (validated by the human 2026-11-12); development card written 2026-11-12 (`Draft`, waits for the human's approval).
 - **Cards:** [Development card](stories/INV-27-live-production.md) (`Draft`) · [UI card](stories/INV-27-live-production-ui.md) (`Approved`, 2026-11-12) · design [INV-27-live-production](design/specs/INV-27-live-production.md).
@@ -300,8 +333,17 @@
   `INV-31` → `INV-17` → `INV-27` → `INV-9` → `INV-7`. **Carried out:** `INV-31` done 2026-11-14; `INV-17` is next.
 
 #### `INV-17` · Per-unit QR codes: move units one by one, besides batches
-- **Type:** Feature | **Priority:** Should (the human's order, D-28, puts it ahead of the Must `INV-9`) | **Size:** L, now built on top of `INV-31` | **Status:** `Planned` (development card approved by the human 2026-11-06; its Technical work for steps e–p approved 2026-11-14). Trimmed on 2026-11-13 (D-36): it no longer states how a move joins its start's batch, or the Progress card's "Split from …" line and start line — that is `INV-31`, built and accepted first.
-- **Cards:** [Development card](stories/INV-17-per-unit-qr.md) (`Planned`) · [UI card](stories/INV-17-per-unit-qr-ui.md) (`Approved`, 2026-11-06) · design [INV-17-per-unit-qr](design/specs/INV-17-per-unit-qr.md).
+- **Type:** Feature | **Priority:** Should (the human's order, D-28, puts it ahead of the Must `INV-9`) | **Size:** L, built on top of `INV-31` | **Status:** `Done` (accepted by the human 2026-11-16 after the click-through; code `7faa6bb`, `aff6d03`; docs `b104bed`). This entry stays until the next clean-up, then moves to the archive. Trimmed on 2026-11-13 (D-36): it no longer states how a move joins its start's batch, or the Progress card's "Split from …" line and start line — that is `INV-31`, built and accepted first.
+- **Cards:** [Development card](stories/INV-17-per-unit-qr.md) (`Done`) · [UI card](stories/INV-17-per-unit-qr-ui.md) (`Approved`, 2026-11-06) · design [INV-17-per-unit-qr](design/specs/INV-17-per-unit-qr.md).
+- **One fix round before acceptance (2026-11-15/16):** the ui-ux-designer's review found five should-fix gaps, all fixed inside this
+  card: a Scan-page outcome (moved, put in stock, Not moved, a refusal, Couldn't load) now always shows in one slot, replacing the
+  one before it, whether fast scanning is On or Off; the Start batch tick's whole boxed row ticks the box, not just the checkbox;
+  Print unit codes opens with focus on its print button, so Enter prints rather than closing the window; dark-mode red error text
+  reads at 4.5:1 or more; the Progress header's button reads **Scan**, not "Scan a ticket". AC-1, AC-3, AC-8 and AC-10 were amended
+  to state this plainly.
+- **Nothing still owed:** `composer test:pgsql` is green (3,373 tests, 30,626 assertions) and the dev database `laravel` is migrated.
+  `INV-33` (minor tech-debt clean-up) was proposed by the tech-lead with this delivery; it is in [TECH-DEBT.md](TECH-DEBT.md), no
+  action needed here. **`INV-27` is next, then `INV-9`, `INV-7`.**
 - **What it brings:** in Progress the workshop keeps batch progress and adds progress per unit. A unit gets its own QR code; scanning
   it moves only that unit, through the same phases, until it is put in stock. Scanning a batch's work ticket still moves the batch.
 - **The request, from the human (2026-11-06):** "In Progress we want to keep the batch progress, and add progress per item. Generate a
