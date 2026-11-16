@@ -158,7 +158,8 @@ it('leaves every material one stock and the Denim Jacket at 35.7540 and 112 acro
         ->and(Schema::hasIndex('production_cut_materials', ['production_cut_id', 'material_id', 'colour_id'], 'unique'))->toBeTrue()
         ->and(Schema::hasIndex('production_cut_materials', 'production_cut_materials_cut_material_uncoloured_unique'))->toBeTrue()
         ->and(Schema::hasIndex('stock_movements', ['material_id', 'colour_id']))->toBeTrue()
-        ->and(fn () => ProductionCutMaterial::factory()->create($take))->toThrow(QueryException::class);
+        // In a savepoint: on PostgreSQL a refused statement aborts the whole test transaction otherwise.
+        ->and(fn () => DB::transaction(fn () => ProductionCutMaterial::factory()->create($take)))->toThrow(QueryException::class);
 
     ProductionCutMaterial::factory()->create([...$take, 'colour_id' => demoColour('IND')->id]);
 
