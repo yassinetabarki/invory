@@ -5,6 +5,18 @@
 > **Phases & Goals:** [ROADMAP.md](ROADMAP.md) · **Progress:** [STATUS.md](STATUS.md)
 
 > [!history] Last Cleaned: 2026-11-09
+> - **D-38 (2026-11-19, human):** `INV-34`'s development card is approved (**`Ready`**; the human said "start", read as all the
+>   recommended answers). Decided: (1) a ticket or a unit moved less than 2 minutes ago still opens the confirm with its warning
+>   (the rule units already have), everything else moves at once; (2) a camera link shows the toast "Scanned B-0147-04." (ticket:
+>   "Scanned B-0147."), beside the result card, never replacing it; (3) a ticket's camera link also moves at once; (4) the On help
+>   sentence, the field hint and the idle line change as written in the card; (5) `INV-35` stays at the end of the list. Next: the
+>   tech-lead's Technical work.
+> - **Added 2026-11-17:** `INV-34` (Fast scanning on by default) — a small request from the human: "remove the popup when scanning
+>   progress". Decided with them: keep INV-17's switch **Move units as soon as I scan**, make it **On** the first time a device opens
+>   the Scan page, and let it cover batch tickets and a link opened from the phone's own camera too (a toast says it was scanned), so
+>   the confirm window only shows when someone turns it Off or a second scan could be a mistake. Status `Draft`, size M; no UI card
+>   (the screens are INV-17's approved ones). Place decided by the human: first, before `INV-32` and `INV-27`. **Card `Ready` 2026-11-19 (D-38, below).** `INV-35` (Idea): more
+>   detail in the scan log / history, which the human asked for as a separate card. Next free ID is now **INV-36**.
 > - **INV-17 Done** (accepted by the human 2026-11-16 after the click-through; code `7faa6bb` (the feature), `aff6d03` (PostgreSQL
 >   parity fix); docs `b104bed`). A unit gets its own QR code (**B-0147-03**) and a unit label; scanning it moves or puts in stock
 >   only that unit; batches and tickets keep working as before. New: the tick **Also print a QR code for each unit** at Start batch,
@@ -119,7 +131,9 @@
 - **Size:** `S` ($\le 1$ day agent work) · `M` · `L` *(needs split)*
 - **Card:** Full story cards (story, AC with examples, visual scope, out of scope, questions) live in `docs/stories/<id>-<slug>.md`. This backlog displays the short version.
 - **IDs & History:**
-  - Everything new since **2026-10-24 (D-20, D-21)** is numbered **INV-n** (including technical items without UI cards). Next free ID: **INV-34** (`INV-33` is confirmed, see below).
+  - Everything new since **2026-10-24 (D-20, D-21)** is numbered **INV-n** (including technical items without UI cards). Next free ID: **INV-36** (`INV-33` is confirmed, see below).
+  - `INV-35`: More detail in the Scan page's scan log / history. Asked for by the human on 2026-11-17 as a separate card after `INV-34`; `Idea`, no card yet.
+  - `INV-34`: Fast scanning on by default (the Scan page's switch **Move units as soon as I scan** starts On and also covers tickets and camera links). Added 2026-11-17; development card `Ready` 2026-11-19 (D-38).
   - `INV-32`: Orders grid with a working status (a wider Orders list and a manual order status of 13 values). Added 2026-11-15; `Idea`.
   - `INV-33`: minor tech-debt clean-up proposed by the tech-lead with the INV-17 delivery (2026-11-15): the fast-scan post repeats
     the confirm's post because the confirm's post has no flash callback or `recent` error kind; a fast-mode confirm's extra line is
@@ -173,7 +187,7 @@
 12. **INV-21** (Material stock per colour) — `#done` *(Accepted 2026-11-13, `3393a0b`; PostgreSQL parity run and dev-database migration still owed)*
 13. **INV-31** (Every move joins its start's batch) — `#done` *(Accepted 2026-11-14, `88ad89a` · `0cc198a` · `2a7da95` · `eb40a9f`; PostgreSQL parity run and dev-database migration still owed)*
 14. **INV-17** (Per-unit QR codes) — `#done` *(Accepted 2026-11-16, `7faa6bb` · `aff6d03`; PostgreSQL parity run green, dev-database migrated)*
-15. **Next Sequence:** `INV-27` *(Live production screen)* ➔ `INV-9` ➔ `INV-7`
+15. **Next Sequence:** `INV-34` *(Fast scanning on by default; the human's own small request, proposed place)* ➔ `INV-27` *(Live production screen)* ➔ `INV-9` ➔ `INV-7`
 8. **Card Structure:** Each feature receives a UI card first (`INV-n-<slug>-ui.md`), followed by a development card (`INV-n-<slug>.md`).
 9. **Shared UI Cards:** `INV-2`, `INV-8`, and `INV-9` share the same UI card but are accepted individually; so do `INV-5` and `INV-15`.
 10. **Phase 7 Tech Allowance:** `F-43` · `F-46` · `F-52` · `F-53`
@@ -182,10 +196,12 @@
 
 | ID         | What it brings                                               | Type    | Status                        | Priority / Size    |
 | ---------- | ------------------------------------------------------------ | ------- | ----------------------------- | ------------------ |
+| **INV-34** | Fast scanning on by default (no confirm popup after a scan)  | Feature | `Ready` 2026-11-19            | Should / M         |
 | **INV-32** | Orders grid with a working status (place proposed)           | Feature | `Idea`                        | Should / L         |
 | **INV-27** | Live production screen: a TV board of batches and new orders | Feature | `UI approved` 2026-11-12      | Should / M–L       |
 | **INV-9**  | Print barcode labels                                         | Feature | `Ready`                       | Must / M           |
 | **INV-7**  | Bigger tap targets on Settings pages                         | Feature | `Idea`                        | Could / S–M        |
+| **INV-35** | More detail in the scan log / history on the Scan page       | Feature | `Idea`                        | Could / S–M        |
 | **INV-26** | INV-21 polish: five small touches left out of INV-21         | Feature | `Idea`                        | Could / S          |
 | **INV-28** | INV-21 review leftovers: small fixes and browser checks      | Feature | `Idea`                        | Could / S          |
 
@@ -195,6 +211,14 @@
 ---
 
 ### Item Details
+
+#### `INV-34` · Fast scanning on by default
+- **Type:** Feature | **Priority:** Should (the human's own request) | **Size:** M (was S before tickets and camera links joined) | **Status:** `Ready` (approved by the human 2026-11-19, D-38; waits for the tech-lead's Technical work)
+- **Cards:** [Development card](stories/INV-34-fast-scanning-on-by-default.md) (`Ready`) · no UI card of its own: it points at the approved [INV-17 UI card](stories/INV-17-per-unit-qr-ui.md) (Scan page), whose "Off at first", "a ticket still asks first" and camera-link confirm it replaces.
+- **The request, from the human (2026-11-17):** "remove the popup when scanning progress". **Decided:** keep the switch **Move units as soon as I scan**, make it **On** by default for everyone; with it On a **batch ticket** also moves its whole batch at once; a unit label (and, for consistency, a ticket) **opened from the phone's own camera** also moves at once, with a toast saying it was scanned; with no storage the page opens On; no one-time notice. Not removing the confirm altogether: Off asks first as today. Place: first, before `INV-32` and `INV-27` (answered 2026-11-17, confirmed 2026-11-19).
+- **How the switch is kept today:** on each device (the browser's own storage), never per account or per workshop. A device where nobody used the switch has no choice recorded, so it will start On; a device where someone chose Off keeps Off. See the card.
+- **Answered by the human (2026-11-19, D-38, all the recommended options):** a ticket or unit moved less than 2 minutes ago still asks first; the toast reads "Scanned B-0147-04." beside the result card; a ticket's camera link also moves at once; the new On help sentence, hint and idle line; `INV-35` stays at the end. No open questions.
+- **Follow-up asked for by the human (2026-11-17):** `INV-35`, more detail in the scan log / history on the Scan page, as a separate card after this one (`Idea`, Could).
 
 #### `INV-9` · Print barcode labels
 - **Type:** Feature | **Priority:** Must | **Size:** M | **Status:** `Ready`
