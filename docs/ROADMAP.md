@@ -3,7 +3,7 @@
 > Owner: **product-owner** · Last updated: 2026-11-16 (INV-17 accepted and done)
 > INV-10 is done (`76b1770`), so new cards can be added again. INV-2 is done (`46af1cc`, `ab313eb`, `4088200`). INV-8 is done (`9f93175` … `3b55319`). INV-4 is done, with INV-12 (accepted 2026-11-02, on `PI-DEV`). INV-5 is done (accepted 2026-11-02, on `PI-DEV`). INV-15 is done (accepted 2026-11-03, on `PI-DEV`). INV-3 is done (accepted 2026-11-06; `2575dd0` … `cbdae79`, `aeee262`). INV-18 is done (2026-11-07, `e069997`), INV-16 is done (accepted 2026-11-09 without a click-through; `e01b2ea`) and INV-21 is done (accepted 2026-11-13; `3393a0b`). INV-31 ("Every move joins its start's batch", carved out of INV-17) is done (accepted 2026-11-14; `88ad89a`, `0cc198a`, `2a7da95`, `eb40a9f`). INV-17 (per-unit QR codes themselves) is done (accepted 2026-11-16; `7faa6bb`, `aff6d03`; docs `b104bed`). `composer test:pgsql` is now green and the dev-database migration has run, closing the items left owed by INV-21 and INV-31 too. Next: INV-27 (Live production screen; `UI approved`), then INV-9, then INV-7 (D-36). `INV-33` is confirmed as the tech-lead's small
 tech-debt item from the INV-17 delivery (see TECH-DEBT.md). Added 2026-11-17: INV-34 (Fast scanning on by default, the human's small
-request, size M; `Ready` 2026-11-19 (D-38); first in the order, before INV-32 and INV-27) and INV-35 (more detail in the scan log, `Idea`). Next free ID: INV-36.
+request, size M; `Planned` 2026-11-19 (D-38; card and Technical work approved); first in the order, before INV-32 and INV-27) and INV-35 (more detail in the scan log, `Idea`). Next free ID: INV-36.
 
 ## Product goal
 A small fashion workshop knows, at any moment, what each product costs to make, how many it can make from the stock

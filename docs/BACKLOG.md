@@ -15,7 +15,7 @@
 >   progress". Decided with them: keep INV-17's switch **Move units as soon as I scan**, make it **On** the first time a device opens
 >   the Scan page, and let it cover batch tickets and a link opened from the phone's own camera too (a toast says it was scanned), so
 >   the confirm window only shows when someone turns it Off or a second scan could be a mistake. Status `Draft`, size M; no UI card
->   (the screens are INV-17's approved ones). Place decided by the human: first, before `INV-32` and `INV-27`. **Card `Ready` 2026-11-19 (D-38, below).** `INV-35` (Idea): more
+>   (the screens are INV-17's approved ones). Place decided by the human: first, before `INV-32` and `INV-27`. **Card `Ready` 2026-11-19 (D-38, below); Technical work approved the same day, so `Planned`.** `INV-35` (Idea): more
 >   detail in the scan log / history, which the human asked for as a separate card. Next free ID is now **INV-36**.
 > - **INV-17 Done** (accepted by the human 2026-11-16 after the click-through; code `7faa6bb` (the feature), `aff6d03` (PostgreSQL
 >   parity fix); docs `b104bed`). A unit gets its own QR code (**B-0147-03**) and a unit label; scanning it moves or puts in stock
@@ -133,7 +133,7 @@
 - **IDs & History:**
   - Everything new since **2026-10-24 (D-20, D-21)** is numbered **INV-n** (including technical items without UI cards). Next free ID: **INV-36** (`INV-33` is confirmed, see below).
   - `INV-35`: More detail in the Scan page's scan log / history. Asked for by the human on 2026-11-17 as a separate card after `INV-34`; `Idea`, no card yet.
-  - `INV-34`: Fast scanning on by default (the Scan page's switch **Move units as soon as I scan** starts On and also covers tickets and camera links). Added 2026-11-17; development card `Ready` 2026-11-19 (D-38).
+  - `INV-34`: Fast scanning on by default (the Scan page's switch **Move units as soon as I scan** starts On and also covers tickets and camera links). Added 2026-11-17; development card `Ready` 2026-11-19 (D-38); Technical work approved 2026-11-19 (`Planned`, steps INV-34-a to INV-34-e).
   - `INV-32`: Orders grid with a working status (a wider Orders list and a manual order status of 13 values). Added 2026-11-15; `Idea`.
   - `INV-33`: minor tech-debt clean-up proposed by the tech-lead with the INV-17 delivery (2026-11-15): the fast-scan post repeats
     the confirm's post because the confirm's post has no flash callback or `recent` error kind; a fast-mode confirm's extra line is
@@ -196,7 +196,7 @@
 
 | ID         | What it brings                                               | Type    | Status                        | Priority / Size    |
 | ---------- | ------------------------------------------------------------ | ------- | ----------------------------- | ------------------ |
-| **INV-34** | Fast scanning on by default (no confirm popup after a scan)  | Feature | `Ready` 2026-11-19            | Should / M         |
+| **INV-34** | Fast scanning on by default (no confirm popup after a scan)  | Feature | `Planned` 2026-11-19          | Should / M         |
 | **INV-32** | Orders grid with a working status (place proposed)           | Feature | `Idea`                        | Should / L         |
 | **INV-27** | Live production screen: a TV board of batches and new orders | Feature | `UI approved` 2026-11-12      | Should / M–L       |
 | **INV-9**  | Print barcode labels                                         | Feature | `Ready`                       | Must / M           |
@@ -213,8 +213,8 @@
 ### Item Details
 
 #### `INV-34` · Fast scanning on by default
-- **Type:** Feature | **Priority:** Should (the human's own request) | **Size:** M (was S before tickets and camera links joined) | **Status:** `Ready` (approved by the human 2026-11-19, D-38; waits for the tech-lead's Technical work)
-- **Cards:** [Development card](stories/INV-34-fast-scanning-on-by-default.md) (`Ready`) · no UI card of its own: it points at the approved [INV-17 UI card](stories/INV-17-per-unit-qr-ui.md) (Scan page), whose "Off at first", "a ticket still asks first" and camera-link confirm it replaces.
+- **Type:** Feature | **Priority:** Should (the human's own request) | **Size:** M (was S before tickets and camera links joined) | **Status:** `Planned` (card approved 2026-11-19, D-38; the tech-lead's Technical work, steps INV-34-a to INV-34-e, approved by the human 2026-11-19)
+- **Cards:** [Development card](stories/INV-34-fast-scanning-on-by-default.md) (`Planned`) · no UI card of its own: it points at the approved [INV-17 UI card](stories/INV-17-per-unit-qr-ui.md) (Scan page), whose "Off at first", "a ticket still asks first" and camera-link confirm it replaces.
 - **The request, from the human (2026-11-17):** "remove the popup when scanning progress". **Decided:** keep the switch **Move units as soon as I scan**, make it **On** by default for everyone; with it On a **batch ticket** also moves its whole batch at once; a unit label (and, for consistency, a ticket) **opened from the phone's own camera** also moves at once, with a toast saying it was scanned; with no storage the page opens On; no one-time notice. Not removing the confirm altogether: Off asks first as today. Place: first, before `INV-32` and `INV-27` (answered 2026-11-17, confirmed 2026-11-19).
 - **How the switch is kept today:** on each device (the browser's own storage), never per account or per workshop. A device where nobody used the switch has no choice recorded, so it will start On; a device where someone chose Off keeps Off. See the card.
 - **Answered by the human (2026-11-19, D-38, all the recommended options):** a ticket or unit moved less than 2 minutes ago still asks first; the toast reads "Scanned B-0147-04." beside the result card; a ticket's camera link also moves at once; the new On help sentence, hint and idle line; `INV-35` stays at the end. No open questions.
