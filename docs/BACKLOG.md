@@ -5,6 +5,15 @@
 > **Phases & Goals:** [ROADMAP.md](ROADMAP.md) · **Progress:** [STATUS.md](STATUS.md)
 
 > [!history] Last Cleaned: 2026-11-09
+> - **INV-34 Done** (accepted by the human 2026-11-20 after the click-through; code `335c49f`, docs `03058c3`; two commits on `main`,
+>   nothing pushed). The Scan page's switch **Move units as soon as I scan** now starts **On**, covers batch tickets and a QR link opened
+>   from the phone's own camera (toast "Scanned B-0147-04."), asks first only when a ticket or unit moved less than 2 minutes ago, and
+>   keeps one queue so a second scan made in a hurry is never lost. All eight criteria are ticked on the card. The human re-approved
+>   the reworded AC-4 (D-40) by accepting. It left the open list; D-39 and D-40 stay below. **Open item, not decided by the human:** the
+>   red `npm run types:check` (21 errors in 12 untouched files, identical on `HEAD`; the tech-lead says a mismatch of the two Inertia
+>   packages in `node_modules`). **Not tried on a real phone:** the 375 × 667 confirm was measured in the browser test only, and the 5
+>   second ceiling and the "may have moved" card are covered by tests only. **Next: `INV-32`, then `INV-27`, `INV-9`, `INV-7`.**
+>   `INV-35`, `INV-36` and `INV-37` stay as they are.
 > - **D-40 (2026-11-20, human, all the recommended options):** after the designer's UX review of the `INV-34` delivery, decided: (1) a
 >   **second fix round inside `INV-34`**, before the click-through, changing **AC-4**: the just-moved confirm opens with the keyboard
 >   on its title, so a scanner's Enter does not press its buttons, and a scan made while it is open is not applied; (2) the confirm's
@@ -156,7 +165,7 @@
   - `INV-37`: Scan page polish from the INV-34 reviews (see Item Details). Added 2026-11-20 (D-39); `Idea`.
   - `INV-36`: tech-debt item proposed by the tech-lead with the INV-34 delivery (2026-11-20), confirmed by the product-owner and the human (D-39): a move posted while a page's deferred read is still loading can lose the flash that carries its result card or toast. See [TECH-DEBT.md](TECH-DEBT.md).
   - `INV-35`: More detail in the Scan page's scan log / history. Asked for by the human on 2026-11-17 as a separate card after `INV-34`; `Idea`, no card yet.
-  - `INV-34`: Fast scanning on by default (the Scan page's switch **Move units as soon as I scan** starts On and also covers tickets and camera links). Added 2026-11-17; development card `Ready` 2026-11-19 (D-38); Technical work approved 2026-11-19 (`Planned`, steps INV-34-a to INV-34-e).
+  - `INV-34`: Fast scanning on by default (the Scan page's switch **Move units as soon as I scan** starts On and also covers tickets and camera links). Added 2026-11-17; development card `Ready` 2026-11-19 (D-38); Technical work approved 2026-11-19; **`Done` 2026-11-20 (`335c49f`, docs `03058c3`)**, after two fix rounds (D-39, D-40).
   - `INV-32`: Orders grid with a working status (a wider Orders list and a manual order status of 13 values). Added 2026-11-15; `Idea`.
   - `INV-33`: minor tech-debt clean-up proposed by the tech-lead with the INV-17 delivery (2026-11-15): the fast-scan post repeats
     the confirm's post because the confirm's post has no flash callback or `recent` error kind; a fast-mode confirm's extra line is
@@ -210,7 +219,8 @@
 12. **INV-21** (Material stock per colour) — `#done` *(Accepted 2026-11-13, `3393a0b`; PostgreSQL parity run and dev-database migration still owed)*
 13. **INV-31** (Every move joins its start's batch) — `#done` *(Accepted 2026-11-14, `88ad89a` · `0cc198a` · `2a7da95` · `eb40a9f`; PostgreSQL parity run and dev-database migration still owed)*
 14. **INV-17** (Per-unit QR codes) — `#done` *(Accepted 2026-11-16, `7faa6bb` · `aff6d03`; PostgreSQL parity run green, dev-database migrated)*
-15. **Next Sequence:** `INV-34` *(Fast scanning on by default; the human's own small request, proposed place)* ➔ `INV-27` *(Live production screen)* ➔ `INV-9` ➔ `INV-7`
+15. **INV-34** (Fast scanning on by default) — `#done` *(Accepted 2026-11-20, `335c49f`, docs `03058c3`; the red `types:check` is an open item, not decided)*
+16. **Next Sequence:** `INV-32` *(Orders grid with a working status; place proposed)* ➔ `INV-27` *(Live production screen)* ➔ `INV-9` ➔ `INV-7`
 8. **Card Structure:** Each feature receives a UI card first (`INV-n-<slug>-ui.md`), followed by a development card (`INV-n-<slug>.md`).
 9. **Shared UI Cards:** `INV-2`, `INV-8`, and `INV-9` share the same UI card but are accepted individually; so do `INV-5` and `INV-15`.
 10. **Phase 7 Tech Allowance:** `F-43` · `F-46` · `F-52` · `F-53`
@@ -219,7 +229,6 @@
 
 | ID         | What it brings                                               | Type    | Status                        | Priority / Size    |
 | ---------- | ------------------------------------------------------------ | ------- | ----------------------------- | ------------------ |
-| **INV-34** | Fast scanning on by default (no confirm popup after a scan)  | Feature | `Planned` 2026-11-19          | Should / M         |
 | **INV-32** | Orders grid with a working status (place proposed)           | Feature | `Idea`                        | Should / L         |
 | **INV-37** | Scan page polish from the INV-34 reviews (place proposed)    | Feature | `Idea`                        | Could / S          |
 | **INV-27** | Live production screen: a TV board of batches and new orders | Feature | `UI approved` 2026-11-12      | Should / M–L       |
@@ -236,18 +245,8 @@
 
 ### Item Details
 
-#### `INV-34` · Fast scanning on by default
-- **Type:** Feature | **Priority:** Should (the human's own request) | **Size:** M (was S before tickets and camera links joined) | **Status:** `Planned` (card approved 2026-11-19, D-38; the tech-lead's Technical work, steps INV-34-a to INV-34-e, approved by the human 2026-11-19)
-- **Cards:** [Development card](stories/INV-34-fast-scanning-on-by-default.md) (`Planned`) · no UI card of its own: it points at the approved [INV-17 UI card](stories/INV-17-per-unit-qr-ui.md) (Scan page), whose "Off at first", "a ticket still asks first" and camera-link confirm it replaces.
-- **The request, from the human (2026-11-17):** "remove the popup when scanning progress". **Decided:** keep the switch **Move units as soon as I scan**, make it **On** by default for everyone; with it On a **batch ticket** also moves its whole batch at once; a unit label (and, for consistency, a ticket) **opened from the phone's own camera** also moves at once, with a toast saying it was scanned; with no storage the page opens On; no one-time notice. Not removing the confirm altogether: Off asks first as today. Place: first, before `INV-32` and `INV-27` (answered 2026-11-17, confirmed 2026-11-19).
-- **How the switch is kept today:** on each device (the browser's own storage), never per account or per workshop. A device where nobody used the switch has no choice recorded, so it will start On; a device where someone chose Off keeps Off. See the card.
-- **Answered by the human (2026-11-19, D-38, all the recommended options):** a ticket or unit moved less than 2 minutes ago still asks first; the toast reads "Scanned B-0147-04." beside the result card; a ticket's camera link also moves at once; the new On help sentence, hint and idle line; `INV-35` stays at the end. No open questions.
-- **Follow-up asked for by the human (2026-11-17):** `INV-35`, more detail in the scan log / history on the Scan page, as a separate card after this one (`Idea`, Could).
-- **Delivered 2026-11-20, fix round decided (D-39):** the card gained wording in AC-2, AC-3, AC-4, AC-5 and AC-7, and a new AC-8 (see D-39 at the top); the tech-lead does the fix round, then the human clicks through. Status stays `Planned` until the delivery is accepted.
-- **Second fix round decided (D-40, 2026-11-20):** AC-4 gained two sentences (the confirm opens with the keyboard on its title; its switch line is a plain muted sentence and it fits 375 × 667 px). The human re-approves the edited AC-4 at the click-through. Not accepted yet; status stays `Planned`.
-
 #### `INV-37` · Scan page polish from the INV-34 reviews
-- **Type:** Feature | **Priority:** Could | **Size:** S | **Status:** `Idea` (D-39: written after `INV-34` is accepted; proposed place right after `INV-32`; it changes a screen, so it needs a UI card first)
+- **Type:** Feature | **Priority:** Could | **Size:** S | **Status:** `Idea` (D-39: to be written now that `INV-34` is accepted; proposed place right after `INV-32`; it changes a screen, so it needs a UI card first)
 - **Items collected from the reviews of 2026-11-20:**
   - The toast and the result card on a small phone: if the bottom toast covers "Wrong batch?" on a real phone, show this page's toast at the top (only if the human's phone check finds it).
   - The amber "just moved" warning of the confirm is read by screen readers: make it part of the dialog's description.
