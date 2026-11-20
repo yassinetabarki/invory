@@ -64,7 +64,7 @@ function joinScan(object $test, ProductionBatch $batch)
 {
     $confirm = actingAs($test->user)->getJson(route('scan.lookup', ['q' => $batch->label]))->assertOk()->json('confirm');
 
-    return actingAs($test->user)->post(route('scan.batches.store', $batch), ['from' => $confirm['from'], 'to' => $confirm['to'], 'units' => $confirm['units']]);
+    return actingAs($test->user)->post(route('scan.batches.store', $batch), ['from' => $confirm['from'], 'to' => $confirm['to'], 'units' => $confirm['units'], 'fast' => false]);
 }
 
 /** Where a batch is now: its units and 'cutting', 'sewing', 'finishing' or 'joined'. */
@@ -156,7 +156,7 @@ it('joins by a ticket scan, and the ticket of a joined batch says where its unit
     $lookup = fn (string $q): ?string => actingAs($this->user)->getJson(route('scan.lookup', ['q' => $q]))->assertOk()->json('refusal');
 
     // The confirm of B-0154 stays open on a phone while someone else moves it.
-    $stale = ['from' => 'cutting', 'to' => $this->sewing->id, 'units' => 2];
+    $stale = ['from' => 'cutting', 'to' => $this->sewing->id, 'units' => 2, 'fast' => false];
 
     $scan($cutting)->assertSessionHasNoErrors()
         ->assertInertiaFlash('toast.message', '2 units of Denim Jacket · Indigo M moved to Sewing and joined batch B-0149.');

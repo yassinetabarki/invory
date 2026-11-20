@@ -106,6 +106,24 @@ it('keeps a phase name once per workshop ignoring capitals, at positions 1 to 6'
     'position 0' => [['position' => 0], 'production_phases_position_check', null],
 ]);
 
+it('keeps the outcome of a move to moved, split or joined, or none (INV-34-a)', function () {
+    if (DB::getDriverName() !== 'pgsql') {
+        $this->markTestSkipped('The CHECKs are PostgreSQL-only.');
+    }
+
+    $batch = ProductionBatch::factory()->create();
+    $insert = fn (?string $outcome): bool => DB::table('production_batch_moves')->insert([
+        'workshop_id' => $batch->workshop_id, 'production_batch_id' => $batch->id, 'kind' => 'forward', 'outcome' => $outcome,
+        'units' => 1, 'from_label' => 'In cutting', 'to_label' => 'Sewing', 'created_at' => now(),
+    ]);
+
+    foreach ([null, 'moved', 'split', 'joined'] as $accepted) {
+        expect(DB::transaction(fn (): bool => $insert($accepted)))->toBeTrue();
+    }
+
+    expect(fn () => DB::transaction(fn () => $insert('sideways')))->toThrow(QueryException::class, 'production_batch_moves_outcome_check');
+});
+
 it('lets two workshops use the same phase name and the same batch number', function () {
     [$a, $b] = [Workshop::factory()->create(), Workshop::factory()->create()];
 

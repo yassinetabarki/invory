@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\ProductionBatch;
+use App\Models\ProductionBatchMove;
 use App\Models\ProductionPhase;
 use App\Models\ProductionUnit;
 use App\Models\ProductRestock;
@@ -15,15 +16,17 @@ use Tests\Browser\Support\GoldenPathStep;
 
 /*
 |--------------------------------------------------------------------------
-| Golden path of INV-17 (AC-1, AC-4, AC-7, AC-10): unit codes at Start batch, then units moved and stocked by typing their codes
+| Golden path of INV-17 (AC-1, AC-4, AC-7, AC-10) and INV-34 (AC-1, AC-3, AC-4, AC-5, AC-6): unit codes, scanned at once
 |--------------------------------------------------------------------------
 |
 | A signed-in user starts Indigo M 3 of the Denim Jacket with the tick "Also print a QR code for each unit" (3 unit labels, the two
-| print boxes), then types a unit's code on the Scan page: "Move to Sewing?" moves 1 unit, a second unit joins the batch already in
-| Sewing, that batch moves on to Finishing by its ticket's number, and a unit scanned at the last phase is put in stock (the shelf for
-| Indigo M reads 1, one restock "From production"). Then, at 375 px and 320 px, the Scan page and Progress don't scroll sideways and
-| the Scan page's Find button and switch row are at least 44 px tall. The camera is not driven: every code is typed, and the print
-| tabs are not followed. Runs on the throwaway database of RefreshDatabase, like the other browser tests.
+| print boxes), then opens the Scan page for the first time on that device: the switch is On. Typing a unit's code moves it at once
+| (no confirm), a second unit joins the batch already in Sewing, that batch moves on to Finishing by its ticket's number, and a unit
+| typed at the last phase is put in stock (the shelf for Indigo M reads 1, one restock "From production", "See the restock"). A unit
+| label's link opened directly moves it on arrival with its toast; opening it again within 2 minutes asks first, with the warning, and
+| nothing moves. Turning the switch Off is announced, kept after a reload, and brings the confirm back. Then, at 375 px and 320 px,
+| the Scan page and Progress don't scroll sideways and the Scan page's Find button and switch row are at least 44 px tall. The camera
+| is not driven: every code is typed, and the print tabs are not followed. Runs on the throwaway database of RefreshDatabase.
 */
 
 /**
@@ -65,6 +68,49 @@ function unitCodesFitPhone(int $width, bool $scan): string
     JS);
 }
 
+/**
+ * INV-34 AC-4: the just-moved confirm, as the phone's sheet, has its title, its warning and both buttons inside the window, and the
+ * keyboard is on its title. The sheet slides in, so it re-reads for up to two seconds. Returns "ok", or the problems found.
+ */
+function justMovedConfirmFitsPhone(int $width, int $height): string
+{
+    return str_replace(['__WIDTH__', '__HEIGHT__'], [(string) $width, (string) $height], <<<'JS'
+    (async () => {
+        const measure = () => {
+            const issues = [];
+            const dialog = document.querySelector('[role="dialog"]');
+
+            if (!dialog) return ['no confirm'];
+            if (window.innerWidth !== __WIDTH__ || window.innerHeight !== __HEIGHT__) issues.push('the window is ' + window.innerWidth + ' x ' + window.innerHeight);
+
+            const inside = (el, name) => {
+                if (!el) return issues.push('no ' + name);
+                const box = el.getBoundingClientRect();
+                if (box.top < 0 || box.bottom > window.innerHeight) issues.push(name + ' is out of view: ' + Math.round(box.top) + ' to ' + Math.round(box.bottom));
+            };
+            const title = dialog.querySelector('[data-slot="sheet-title"]');
+            const buttons = Array.from(dialog.querySelectorAll('button'));
+
+            inside(title, 'the title');
+            inside(dialog.querySelector('[role="status"]'), 'the warning');
+            inside(buttons.find((el) => el.textContent.trim().startsWith('Move ')), 'the move button');
+            inside(buttons.find((el) => el.textContent.trim() === 'Not now'), 'Not now');
+            if (title && document.activeElement !== title) issues.push('the keyboard is not on the title');
+
+            return issues;
+        };
+
+        let issues = measure();
+        for (let attempt = 0; attempt < 20 && issues.length > 0; attempt++) {
+            await new Promise((resolve) => setTimeout(resolve, 100));
+            issues = measure();
+        }
+
+        return issues.length === 0 ? 'ok' : issues.join(' | ');
+    })()
+    JS);
+}
+
 it('starts a batch with unit codes, moves two units by typing their codes and puts one in stock', function () {
     GoldenPathStep::run('database: throwaway', function () {
         expect(DB::connection()->getDatabaseName())->toBe(':memory:');
@@ -83,6 +129,8 @@ it('starts a batch with unit codes, moves two units by typing their codes and pu
     $page = visit('/login');
     $browser = $page->page();
     $label = fn (ProductionUnit $unit): string => app(ProductionUnits::class)->label($unit);
+    // assertSee doesn't wait: after a click or a visit, wait for the text (first match visible), then assert.
+    $see = fn (string $text) => $browser->getByText($text)->first()->waitFor();
 
     GoldenPathStep::run('sign in', function () use ($page, $browser, $user) {
         $page->resize(1280, 900);
@@ -92,7 +140,7 @@ it('starts a batch with unit codes, moves two units by typing their codes and pu
         $page->assertPathIs('/dashboard');
     }, $page);
 
-    GoldenPathStep::run('progress: start Indigo M 3 with a QR code for each unit', function () use ($page, $browser) {
+    GoldenPathStep::run('progress: start Indigo M 3 with a QR code for each unit', function () use ($page, $browser, $see) {
         $page->navigate(route('progress.index', absolute: false));
         $browser->getByRole('button', ['name' => 'Start batch', 'exact' => true])->first()->click();
 
@@ -109,6 +157,7 @@ it('starts a batch with unit codes, moves two units by typing their codes and pu
         $page->assertSee('Total 3 units · 1 batch (Indigo M 3) · 3 unit labels');
 
         $window->getByRole('button', ['name' => 'Start batch', 'exact' => true])->click();
+        $see('1 batch started');
         $page->assertSee('1 batch started')->assertSee('3 units of Denim Jacket started. Materials taken out of stock.')
             ->assertSee('1 ticket to print')->assertSee('3 unit labels to print');
 
@@ -128,31 +177,43 @@ it('starts a batch with unit codes, moves two units by typing their codes and pu
             ->and($label($units[1]))->toBe(ProductionBatch::labelOf($start->number).'-02');
     });
 
-    // Types a unit or batch number on the Scan page and presses Find; the confirm window opens.
-    $find = function (string $typed, string $title) use ($page, $browser): void {
-        $page->navigate(route('scan.index', absolute: false));
+    // Types a unit or batch number on the Scan page and presses Find (with the switch On the move happens at once, with no confirm).
+    $type = function (string $typed) use ($browser): void {
         $browser->getByLabel('Scan or type a batch or unit number', true)->fill($typed);
         $browser->getByRole('button', ['name' => 'Find', 'exact' => true])->click();
-        $page->assertSee($title);
     };
+    $switch = fn () => $browser->getByRole('switch', ['name' => 'Move units as soon as I scan', 'exact' => true]);
+    $split = fn (): ProductionBatch => ProductionBatch::query()->whereNotNull('split_from_id')->sole();
 
-    GoldenPathStep::run('scan: B-0001-02 moves 1 unit to Sewing', function () use ($page, $browser, $find, $units, $label, $sewing) {
-        $find($label($units[1]), 'Move to Sewing?');
-        $page->assertSee('1 unit');
-        $browser->getByRole('button', ['name' => 'Move 1 unit to Sewing', 'exact' => true])->click();
-        $page->assertSee('1 unit of Denim Jacket · Indigo M moved to Sewing.');
-
-        $split = ProductionBatch::query()->whereNotNull('split_from_id')->sole();
-        expect([$split->units, $split->phase_id, $split->split_from_id])->toBe([1, $sewing->id, ProductionBatch::query()->orderBy('id')->value('id')])
-            ->and(ProductionUnit::query()->whereKey($units[1]->id)->value('production_batch_id'))->toBe($split->id);
+    GoldenPathStep::run('scan: first visit, the switch is On (INV-34 AC-1)', function () use ($page, $browser, $switch, $see) {
+        $page->navigate(route('scan.index', absolute: false));
+        $see('Ready. Scan the next ticket or unit label.');
+        $page->assertSee('Move units as soon as I scan')
+            ->assertSee('On: a ticket or a unit label moves at once, with no confirm. Remembered on this device.')
+            ->assertSee('A scanner works like typing. Each ticket or unit label moves at once.')
+            ->assertSee('Ready. Scan the next ticket or unit label.');
+        expect($browser->getByText('On', true)->isVisible())->toBeTrue()
+            ->and($switch()->isChecked())->toBeTrue();
     }, $page);
 
-    GoldenPathStep::run('scan: B-0001-03 joins the batch already in Sewing', function () use ($page, $browser, $find, $units, $label, $sewing, $start) {
-        $joined = ProductionBatch::query()->whereNotNull('split_from_id')->sole();
-        $find($label($units[2]), 'Move to Sewing?');
-        $page->assertSee('This unit joins '.ProductionBatch::labelOf($joined->number).', already in Sewing (1 unit, 2 after).');
-        $browser->getByRole('button', ['name' => 'Move 1 unit to Sewing', 'exact' => true])->click();
-        $page->assertSee('1 unit of Denim Jacket · Indigo M moved to Sewing.');
+    GoldenPathStep::run('scan: B-0001-02 moves 1 unit to Sewing at once', function () use ($page, $type, $see, $units, $label, $sewing, $split) {
+        $type($label($units[1]));
+        $see($label($units[1]).' moved to Sewing');
+        $page->assertDontSee('Move to Sewing?');
+
+        $new = $split();
+        $page->assertSee('1 unit · Denim Jacket · Indigo · M · new batch '.ProductionBatch::labelOf($new->number).', split from '.ProductionBatch::labelOf(ProductionBatch::query()->orderBy('id')->value('number')))
+            ->assertSee('Wrong unit? Move it back on Progress › Sewing.');
+        expect([$new->units, $new->phase_id, $new->split_from_id])->toBe([1, $sewing->id, ProductionBatch::query()->orderBy('id')->value('id')])
+            ->and(ProductionUnit::query()->whereKey($units[1]->id)->value('production_batch_id'))->toBe($new->id);
+    }, $page);
+
+    GoldenPathStep::run('scan: B-0001-03 joins the batch already in Sewing', function () use ($page, $type, $see, $units, $label, $sewing, $start, $split) {
+        $joined = $split();
+        $type($label($units[2]));
+        $see($label($units[2]).' moved to Sewing');
+        $page->assertDontSee('Move to Sewing?')
+            ->assertSee('1 unit · Denim Jacket · Indigo · M · joined batch '.ProductionBatch::labelOf($joined->number).' (now 2 units)');
 
         // Two units on one batch in Sewing, one left In cutting, and no third batch.
         expect(ProductionBatch::query()->count())->toBe(2)
@@ -161,27 +222,86 @@ it('starts a batch with unit codes, moves two units by typing their codes and pu
             ->and(ProductionUnit::query()->whereIn('number', [2, 3])->pluck('production_batch_id')->unique()->all())->toBe([$joined->id]);
     }, $page);
 
-    GoldenPathStep::run('scan: the Sewing batch moves on to Finishing by its ticket number', function () use ($page, $browser, $find, $finishing) {
-        $joined = ProductionBatch::query()->whereNotNull('split_from_id')->sole();
-        $find(ProductionBatch::labelOf($joined->number), 'Move to Finishing?');
-        $browser->getByRole('button', ['name' => 'Move 2 units to Finishing', 'exact' => true])->click();
-        $page->assertSee('2 units of Denim Jacket · Indigo M moved to Finishing.');
+    GoldenPathStep::run('scan: the Sewing batch moves on to Finishing by its ticket number (INV-34 AC-3)', function () use ($page, $type, $see, $finishing, $split) {
+        $joined = $split();
+        $type(ProductionBatch::labelOf($joined->number));
+        $see(ProductionBatch::labelOf($joined->number).' moved to Finishing');
+        $page->assertDontSee('Move to Finishing?')
+            ->assertSee('2 units · Denim Jacket · Indigo · M')
+            ->assertSee('Wrong batch? Move it back on Progress › Finishing.');
 
         expect($joined->fresh()->phase_id)->toBe($finishing->id);
     }, $page);
 
-    GoldenPathStep::run('scan: a unit at the last phase is put in stock', function () use ($page, $browser, $find, $units, $label, $jacket) {
-        $joined = ProductionBatch::query()->whereNotNull('split_from_id')->sole();
-        $find($label($units[1]), 'Put 1 unit in stock?');
-        $page->assertSee('Adds to your finished stock: Indigo M goes from 0 to 1.');
-        $browser->getByRole('button', ['name' => 'Put 1 unit in stock', 'exact' => true])->click();
-        $page->assertSee('1 unit of Denim Jacket · Indigo M put in stock.');
+    // The 2-minute rule asks first about what just moved: the moves so far are made five minutes old.
+    ProductionBatchMove::query()->update(['created_at' => now()->subMinutes(5)]);
+
+    GoldenPathStep::run('scan: a unit at the last phase is put in stock at once', function () use ($page, $browser, $type, $see, $units, $label, $jacket, $split) {
+        $joined = $split();
+        $type($label($units[1]));
+        $see($label($units[1]).' put in stock');
+        $page->assertDontSee('Put 1 unit in stock?')
+            ->assertSee('1 unit · Denim Jacket · Indigo · M · Indigo M goes from 0 to 1');
+        expect($browser->getByRole('link', ['name' => 'See the restock', 'exact' => true])->isVisible())->toBeTrue();
 
         $restock = ProductRestock::query()->sole();
         expect(shelfByColour($jacket))->toBe(['Indigo' => ['M' => 1]])
             ->and([$restock->units, $restock->note, $restock->reference])->toBe([1, 'From production', ProductionBatch::labelOf($joined->number)])
             ->and($joined->fresh()->units)->toBe(1);
         $page->assertNoJavaScriptErrors();
+    }, $page);
+
+    GoldenPathStep::run("scan: a unit label's link moves it on arrival, opened again it asks first (INV-34 AC-5, AC-4)", function () use ($page, $browser, $see, $units, $label, $sewing, $user) {
+        $first = $units[0];
+        $link = route('scan.unit', $first->code, absolute: false);
+
+        $page->navigate($link);
+        $see('Scanned '.$label($first).'.');
+        $see($label($first).' moved to Sewing');
+        $page->assertDontSee('Move to Sewing?')->assertSee('Wrong unit? Move it back on Progress › Sewing.');
+        $heldBy = ProductionUnit::query()->whereKey($first->id)->value('production_batch_id');
+        expect(ProductionBatch::query()->whereKey($heldBy)->value('phase_id'))->toBe($sewing->id);
+
+        // The same link again, as a reload or the back button would: it asks first, and nothing moves.
+        $page->navigate($link);
+        $see('Move to Finishing?');
+        $page->assertSee($label($first).' moved to Sewing')
+            ->assertSee('('.$user->name.'). Scanning again moves it on to Finishing.')
+            ->assertSee('"Move units as soon as I scan" is on, but this was just moved, so Invory asks first.')
+            ->assertDontSee('Scanned '.$label($first).'.');
+        expect(ProductionUnit::query()->whereKey($first->id)->value('production_batch_id'))->toBe($heldBy)
+            ->and(ProductionBatch::query()->whereKey($heldBy)->value('phase_id'))->toBe($sewing->id);
+
+        $browser->getByRole('button', ['name' => 'Not now', 'exact' => true])->click();
+        expect(ProductionBatch::query()->whereKey($heldBy)->value('phase_id'))->toBe($sewing->id);
+
+        // On a phone (375 x 667) the same confirm is a sheet: title, warning and both buttons in view, the keyboard on the title.
+        $page->resize(375, 667);
+        $page->navigate($link);
+        $see('Move to Finishing?');
+        $page->assertScript(justMovedConfirmFitsPhone(375, 667), 'ok');
+        $browser->getByRole('button', ['name' => 'Not now', 'exact' => true])->click();
+        $page->resize(1280, 900);
+        expect(ProductionBatch::query()->whereKey($heldBy)->value('phase_id'))->toBe($sewing->id);
+    }, $page);
+
+    GoldenPathStep::run('scan: turning the switch Off is announced, kept after a reload and brings the confirm back (INV-34 AC-6)', function () use ($page, $browser, $switch, $type, $see, $units, $label) {
+        $page->navigate(route('scan.index', absolute: false));
+        $browser->getByText('Move units as soon as I scan', true)->click();
+        $see('Scans now ask first.');
+        $page->assertSee('Off: every scan asks you to confirm first. Remembered on this device.');
+        expect($switch()->isChecked())->toBeFalse();
+
+        $page->refresh();
+        $see('Off: every scan asks you to confirm first. Remembered on this device.');
+        $page->assertSee('Off: every scan asks you to confirm first. Remembered on this device.')
+            ->assertSee('A scanner works like typing. Each ticket or unit label opens its move to confirm.');
+        expect($switch()->isChecked())->toBeFalse();
+
+        $type($label($units[2]));
+        $see('Put 1 unit in stock?');
+        $browser->getByRole('button', ['name' => 'Not now', 'exact' => true])->click();
+        expect(ProductRestock::query()->count())->toBe(1);
     }, $page);
 
     foreach ([375 => 812, 320 => 640] as $width => $height) {

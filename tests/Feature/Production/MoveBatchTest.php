@@ -1,9 +1,11 @@
 <?php
 
 use App\Enums\ProductionBatchMoveKind;
+use App\Enums\ProductionBatchMoveOutcome;
 use App\Enums\StockMovementType;
 use App\Models\Material;
 use App\Models\ProductionBatch;
+use App\Models\ProductionBatchMove;
 use App\Models\ProductionPhase;
 use App\Models\ProductRestock;
 use App\Models\StockMovement;
@@ -106,6 +108,35 @@ it('moves back one phase, and back to In cutting (AC-5)', function () {
         ->and(ProductionBatch::query()->where('number', 155)->sole()->phase_id)->toBeNull()
         ->and($this->batches['B-0148']->fresh()->moves()->sole()->kind)->toBe(ProductionBatchMoveKind::Back);
 });
+
+it('writes what a move did on its history entry: moved, split or joined, and nothing on a stock or an undo (INV-34-a)', function (
+    string $number, bool $sibling, int $units, string $holder, ProductionBatchMoveOutcome $outcome,
+) {
+    if ($sibling) {
+        // B-0153 is B-0149's split, already in Finishing: the units join it.
+        $parent = $this->batches['B-0149'];
+        ProductionBatch::factory()->create([
+            'number' => 153, 'product_id' => $parent->product_id, 'colour_id' => $parent->colour_id, 'size_id' => $parent->size_id, 'units' => 3,
+            'phase_id' => $this->finishing->id, 'phase_since' => '2026-10-29', 'started_on' => '2026-10-23',
+            'split_from_id' => $parent->id, 'start_id' => $parent->start_id,
+        ]);
+    }
+
+    moveBatch($this, $this->batches[$number], $this->sewing, $this->finishing, $units)->assertSessionHasNoErrors();
+
+    $entry = ProductionBatchMove::query()->sole();
+    expect([$entry->batch->label, $entry->outcome])->toBe([$holder, $outcome]);
+
+    actingAs($this->user)->post(route('progress.batches.stock', $this->batches['B-0148']), ['from_phase' => $this->finishing->id, 'units' => 4])->assertSessionHasNoErrors();
+    actingAs($this->user)->post(route('progress.batches.undo', $this->batches['B-0150']))->assertSessionHasNoErrors();
+
+    expect(ProductionBatchMove::query()->whereIn('kind', [ProductionBatchMoveKind::Stock, ProductionBatchMoveKind::Undo])->pluck('outcome')->all())->toBe([null, null]);
+})->with([
+    'the whole batch, nothing to join' => ['B-0149', false, 6, 'B-0149', ProductionBatchMoveOutcome::Moved],
+    'part of it, nothing to join' => ['B-0149', false, 4, 'B-0155', ProductionBatchMoveOutcome::Split],
+    'part of it joins B-0153' => ['B-0149', true, 2, 'B-0153', ProductionBatchMoveOutcome::Joined],
+    'the whole batch joins B-0153' => ['B-0149', true, 6, 'B-0153', ProductionBatchMoveOutcome::Joined],
+]);
 
 it('refuses with the card\'s sentence and moves nothing', function (int|string $units, string $message) {
     moveBatch($this, $this->batches['B-0149'], $this->sewing, $this->finishing, $units)->assertSessionHasErrors(['units' => $message]);

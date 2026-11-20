@@ -385,8 +385,8 @@ make codes             : for a batch's units with none (or positions from–to: 
   makes the batch's codes stop working ("… was undone on …"). Undo restock leaves the unit in stock and off Progress.
 - Lists of codes (one rule, server-side, `UnitCodeList`): a run of three or more "B-0149-01 to B-0149-06"; otherwise the first in full
   and the others as their numbers ("B-0147-01, 02, 04, 05, 07, 08 and 10"); past 10 codes, the first 10 and "and N more".
-- Fast scanning (the device's choice) moves a unit at once unless it moved less than 2 minutes ago (the server checks); a ticket always
-  asks first.
+- Fast scanning (the device's choice, On unless the device saved Off) moves a unit or a whole batch at once, unless that unit, or that
+  batch itself (`outcome = moved`), moved less than 2 minutes ago (the server checks); then the page asks first (INV-34, ADR-0032).
 
 ### Orders list: open orders and their totals (added 2026-10-21, S-50)
 

@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react';
 import { Check, TriangleAlert } from 'lucide-react';
-import { Fragment } from 'react';
+import { Fragment, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { Callout } from '@/components/shared/callout';
 import { Button } from '@/components/ui/button';
@@ -86,6 +86,8 @@ type ScanConfirmProps = {
     notice: string | null;
     /** "Couldn't move B-0147-04. Check the connection and try again.": the move button gives way to Try again, which looks the code up again. */
     failure: string | null;
+    /** With the switch On, the line saying why it asks anyway; its own part, after the warning and before the batch note (INV-34, AC-4). */
+    switchLine?: string | null;
     processing: boolean;
     onConfirm: () => void;
     onRetry: () => void;
@@ -101,6 +103,7 @@ export function ScanConfirmWindow({
     refusal,
     notice,
     failure,
+    switchLine,
     processing,
     onConfirm,
     onRetry,
@@ -109,10 +112,20 @@ export function ScanConfirmWindow({
     const { locale } = useAppSettings();
     const isMobile = useIsMobile();
     const open = confirm !== null;
+    const titleRef = useRef<HTMLHeadingElement>(null);
 
     if (!confirm) {
         return null;
     }
+
+    // The just-moved confirm (INV-34, AC-4) opens with the keyboard on its title, not on the move button: a scanner's next keys and
+    // Enter then press nothing. Any other confirm keeps the dialog's own first focus.
+    const onOpenAutoFocus = switchLine
+        ? (event: Event) => {
+              event.preventDefault();
+              titleRef.current?.focus();
+          }
+        : undefined;
 
     const title = confirmTitle(confirm, locale);
     const description =
@@ -132,18 +145,10 @@ export function ScanConfirmWindow({
             </>
         );
     const problem = refusal ?? failure ?? notice;
+    // Only the middle scrolls on a short screen: the title and both buttons stay in view.
     const body: ReactNode = (
-        <div className="flex flex-col gap-3">
+        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
             <PathLine confirm={confirm} />
-            {confirm.note && <Callout tone="info">{confirm.note}</Callout>}
-            {confirm.shelf && (
-                <p className="text-sm">
-                    Adds to your finished stock:{' '}
-                    {confirm.variant.replace(' · ', ' ')} goes from{' '}
-                    {formatCount(confirm.shelf.now, locale)} to{' '}
-                    {formatCount(confirm.shelf.after, locale)}.
-                </p>
-            )}
             {confirm.warning && !refusal && (
                 <p
                     role="status"
@@ -154,6 +159,18 @@ export function ScanConfirmWindow({
                         className="mt-0.5 size-4 shrink-0"
                     />
                     {confirm.warning}
+                </p>
+            )}
+            {switchLine && !refusal && (
+                <p className="text-sm text-muted-foreground">{switchLine}</p>
+            )}
+            {confirm.note && <Callout tone="info">{confirm.note}</Callout>}
+            {confirm.shelf && (
+                <p className="text-sm">
+                    Adds to your finished stock:{' '}
+                    {confirm.variant.replace(' · ', ' ')} goes from{' '}
+                    {formatCount(confirm.shelf.now, locale)} to{' '}
+                    {formatCount(confirm.shelf.after, locale)}.
                 </p>
             )}
             {problem && <Callout tone="danger">{problem}</Callout>}
@@ -199,13 +216,23 @@ export function ScanConfirmWindow({
     if (isMobile) {
         return (
             <Sheet open={open} onOpenChange={(next) => !next && onClose()}>
-                <SheetContent side="bottom" className="gap-4 p-4">
-                    <SheetHeader className="p-0">
-                        <SheetTitle>{title}</SheetTitle>
+                <SheetContent
+                    side="bottom"
+                    className="max-h-[100dvh] gap-4 p-4"
+                    onOpenAutoFocus={onOpenAutoFocus}
+                >
+                    <SheetHeader className="shrink-0 p-0">
+                        <SheetTitle
+                            ref={titleRef}
+                            tabIndex={-1}
+                            className="outline-none"
+                        >
+                            {title}
+                        </SheetTitle>
                         <SheetDescription>{description}</SheetDescription>
                     </SheetHeader>
                     {body}
-                    <SheetFooter className="flex-col gap-2 p-0">
+                    <SheetFooter className="shrink-0 flex-col gap-2 p-0">
                         {buttons}
                     </SheetFooter>
                 </SheetContent>
@@ -215,13 +242,22 @@ export function ScanConfirmWindow({
 
     return (
         <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-            <DialogContent>
-                <DialogHeader>
-                    <DialogTitle>{title}</DialogTitle>
+            <DialogContent
+                className="flex max-h-[calc(100dvh-2rem)] flex-col"
+                onOpenAutoFocus={onOpenAutoFocus}
+            >
+                <DialogHeader className="shrink-0">
+                    <DialogTitle
+                        ref={titleRef}
+                        tabIndex={-1}
+                        className="outline-none"
+                    >
+                        {title}
+                    </DialogTitle>
                     <DialogDescription>{description}</DialogDescription>
                 </DialogHeader>
                 {body}
-                <DialogFooter className="flex-col gap-2 sm:flex-col">
+                <DialogFooter className="shrink-0 flex-col gap-2 sm:flex-col">
                     {buttons}
                 </DialogFooter>
             </DialogContent>
@@ -241,7 +277,12 @@ export function couldntMove(confirm: ScanConfirm): string {
 
 /** What a ticket's button posts: what the confirm showed, so the server refuses anything that changed since. */
 export function scanBody(confirm: ScanConfirm): ScanBatchFormData {
-    return { from: confirm.from, to: confirm.to, units: confirm.units };
+    return {
+        from: confirm.from,
+        to: confirm.to,
+        units: confirm.units,
+        fast: false,
+    };
 }
 
 /**

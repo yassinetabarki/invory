@@ -7,21 +7,22 @@ const STORAGE_KEY = 'invory.scan.fast';
 /** The help sentence under the label, for Off and for On. */
 const HELP = {
     off: 'Off: every scan asks you to confirm first. Remembered on this device.',
-    on: 'On: a unit label moves its unit at once, with no confirm. A batch ticket still asks first. Remembered on this device.',
+    on: 'On: a ticket or a unit label moves at once, with no confirm. Remembered on this device.',
 };
 
-/** Read when the page opens; Off when the browser can't be read (private window, blocked storage). */
+/** Read when the page opens: On unless this device saved Off; On too when the browser can't be read (private window, blocked storage). */
 function remembered(): boolean {
     try {
-        return window.localStorage.getItem(STORAGE_KEY) === 'on';
+        return window.localStorage.getItem(STORAGE_KEY) !== 'off';
     } catch {
-        return false;
+        return true;
     }
 }
 
 /**
- * "Move units as soon as I scan" (INV-17, AC-8): Off at first, kept on this device only. Changing it moves nothing.
- * Every read and write of the storage is guarded: the switch works for the visit even when nothing can be kept.
+ * "Move units as soon as I scan" (INV-17, AC-8; INV-34, AC-1, AC-6): On at first, Off only where someone turned it Off, kept on this
+ * device only. Changing it moves nothing. Every read and write of the storage is guarded: the switch works for the visit even when
+ * nothing can be kept.
  */
 export function useFastScan(): [boolean, (on: boolean) => void] {
     const [on, setOn] = useState(remembered);

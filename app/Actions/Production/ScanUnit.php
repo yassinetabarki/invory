@@ -43,8 +43,8 @@ final readonly class ScanUnit
      * @param  string|int  $from  the step the confirm showed the unit in: 'cutting' or a phase id
      * @param  string|int  $to  the step the confirm offered: 'cutting', a phase id or 'stock'
      * @param  bool  $fast  made without a confirm, because the device's switch is on
-     * @return array{message: string, result: array{kind: 'moved'|'stocked', code: string, title: string, line: string, phase: string|int|null, restock_id: int|null, at: string}}
-     *                                                                                                                                                                             the toast, and the fast result card's data
+     * @return array{message: string, result: array{subject: 'unit', kind: 'moved'|'stocked', code: string, title: string, line: string, phase: string|int|null, restock_id: int|null, at: string}}
+     *                                                                                                                                                                                              the toast, and the fast result card's data
      *
      * @throws ValidationException on `moved`, `phases` or `recent`
      */
@@ -106,10 +106,11 @@ final readonly class ScanUnit
                 return [
                     'message' => $put['message'],
                     'result' => [
+                        'subject' => 'unit',
                         'kind' => 'stocked',
                         'code' => $label,
-                        'title' => ScanMessages::unitStockedTitle($label),
-                        'line' => ScanMessages::unitLine($product, $variant, ScanMessages::lineShelf($this->names->variant($batch), $shelf, $shelf + 1)),
+                        'title' => ScanMessages::stockedTitle($label),
+                        'line' => ScanMessages::resultLine(1, $product, $variant, ScanMessages::lineShelf($this->names->variant($batch), $shelf, $shelf + 1)),
                         'phase' => null,
                         'restock_id' => $put['restock']->id,
                         'at' => now()->toIso8601String(),
@@ -130,10 +131,11 @@ final readonly class ScanUnit
                 // Always the plain sentence, also when the unit joined a batch or was split from its own (AC-4).
                 'message' => ProductionMessages::moved(1, $what, $toName),
                 'result' => [
+                    'subject' => 'unit',
                     'kind' => 'moved',
                     'code' => $label,
-                    'title' => ScanMessages::unitMovedTitle($label, $toName),
-                    'line' => ScanMessages::unitLine($product, $variant, $detail),
+                    'title' => ScanMessages::movedTitle($label, $toName),
+                    'line' => ScanMessages::resultLine(1, $product, $variant, $detail),
                     'phase' => $expected,
                     'restock_id' => null,
                     'at' => now()->toIso8601String(),

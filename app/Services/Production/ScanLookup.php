@@ -6,6 +6,7 @@ namespace App\Services\Production;
 
 use App\Actions\Production\ScanBatch;
 use App\Enums\ProductionBatchMoveKind;
+use App\Enums\ProductionBatchMoveOutcome;
 use App\Enums\ProductionBatchStatus;
 use App\Enums\ProductionUnitStatus;
 use App\Models\ProductionBatch;
@@ -75,6 +76,21 @@ final readonly class ScanLookup
         $batch = ProductionBatch::query()->where('ticket_code', $code)->first();
 
         return $batch instanceof ProductionBatch ? $this->answer($batch) : self::refusal(ScanMessages::unknownCode());
+    }
+
+    /**
+     * The code a link stands for, as the toast names it: a unit label's "B-0147-04" or a ticket's "B-0147", whether that can move or not
+     * (INV-34, AC-5); null for a secret no one of the workshop holds. At most two small reads, in the current workshop.
+     */
+    public function scannedLabel(string $code): ?string
+    {
+        if (strlen($code) === ProductionUnit::CODE_LENGTH) {
+            $unit = ProductionUnit::query()->where('code', $code)->first();
+
+            return $unit instanceof ProductionUnit ? $this->units->label($unit) : null;
+        }
+
+        return ProductionBatch::query()->where('ticket_code', $code)->first()?->label;
     }
 
     /**
@@ -221,7 +237,7 @@ final readonly class ScanLookup
             'to_name' => $toName,
             'shelf' => $shelf,
             'warning' => $unit === null
-                ? $this->warning($batch->label, ProductionBatchMove::query()->where('production_batch_id', $batch->id), $toName)
+                ? $this->ticketWarning($batch, $toName)
                 : $this->unitWarning($unit, (string) $label, $toName),
             'note' => $unit === null ? $this->ticketNote($batch, $path, $from, $next) : $this->unitNote($batch, $next),
         ];
@@ -285,6 +301,20 @@ final readonly class ScanLookup
             $inStock,
             $next !== null && JoinTarget::for($batch, $next['ref']) instanceof ProductionBatch ? $next['name'] : null,
             $batch->units,
+        );
+    }
+
+    /**
+     * The "scanned twice quickly" sentence for a ticket ({@see self::RECENT_SECONDS}), or null when the batch itself last changed step
+     * longer ago. Only moves with outcome `moved` count: a join or a split writes its entry on the batch that gets the units, which then
+     * never moved (INV-34, AC-4).
+     */
+    public function ticketWarning(ProductionBatch $batch, string $next): ?string
+    {
+        return $this->warning(
+            $batch->label,
+            ProductionBatchMove::query()->where('production_batch_id', $batch->id)->where('outcome', ProductionBatchMoveOutcome::Moved->value),
+            $next,
         );
     }
 

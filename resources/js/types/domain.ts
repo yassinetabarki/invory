@@ -1244,12 +1244,14 @@ export type ScanIndexProps = {
     scans_today?: { count: number; lines: ScanToday[] } | null; // deferred, rescued prop (INV-17-i): count = every scan of today, lines = the newest 500; null and listed in rescuedProps when it couldn't load
     confirm: ScanConfirm | null;
     refusal: string | null;
+    scanned: string | null; // INV-34: the code the link opened ("B-0147-04" for scan.unit, "B-0147" for scan.ticket), also when it can't move (a refusal); null on scan.index and for a code not found
 };
-/** `POST scan.batches.store`: what the confirm showed. Errors: `moved`, `phases`, `units` (the shelf limit). */
+/** `POST scan.batches.store`: what the confirm showed; `fast` when the device moves it at once (INV-34). Errors: `moved`, `phases`, `units` (the shelf limit), `recent`. */
 export type ScanBatchFormData = {
     from: PhaseRef;
     to: PhaseRef | 'stock';
     units: number;
+    fast: boolean;
 };
 /** `POST scan.units.store` (INV-17-i): what the unit's confirm showed; `fast` when the device moves it at once. Errors: `moved`, `phases`, `recent`. */
 export type ScanUnitFormData = {
@@ -1257,12 +1259,13 @@ export type ScanUnitFormData = {
     to: PhaseRef | 'stock';
     fast: boolean;
 };
-/** The `scan_result` flash of a fast unit scan: the result card under the field (written by the server). */
+/** The `scan_result` flash of a fast scan, of a unit or a ticket: the result card under the field (written by the server). */
 export type ScanResult = {
+    subject: 'unit' | 'batch'; // INV-34: "Wrong unit?" or "Wrong batch?"
     kind: 'moved' | 'stocked';
-    code: string; // "B-0147-04"
-    title: string; // "B-0147-04 moved to Finishing" | "B-0147-03 put in stock"
-    line: string; // "1 unit · Denim Jacket · Indigo · S · joined batch B-0155 (now 4 units)"
+    code: string; // the unit code "B-0147-04", or the scanned batch's number "B-0147" (also when its units joined B-0155)
+    title: string; // "B-0147-04 moved to Finishing" | "B-0147 put in stock"
+    line: string; // "1 unit · Denim Jacket · Indigo · S · joined batch B-0155 (now 4 units)" | "7 units · Denim Jacket · Indigo · S"
     phase: PhaseRef | null; // the step moved to ("Move it back on Progress › Finishing"); null when put in stock
     restock_id: number | null; // "See the restock"
     at: string; // ISO time

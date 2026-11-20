@@ -136,22 +136,27 @@ final readonly class ScanMessages
         return __(':product was deleted, so :batch can\'t be put in stock.', ['product' => $product, 'batch' => $batch]);
     }
 
-    /** The title of a unit's fast result: "B-0147-04 moved to Finishing" (INV-17-i, AC-8). */
-    public static function unitMovedTitle(string $unit, string $to): string
+    /** The title of a fast result, of a unit or a ticket: "B-0147-04 moved to Finishing", "B-0147 moved to Finishing" (INV-17-i, INV-34). */
+    public static function movedTitle(string $code, string $to): string
     {
-        return __(':unit moved to :to', ['unit' => $unit, 'to' => $to]);
+        return __(':code moved to :to', ['code' => $code, 'to' => $to]);
     }
 
-    /** "B-0147-03 put in stock" */
-    public static function unitStockedTitle(string $unit): string
+    /** "B-0147-03 put in stock", "B-0155 put in stock" */
+    public static function stockedTitle(string $code): string
     {
-        return __(':unit put in stock', ['unit' => $unit]);
+        return __(':code put in stock', ['code' => $code]);
     }
 
-    /** "1 unit · Denim Jacket · Indigo · S · joined batch B-0155 (now 4 units)": the fast result's line. */
-    public static function unitLine(string $product, string $variant, string $detail): string
+    /**
+     * The fast result's line: "1 unit · Denim Jacket · Indigo · S · joined batch B-0155 (now 4 units)", "7 units · Denim Jacket · Indigo · S"
+     * when `$detail` is null (a ticket that moved on alone).
+     */
+    public static function resultLine(int $units, string $product, string $variant, ?string $detail): string
     {
-        return __('1 unit · :product · :variant · :detail', ['product' => $product, 'variant' => $variant, 'detail' => $detail]);
+        $line = __(':units · :product · :variant', ['units' => self::units($units), 'product' => $product, 'variant' => $variant]);
+
+        return $detail === null ? $line : __(':line · :detail', ['line' => $line, 'detail' => $detail]);
     }
 
     /** "joined batch B-0155 (now 4 units)" */

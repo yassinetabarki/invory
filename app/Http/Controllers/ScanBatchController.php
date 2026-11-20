@@ -13,16 +13,21 @@ use Inertia\Inertia;
 
 /**
  * The scan confirm's button (INV-15-c, AC-4): moves the whole batch on, or puts it in stock, then goes to `/scan`, never back to the
- * ticket link, so the next step is only offered by a new scan (ADR-0024 decision 5). A refusal is an error on `moved` or `phases`.
+ * ticket link, so the next step is only offered by a new scan (ADR-0024 decision 5). Confirmed: a toast. Fast (the device moves at once,
+ * INV-34): the result for the card under the field (`scan_result`). A refusal is an error on `moved`, `phases` or `recent`.
  */
 final class ScanBatchController extends Controller
 {
     public function store(ScanBatchRequest $request, ProductionBatch $batch, ScanBatch $scan): RedirectResponse
     {
         $user = $request->user();
-        $result = $scan->handle($batch, $request->fromStep(), $request->toStep(), $request->units(), $user instanceof User ? $user : abort(401));
+        $done = $scan->handle($batch, $request->fromStep(), $request->toStep(), $request->units(), $request->fast(), $user instanceof User ? $user : abort(401));
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => $result['message']]);
+        if ($request->fast()) {
+            Inertia::flash('scan_result', $done['result']);
+        } else {
+            Inertia::flash('toast', ['type' => 'success', 'message' => $done['message']]);
+        }
 
         return to_route('scan.index');
     }

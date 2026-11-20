@@ -1,9 +1,11 @@
 <?php
 
+use App\Actions\Production\MoveBatch;
 use App\Enums\ProductionBatchStatus;
 use App\Models\ProductionBatch;
 use App\Models\ProductionBatchMove;
 use App\Models\ProductionPhase;
+use App\Models\ProductionUnit;
 use App\Models\ProductRestock;
 use App\Models\User;
 use App\Models\Workshop;
@@ -42,8 +44,30 @@ function scanBatch(object $test, ProductionBatch $batch, array $override = [])
     $confirm = scanLookup($test, $batch->label)->json('confirm');
 
     return actingAs($test->user)->post(route('scan.batches.store', $batch), array_merge([
-        'from' => $confirm['from'], 'to' => $confirm['to'], 'units' => $confirm['units'],
+        'from' => $confirm['from'], 'to' => $confirm['to'], 'units' => $confirm['units'], 'fast' => false,
     ], $override));
+}
+
+/**
+ * The card's B-0147 (Indigo S, in Sewing) with `$units` and, when `$ahead` is more than 0, B-0155 of its start in Finishing holding
+ * `$ahead`; the Indigo S shelf at 0. Returns B-0155 when asked for, else B-0147.
+ */
+function scanTicketPair(object $test, int $units, int $ahead, bool $returnAhead = false): ProductionBatch
+{
+    $parent = $test->batches['B-0147'];
+    $parent->forceFill(['units' => $units])->save();
+    setShelf($test->jacket, ['Indigo' => ['S' => 0]]);
+
+    if ($ahead === 0) {
+        return $parent;
+    }
+
+    $holder = ProductionBatch::factory()->create([
+        'number' => 155, 'product_id' => $parent->product_id, 'colour_id' => $parent->colour_id, 'size_id' => $parent->size_id, 'units' => $ahead,
+        'phase_id' => $test->finishing->id, 'phase_since' => '2026-10-29', 'started_on' => '2026-10-23', 'split_from_id' => $parent->id, 'start_id' => $parent->start_id,
+    ]);
+
+    return $returnAhead ? $holder : $parent;
 }
 
 it('finds B-0147 however its number is typed, and from its ticket link on any host (AC-3, AC-5)', function (string $typed) {
@@ -136,7 +160,7 @@ it('never finds another workshop\'s batch, by code or by number, and never says 
     scanLookup($this, 'B-0160')
         ->assertExactJson(['confirm' => null, 'refusal' => 'No batch B-0160 in your workshop. Check the number on the ticket.']);
 
-    actingAs($this->user)->post(route('scan.batches.store', $theirs), ['from' => 'cutting', 'to' => 'stock', 'units' => 1])->assertNotFound();
+    actingAs($this->user)->post(route('scan.batches.store', $theirs), ['from' => 'cutting', 'to' => 'stock', 'units' => 1, 'fast' => false])->assertNotFound();
     actingAs($this->user)->get(route('scan.ticket', $theirs->ticket_code))->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
         ->where('confirm', null)
         ->where('refusal', 'This code isn\'t a ticket or a unit label of your workshop. Check the paper, or type its number.'));
@@ -183,15 +207,15 @@ it('puts a batch in stock straight from In cutting when the workshop has no phas
     expect($this->batches['B-0150']->fresh()->status)->toBe(ProductionBatchStatus::InStock);
 });
 
-it('moves nothing when the batch changed since the confirm (AC-6)', function (Closure $meanwhile, string $batch, array $sent, string $key, string $message) {
+it('moves nothing when the batch changed since the confirm, or in fast mode just moved (AC-6, INV-34 AC-4)', function (Closure $meanwhile, string $batch, array $sent, string $key, string $message) {
     $confirm = scanLookup($this, $batch)->json('confirm');
     $meanwhile($this);
     $before = ProductionBatch::query()->orderBy('id')->get(['id', 'units', 'phase_id', 'status'])->toArray();
     $moves = ProductionBatchMove::query()->count();
 
     actingAs($this->user)->post(route('scan.batches.store', $this->batches[$batch]), array_merge([
-        'from' => $confirm['from'], 'to' => $confirm['to'], 'units' => $confirm['units'],
-    ], $sent))->assertSessionHasErrors([$key => $message]);
+        'from' => $confirm['from'], 'to' => $confirm['to'], 'units' => $confirm['units'], 'fast' => false,
+    ], array_map(fn (mixed $value): mixed => $value === 'finishing' ? $this->finishing->id : $value, $sent)))->assertSessionHasErrors([$key => strtr($message, ['{user}' => $this->user->name])]);
 
     expect(ProductionBatch::query()->orderBy('id')->get(['id', 'units', 'phase_id', 'status'])->toArray())->toBe($before)
         ->and(ProductionBatchMove::query()->count())->toBe($moves);
@@ -222,6 +246,131 @@ it('moves nothing when the batch changed since the confirm (AC-6)', function (Cl
         fn () => null,
         'B-0147', ['to' => 'cutting'], 'phases', 'The phases have changed since you scanned. B-0147 now goes to Finishing.',
     ],
+    'fast, and it moved itself 12 seconds ago' => [
+        function (object $test) {
+            scanBatch($test, $test->batches['B-0147'])->assertSessionHasNoErrors();
+            $test->travel(12)->seconds();
+        },
+        'B-0147', ['from' => 'finishing', 'to' => 'stock', 'fast' => true],
+        'recent', 'B-0147 moved to Finishing 12 seconds ago ({user}). Scanning again moves it on to Put in stock.',
+    ],
+    'fast, and units joined it meanwhile' => [
+        fn (object $test) => $test->batches['B-0147']->forceFill(['units' => 6])->save(),
+        'B-0147', ['fast' => true], 'moved', 'B-0147 has changed since you scanned it: it now holds 6 units. Scan it again to move them on.',
+    ],
+]);
+
+it('still moves a batch that moved 12 seconds ago when the confirm was pressed, fast off (INV-34 AC-4)', function () {
+    scanBatch($this, $this->batches['B-0147'])->assertSessionHasNoErrors();
+    $this->travel(12)->seconds();
+
+    scanBatch($this, $this->batches['B-0147'])
+        ->assertSessionHasNoErrors()
+        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => '4 units of Denim Jacket · Indigo S put in stock.']);
+
+    expect($this->batches['B-0147']->fresh()->status)->toBe(ProductionBatchStatus::InStock);
+});
+
+it('moves a ticket at once in fast mode and answers with the result card, not a toast (INV-34 AC-3)', function (Closure $arrange, Closure $expected, Closure $effects) {
+    $batch = $arrange($this);
+
+    $response = scanBatch($this, $batch, ['fast' => true]);
+    $card = $expected($this);
+
+    $response
+        ->assertSessionHasNoErrors()
+        ->assertRedirect(route('scan.index'))
+        ->assertInertiaFlashMissing('toast')
+        ->assertInertiaFlash('scan_result', [
+            'subject' => 'batch', 'kind' => $card['kind'], 'code' => $batch->label, 'title' => $card['title'], 'line' => $card['line'],
+            'phase' => $card['phase'], 'restock_id' => $card['restock_id'], 'at' => now()->toIso8601String(),
+        ]);
+
+    $effects($this, $batch->fresh());
+})->with([
+    'B-0147 (7 units) joins B-0155 (3) in Finishing' => [
+        fn (object $test) => scanTicketPair($test, 7, 3),
+        fn (object $test) => [
+            'kind' => 'moved', 'title' => 'B-0147 moved to Finishing',
+            'line' => '7 units · Denim Jacket · Indigo · S · joined batch B-0155 (now 10 units)',
+            'phase' => $test->finishing->id, 'restock_id' => null,
+        ],
+        function (object $test, ProductionBatch $batch) {
+            expect($batch->status)->toBe(ProductionBatchStatus::Joined)
+                ->and(ProductionBatch::query()->where('number', 155)->value('units'))->toBe(10)
+                ->and(ProductRestock::query()->count())->toBe(0);
+        },
+    ],
+    'a batch of 1 unit' => [
+        fn (object $test) => scanTicketPair($test, 1, 3),
+        fn (object $test) => [
+            'kind' => 'moved', 'title' => 'B-0147 moved to Finishing',
+            'line' => '1 unit · Denim Jacket · Indigo · S · joined batch B-0155 (now 4 units)',
+            'phase' => $test->finishing->id, 'restock_id' => null,
+        ],
+        fn (object $test, ProductionBatch $batch) => expect(ProductionBatch::query()->where('number', 155)->value('units'))->toBe(4),
+    ],
+    'B-0147 (7 units) moves on alone' => [
+        fn (object $test) => scanTicketPair($test, 7, 0),
+        fn (object $test) => [
+            'kind' => 'moved', 'title' => 'B-0147 moved to Finishing',
+            'line' => '7 units · Denim Jacket · Indigo · S',
+            'phase' => $test->finishing->id, 'restock_id' => null,
+        ],
+        fn (object $test, ProductionBatch $batch) => expect([$batch->phase_id, $batch->units])->toBe([$test->finishing->id, 7]),
+    ],
+    'B-0155 (10 units) put in stock at the last phase' => [
+        fn (object $test) => scanTicketPair($test, 4, 10, returnAhead: true),
+        fn (object $test) => [
+            'kind' => 'stocked', 'title' => 'B-0155 put in stock',
+            'line' => '10 units · Denim Jacket · Indigo · S · Indigo S goes from 0 to 10',
+            'phase' => null, 'restock_id' => ProductRestock::query()->sole()->id,
+        ],
+        function (object $test, ProductionBatch $batch) {
+            $restock = ProductRestock::query()->sole();
+
+            expect([$restock->units, $restock->reference, $restock->note])->toBe([10, 'B-0155', 'From production'])
+                ->and(shelfByColour($test->jacket)['Indigo']['S'])->toBe(10)
+                ->and($batch->status)->toBe(ProductionBatchStatus::InStock);
+        },
+    ],
+    'B-0155 scanned straight after B-0147 joined it' => [
+        function (object $test) {
+            $holder = scanTicketPair($test, 7, 3, returnAhead: true);
+            scanBatch($test, $test->batches['B-0147'], ['fast' => true])->assertSessionHasNoErrors();
+
+            return $holder;
+        },
+        fn (object $test) => [
+            'kind' => 'stocked', 'title' => 'B-0155 put in stock',
+            'line' => '10 units · Denim Jacket · Indigo · S · Indigo S goes from 0 to 10',
+            'phase' => null, 'restock_id' => ProductRestock::query()->sole()->id,
+        ],
+        fn (object $test, ProductionBatch $batch) => expect([$batch->status, ProductRestock::query()->sole()->units])->toBe([ProductionBatchStatus::InStock, 10]),
+    ],
+]);
+
+it('tells the Scan page which code a link opened, also when it can\'t move (INV-34 AC-5)', function (Closure $link, ?string $scanned, bool $refusal) {
+    actingAs($this->user)->get($link($this))->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+        ->component('scan/index')
+        ->where('scanned', $scanned)
+        ->where('refusal', fn (?string $sentence): bool => ($sentence !== null) === $refusal));
+})->with([
+    'a unit link' => [
+        fn (object $test) => route('scan.unit', ProductionUnit::factory()->create(['production_batch_id' => $test->batches['B-0147']->id, 'number' => 4])->code),
+        'B-0147-04', false,
+    ],
+    'a ticket link' => [fn (object $test) => route('scan.ticket', $test->batches['B-0147']->ticket_code), 'B-0147', false],
+    'a ticket link of a batch put in stock' => [
+        function (object $test) {
+            $test->batches['B-0148']->forceFill(['status' => ProductionBatchStatus::InStock, 'finished_at' => now()])->save();
+
+            return route('scan.ticket', $test->batches['B-0148']->ticket_code);
+        },
+        'B-0148', true,
+    ],
+    'a code no batch holds' => [fn () => route('scan.ticket', str_repeat('x', 32)), null, true],
+    'the Scan page itself' => [fn () => route('scan.index'), null, false],
 ]);
 
 it('warns when the batch moved less than 2 minutes ago, naming who moved it (AC-6)', function () {
@@ -239,6 +388,43 @@ it('warns when the batch moved less than 2 minutes ago, naming who moved it (AC-
     expect(scanLookup($this, 'B-0147')->json('confirm.warning'))->toBeNull();
 });
 
+it('warns on a ticket only when that batch itself changed step less than 2 minutes ago (INV-34-a, AC-4)', function (Closure $arrange, int $seconds, string $ticket, ?string $warning) {
+    $arrange($this);
+    $this->travel($seconds)->seconds();
+
+    expect(scanLookup($this, $ticket)->json('confirm.warning'))
+        ->toBe($warning === null ? null : str_replace(':user', $this->user->name, $warning));
+})->with([
+    'B-0147 moved itself 12 seconds ago' => [
+        fn (object $test) => scanBatch($test, $test->batches['B-0147'])->assertSessionHasNoErrors(),
+        12, 'B-0147', 'B-0147 moved to Finishing 12 seconds ago (:user). Scanning again moves it on to Put in stock.',
+    ],
+    'B-0155 only received units of B-0147 by a join 12 seconds ago' => [
+        function (object $test) {
+            $parent = $test->batches['B-0147'];
+            ProductionBatch::factory()->create([
+                'number' => 155, 'product_id' => $parent->product_id, 'colour_id' => $parent->colour_id, 'size_id' => $parent->size_id, 'units' => 3,
+                'phase_id' => $test->finishing->id, 'phase_since' => '2026-10-29', 'started_on' => '2026-10-23', 'split_from_id' => $parent->id, 'start_id' => $parent->start_id,
+            ]);
+            actingAs($test->user)->post(route('progress.batches.moves.store', $parent), [
+                'from_phase' => $test->sewing->id, 'to_phase' => $test->finishing->id, 'units' => 2,
+            ])->assertSessionHasNoErrors();
+        },
+        12, 'B-0155', null,
+    ],
+    'B-0147 moved 2 minutes and 1 second ago' => [
+        fn (object $test) => scanBatch($test, $test->batches['B-0147'])->assertSessionHasNoErrors(),
+        121, 'B-0147', null,
+    ],
+    'a unit scanned out of B-0147 12 seconds ago' => [
+        function (object $test) {
+            $unit = ProductionUnit::factory()->create(['production_batch_id' => $test->batches['B-0147']->id, 'number' => 1]);
+            CurrentWorkshop::run($test->user->workshop_id, fn () => app(MoveBatch::class)->handle($test->batches['B-0147'], $test->sewing->id, $test->finishing->id, 1, $test->user, true, $unit));
+        },
+        12, 'B-0147', null,
+    ],
+]);
+
 it('lists this member\'s scans of today, newest first (AC-3)', function () {
     $this->travelTo(now()->setTime(9, 0));
     scanBatch($this, $this->batches['B-0150'])->assertSessionHasNoErrors();
@@ -250,7 +436,7 @@ it('lists this member\'s scans of today, newest first (AC-3)', function () {
         'from_phase' => $this->sewing->id, 'to_phase' => $this->finishing->id, 'units' => 5,
     ])->assertSessionHasNoErrors();
     $other = User::factory()->create(['workshop_id' => $this->user->workshop_id]);
-    actingAs($other)->post(route('scan.batches.store', $this->batches['B-0149']), ['from' => $this->sewing->id, 'to' => $this->finishing->id, 'units' => 6])
+    actingAs($other)->post(route('scan.batches.store', $this->batches['B-0149']), ['from' => $this->sewing->id, 'to' => $this->finishing->id, 'units' => 6, 'fast' => false])
         ->assertSessionHasNoErrors();
     ProductionBatchMove::query()->where('scanned', true)->where('user_id', $this->user->id)->oldest('id')->first()
         ->forceFill(['created_at' => now()->subDay()])->save();

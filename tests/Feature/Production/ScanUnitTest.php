@@ -128,7 +128,7 @@ it('moves the last unit of a batch with the batch, or joins it to its start in t
 
     sunScan($this, 'B-0147-04', ['fast' => true])->assertSessionHasNoErrors()
         ->assertInertiaFlash('scan_result', [
-            'kind' => 'moved', 'code' => 'B-0147-04', 'title' => 'B-0147-04 moved to Finishing',
+            'subject' => 'unit', 'kind' => 'moved', 'code' => 'B-0147-04', 'title' => 'B-0147-04 moved to Finishing',
             'line' => '1 unit · Denim Jacket · Indigo · S · '.$batch['line'],
             'phase' => $this->finishing->id, 'restock_id' => null, 'at' => now()->toIso8601String(),
         ]);
@@ -255,7 +255,7 @@ it('moves a unit at once in fast mode when it did not move in the last 2 minutes
 
     sunScan($this, 'B-0147-04', ['fast' => true])->assertSessionHasNoErrors()
         ->assertInertiaFlash('scan_result', [
-            'kind' => 'moved', 'code' => 'B-0147-04', 'title' => 'B-0147-04 moved to Finishing',
+            'subject' => 'unit', 'kind' => 'moved', 'code' => 'B-0147-04', 'title' => 'B-0147-04 moved to Finishing',
             'line' => '1 unit · Denim Jacket · Indigo · S · new batch B-0155, split from B-0147',
             'phase' => $this->finishing->id, 'restock_id' => null, 'at' => now()->toIso8601String(),
         ]);
@@ -264,7 +264,7 @@ it('moves a unit at once in fast mode when it did not move in the last 2 minutes
 
     sunScan($this, 'B-0147-04', ['fast' => true])->assertSessionHasNoErrors()
         ->assertInertiaFlash('scan_result', [
-            'kind' => 'stocked', 'code' => 'B-0147-04', 'title' => 'B-0147-04 put in stock',
+            'subject' => 'unit', 'kind' => 'stocked', 'code' => 'B-0147-04', 'title' => 'B-0147-04 put in stock',
             'line' => '1 unit · Denim Jacket · Indigo · S · Indigo S goes from 0 to 1',
             'phase' => null, 'restock_id' => ProductRestock::query()->sole()->id, 'at' => now()->toIso8601String(),
         ]);
@@ -287,7 +287,7 @@ it('lists the day\'s scans with their units and, for a unit, its code, newest fi
     sunScan($this, 'B-0147-03')->assertSessionHasNoErrors();
     $this->travelTo(now()->setTime(9, 10));
     $confirm = actingAs($this->user)->getJson(route('scan.lookup', ['q' => 'B-0155']))->assertOk()->json('confirm');
-    actingAs($this->user)->post(route('scan.batches.store', $confirm['batch_id']), ['from' => $confirm['from'], 'to' => $confirm['to'], 'units' => $confirm['units']])
+    actingAs($this->user)->post(route('scan.batches.store', $confirm['batch_id']), ['from' => $confirm['from'], 'to' => $confirm['to'], 'units' => $confirm['units'], 'fast' => false])
         ->assertSessionHasNoErrors();
 
     actingAs($this->user)->get(route('scan.index'))->assertOk()->assertInertia(fn (AssertableInertia $page) => $page

@@ -1,15 +1,13 @@
 import { Deferred, Head, useHttp } from '@inertiajs/react';
 import { ScanQrCode } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import { CameraReader, canUseCamera } from '@/components/scan/camera-reader';
 import {
     FastScanSwitch,
     useFastScan,
 } from '@/components/scan/fast-scan-switch';
-import {
-    postUnitAtOnce,
-    ScanResultCard,
-} from '@/components/scan/scan-result-card';
+import { postAtOnce, ScanResultCard } from '@/components/scan/scan-result-card';
 import type { ScanOutcome } from '@/components/scan/scan-result-card';
 import {
     postScan,
@@ -21,6 +19,11 @@ import {
     ScansTodayError,
     ScansTodayLoading,
 } from '@/components/scan/scans-today';
+import {
+    arrival,
+    useHoldUntilLoaded,
+} from '@/components/scan/use-link-arrival';
+import { useScanQueue } from '@/components/scan/use-scan-queue';
 import { PageHeader } from '@/components/shared/page-header';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -41,9 +44,12 @@ function initial(props: ScanIndexProps): ScanOutcome {
         : { kind: 'idle' };
 }
 
-/** The line a unit's confirm gets when the switch is On but the unit was just moved (INV-17, AC-8). */
+/** The line a confirm gets when the switch is On but the unit or batch was just moved (INV-34, AC-4). */
 const JUST_MOVED =
-    '"Move units as soon as I scan" is on, but this unit was just moved, so Invory asks first.';
+    '"Move units as soon as I scan" is on, but this was just moved, so Invory asks first.';
+
+/** A scan waiting its turn on the switch-On path (AC-8): a code typed or read, or the move a QR link opened the page with. */
+type Job = { typed: string } | { move: ScanConfirm };
 
 /** A unit label's link, or a unit typed as B-0147-03, b-0147-3, B147-3 or 147-3: the lookup failure then names a unit, not a ticket. */
 function isUnitEntry(typed: string): boolean {
@@ -51,35 +57,40 @@ function isUnitEntry(typed: string): boolean {
 }
 
 /**
- * Scan (INV-15, INV-17, AC-3 to AC-7, AC-9, ADR-0024, ADR-0031): a phone's camera, a USB or Bluetooth scanner (which types like a
- * keyboard, ending with Enter) or a typed batch or unit number finds a ticket's batch or one unit; one confirm moves it to its next
- * phase or puts it in stock. Opened from a ticket's or a unit label's QR link, the page starts with that confirm. After a move the
- * field is empty and ready for the next scan.
+ * Scan (INV-15, INV-17, INV-34, ADR-0024, ADR-0031, ADR-0032): a phone's camera, a USB or Bluetooth scanner (which types like a
+ * keyboard, ending with Enter) or a typed batch or unit number finds a ticket's batch or one unit. With the switch On (the device's
+ * first state) it moves to its next phase or into stock at once, unless it was just moved; with it Off, one confirm does. Opened from
+ * a ticket's or a unit label's QR link, the page starts with that confirm. After a move the field is empty and ready for the next scan.
  */
 export default function Scan(props: ScanIndexProps) {
     const { scans_today: scansToday } = props;
     const isMobile = useIsMobile();
     const { get } = useHttp<Record<string, never>, ScanLookupResult>();
+    const [fast, setFast] = useFastScan();
+    // Read once, as the page opens: the confirm of a link that moves on arrival never opens, not even for a frame.
+    const [arriving] = useState(() => arrival(props, fast));
     const [entry, setEntry] = useState('');
-    const [confirm, setConfirm] = useState<ScanConfirm | null>(props.confirm);
+    const [confirm, setConfirm] = useState<ScanConfirm | null>(
+        arriving?.move ? null : props.confirm,
+    );
     const [finding, setFinding] = useState(false);
     const [processing, setProcessing] = useState(false);
     const [refusal, setRefusal] = useState<string | null>(null);
     const [failure, setFailure] = useState<string | null>(null);
     const [notice, setNotice] = useState<string | null>(null);
     const [camera, setCamera] = useState(() => canUseCamera());
-    const [fast, setFast] = useFastScan();
-    const [outcome, setOutcome] = useState<ScanOutcome>(() => initial(props));
+    const [outcome, setOutcome] = useState<ScanOutcome>(() =>
+        arriving?.move
+            ? { kind: 'waiting', code: scanCode(arriving.move) }
+            : initial(props),
+    );
     const field = useRef<HTMLInputElement>(null);
+    const arrived = useRef(false);
+    // A move is held until the page's deferred read is over, 5 seconds at most (see useHoldUntilLoaded).
+    const hold = useHoldUntilLoaded('scans_today', scansToday !== undefined);
+    // Every scan with the switch On goes through this one queue, one at a time; it waits while a confirm is open.
+    const enqueue = useScanQueue<Job>(runJob, confirm !== null);
     const showCamera = isMobile && camera;
-    // The unit's confirm names the switch when it is the warning (not the switch) that asks first.
-    const dialogConfirm =
-        confirm && fast && confirm.kind === 'unit' && confirm.warning
-            ? {
-                  ...confirm,
-                  note: [confirm.note, JUST_MOVED].filter(Boolean).join(' '),
-              }
-            : confirm;
     // The one slot for every outcome, in both modes: under the camera, or under the field with no camera.
     const slot = (
         <ScanResultCard
@@ -98,12 +109,24 @@ export default function Scan(props: ScanIndexProps) {
         window.setTimeout(() => field.current?.focus(), 0);
     }
 
-    /** `keepNotice` keeps the phases notice; `ask` opens the confirm even when the switch is On (the unit was just moved). */
-    function find(raw: string, { keepNotice = false, ask = false } = {}) {
+    /**
+     * `keepNotice` keeps the phases notice; `ask` opens the confirm even when the switch is On (the unit or batch was just moved).
+     * `done` says the lookup is a job of the queue: with the switch On it moves a clear code at once, and it calls `done` when the job
+     * is over (the post's finish, or here when nothing moves).
+     */
+    function find(
+        raw: string,
+        {
+            keepNotice = false,
+            ask = false,
+            done,
+        }: { keepNotice?: boolean; ask?: boolean; done?: () => void } = {},
+    ) {
         const typed = raw.trim();
 
         if (typed === '') {
             field.current?.focus();
+            done?.();
 
             return;
         }
@@ -121,17 +144,14 @@ export default function Scan(props: ScanIndexProps) {
                 (result) => {
                     const next = result.confirm;
 
-                    setEntry('');
+                    if (!done) {
+                        setEntry('');
+                    }
 
-                    // On, a unit label with nothing to warn about moves at once; anything else asks first.
-                    if (
-                        fast &&
-                        !ask &&
-                        next?.kind === 'unit' &&
-                        !next.warning
-                    ) {
+                    // On, a ticket or a unit label with nothing to warn about moves at once; anything else asks first.
+                    if (done && fast && !ask && next && !next.warning) {
                         setConfirm(null);
-                        moveAtOnce(next);
+                        moveAtOnce(next, done);
 
                         return;
                     }
@@ -148,6 +168,8 @@ export default function Scan(props: ScanIndexProps) {
                     if (!next && !showCamera) {
                         field.current?.focus();
                     }
+
+                    done?.();
                 },
                 () => {
                     setConfirm(null);
@@ -156,47 +178,119 @@ export default function Scan(props: ScanIndexProps) {
                         text: `Couldn't load ${isUnitEntry(typed) ? 'unit' : 'ticket'} ${typed}. Try again.`,
                         entry: typed,
                     });
+                    done?.();
                 },
             )
             .finally(() => setFinding(false));
     }
 
-    /** The switch is On and the unit has nothing to warn about: post it with no confirm and show the result card. */
-    function moveAtOnce(next: ScanConfirm) {
+    // One post per visit, even in React's strict-mode double effect: the ref says the link was already handled.
+    useEffect(() => {
+        if (!arriving || arrived.current) {
+            return;
+        }
+
+        arrived.current = true;
+        toast.info(`Scanned ${arriving.code}.`);
+
+        if (arriving.move) {
+            enqueue({ move: arriving.move });
+        }
+    });
+
+    /** A scan: with the switch On it joins the queue and the field is free for the next one; Off, one confirm as before. */
+    function scan(raw: string) {
+        // A scan made while a confirm is open is not applied, and not held for later: only a tap on the confirm moves anything (AC-4).
+        if (confirm !== null) {
+            setEntry('');
+
+            return;
+        }
+
+        if (!fast) {
+            find(raw);
+        } else if (raw.trim() === '') {
+            field.current?.focus();
+        } else {
+            setEntry('');
+            enqueue({ typed: raw });
+        }
+    }
+
+    /** The queue's turn for one scan: its lookup, then its post; `done` lets the next scan start. */
+    function runJob(job: Job, done: () => void) {
+        if ('move' in job) {
+            moveAtOnce(job.move, done, true);
+        } else {
+            find(job.typed, { done });
+        }
+    }
+
+    /** The switch is On and the ticket or unit has nothing to warn about: show the waiting card and post, with no confirm. `replace` for a link that moves on arrival. */
+    function moveAtOnce(next: ScanConfirm, done: () => void, replace = false) {
+        setOutcome({ kind: 'waiting', code: scanCode(next) });
+        hold(() => sendMove(next, replace, done));
+    }
+
+    function sendMove(next: ScanConfirm, replace: boolean, done: () => void) {
         const code = scanCode(next);
+        let answered = false;
+        let recent = false;
 
-        setOutcome({ kind: 'waiting', code });
-        postUnitAtOnce(next, {
-            onMoved: (result) =>
-                setOutcome({ kind: 'done', result, to: next.to_name }),
-            onRefused: (text) => setOutcome({ kind: 'refused', text }),
-            // Looks it up again: the server's warning then opens the confirm.
-            onRecent: () => {
-                setOutcome({ kind: 'idle' });
-                find(code, { ask: true });
-            },
-            onFailed: () =>
-                setOutcome({
-                    kind: 'error',
-                    text: `Couldn't move ${code}. Check the connection and try again.`,
-                    entry: code,
-                }),
-            onFinish: () => {
-                setOutcome((last) =>
-                    last.kind === 'waiting' ? { kind: 'idle' } : last,
-                );
+        postAtOnce(
+            next,
+            {
+                onMoved: (result) => {
+                    answered = true;
+                    setOutcome({ kind: 'done', result, to: next.to_name });
+                },
+                onRefused: (text) => {
+                    answered = true;
+                    setOutcome({ kind: 'refused', text });
+                },
+                onRecent: () => {
+                    answered = true;
+                    recent = true;
+                    setOutcome({ kind: 'idle' });
+                },
+                onFailed: () => {
+                    answered = true;
+                    setOutcome({
+                        kind: 'error',
+                        text: `Couldn't move ${code}. Check the connection and try again.`,
+                        entry: code,
+                    });
+                },
+                onFinish: () => {
+                    // Finished with neither an error nor a result: the card can't say whether it moved (AC-8).
+                    if (!answered) {
+                        setOutcome((last) =>
+                            last.kind === 'waiting'
+                                ? { kind: 'unsure', code }
+                                : last,
+                        );
+                    }
 
-                if (!showCamera) {
-                    field.current?.focus();
-                }
+                    if (!showCamera) {
+                        field.current?.focus();
+                    }
+
+                    if (recent) {
+                        // Looks it up again: the server's warning then opens the confirm, and the queue goes on once that is closed.
+                        find(code, { ask: true, done });
+                    } else {
+                        done();
+                    }
+                },
             },
-        });
+            replace,
+        );
     }
 
     /** Try again on a card: the code is looked up again, never posted again, so a move that did go through then asks first. */
     function retryFind(code: string) {
-        if (!finding) {
-            find(code);
+        if (fast || !finding) {
+            scan(code);
         }
     }
 
@@ -255,19 +349,13 @@ export default function Scan(props: ScanIndexProps) {
                 <PageHeader title="Scan" />
 
                 <div className="flex max-w-xl flex-col gap-4">
-                    <FastScanSwitch
-                        on={fast}
-                        onChange={(next) => {
-                            setFast(next);
-                            setOutcome({ kind: 'idle' });
-                        }}
-                    />
+                    <FastScanSwitch on={fast} onChange={setFast} />
 
                     {showCamera && (
                         <>
                             <CameraReader
                                 paused={confirm !== null}
-                                onRead={(value) => find(value)}
+                                onRead={scan}
                                 onUnavailable={() => setCamera(false)}
                             />
                             {slot}
@@ -279,7 +367,7 @@ export default function Scan(props: ScanIndexProps) {
                         className="flex flex-col gap-2"
                         onSubmit={(event) => {
                             event.preventDefault();
-                            find(entry);
+                            scan(entry);
                         }}
                     >
                         <Label htmlFor="scan-entry">
@@ -312,7 +400,7 @@ export default function Scan(props: ScanIndexProps) {
                                 type="submit"
                                 variant="outline"
                                 className="max-sm:h-11 max-sm:w-full"
-                                disabled={finding}
+                                disabled={finding && !fast}
                             >
                                 {finding && <Spinner />}
                                 Find
@@ -323,7 +411,7 @@ export default function Scan(props: ScanIndexProps) {
                             className="text-sm text-muted-foreground"
                         >
                             {fast
-                                ? 'A scanner works like typing. Unit labels move at once; a ticket opens its move to confirm.'
+                                ? 'A scanner works like typing. Each ticket or unit label moves at once.'
                                 : 'A scanner works like typing. Each ticket or unit label opens its move to confirm.'}
                         </p>
                     </form>
@@ -349,10 +437,11 @@ export default function Scan(props: ScanIndexProps) {
             </div>
 
             <ScanConfirmWindow
-                confirm={dialogConfirm}
+                confirm={confirm}
                 refusal={refusal}
                 notice={notice}
                 failure={failure}
+                switchLine={fast && confirm?.warning ? JUST_MOVED : null}
                 processing={processing}
                 onConfirm={move}
                 onRetry={retry}

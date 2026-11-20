@@ -1,7 +1,16 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import { StrictMode } from 'react';
+import {
+    afterEach,
+    beforeEach,
+    describe,
+    expect,
+    it,
+    vi,
+} from 'vite-plus/test';
 import Scan from '@/pages/scan/index';
+import { clearFastScan, setFastScan } from '@/test/fixtures/scan';
 import {
     confirm0147,
     confirm0148,
@@ -20,6 +29,7 @@ import type {
     ScanConfirm,
     ScanIndexProps,
     ScanLookupResult,
+    ScanResult,
 } from '@/types/domain';
 
 vi.mock('@inertiajs/react', async (importOriginal) => {
@@ -29,6 +39,13 @@ vi.mock('@inertiajs/react', async (importOriginal) => {
         await importOriginal<typeof import('@inertiajs/react')>(),
     );
 });
+
+const toast = vi.hoisted(() => ({
+    info: vi.fn(),
+    success: vi.fn(),
+    error: vi.fn(),
+}));
+vi.mock('sonner', () => ({ toast }));
 
 const device = vi.hoisted(() => ({ mobile: false }));
 vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => device.mobile }));
@@ -64,6 +81,7 @@ const props: ScanIndexProps = {
     scans_today: { count: 0, lines: [] },
     confirm: null,
     refusal: null,
+    scanned: null,
 };
 
 const FIELD = 'Scan or type a batch or unit number';
@@ -80,6 +98,8 @@ function answer(result: ScanLookupResult) {
 }
 
 type PostOptions = {
+    replace: boolean;
+    onFlash: (flash: { scan_result?: ScanResult }) => void;
     onSuccess: () => void;
     onError: (errors: Record<string, string>) => void;
     onNetworkError: () => boolean;
@@ -97,9 +117,18 @@ function lastPost(): [string, unknown, PostOptions] {
 describe('scan/index (INV-15, INV-17, AC-4 to AC-7, AC-9)', () => {
     beforeEach(() => {
         resetInertiaMock();
+        // These tests are about the confirm: the switch is Off (On at first, INV-34), so every scan asks first.
+        clearFastScan();
+        setFastScan('off');
         device.mobile = false;
         camera.available = true;
         camera.read = null;
+        toast.info.mockClear();
+        toast.success.mockClear();
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
     });
 
     it('on a laptop: the field with the focus and its hint, Find, no camera, and no scan yet today', () => {
@@ -216,7 +245,7 @@ describe('scan/index (INV-15, INV-17, AC-4 to AC-7, AC-9)', () => {
             extra: '3 units of this start are already ahead (B-0155). These 7 units join them in Finishing.',
             button: 'Move 7 units to Finishing',
             url: '/scan/batches/147',
-            body: { from: 11, to: 12, units: 7 },
+            body: { from: 11, to: 12, units: 7, fast: false },
         },
     ])(
         'confirms $name and posts what it showed (AC-4, AC-6, AC-7)',
@@ -504,6 +533,248 @@ describe('scan/index (INV-15, INV-17, AC-4 to AC-7, AC-9)', () => {
         expect(
             within(sheet).getByRole('button', { name: 'Not now' }),
         ).toHaveClass('w-full');
+    });
+
+    // INV-34-d, AC-5: a QR link opened from the phone's own camera.
+    const unitLink: ScanConfirm = {
+        ...confirmUnit0147,
+        unit: { id: 2204, code: 'B-0147-04' },
+    };
+    const unitMoved: ScanResult = {
+        subject: 'unit',
+        kind: 'moved',
+        code: 'B-0147-04',
+        title: 'B-0147-04 moved to Finishing',
+        line: '1 unit · Denim Jacket · Indigo · S',
+        phase: 12,
+        restock_id: null,
+        at: '2026-11-19T09:05:00+00:00',
+    };
+    const ticketMoved: ScanResult = {
+        ...unitMoved,
+        subject: 'batch',
+        code: 'B-0147',
+        title: 'B-0147 moved to Finishing',
+        line: '4 units · Denim Jacket · Indigo · S',
+    };
+    const gone =
+        'B-0147 has no units left: they joined batch B-0153. Scan the ticket of B-0153 instead.';
+    const warning =
+        'B-0147-04 moved to Finishing 12 seconds ago (Admin). Scanning again moves it on to Put in stock.';
+
+    it.each<{
+        name: string;
+        saved: 'on' | 'off';
+        strict?: boolean;
+        page: Partial<ScanIndexProps>;
+        post: { url: string; body: unknown; result: ScanResult } | null;
+        toasted: string | null;
+        dialog: string[] | null;
+        card: string | null;
+    }>([
+        {
+            name: 'a unit link, switch On, nothing to warn about: moves at once',
+            saved: 'on',
+            page: { confirm: unitLink, scanned: 'B-0147-04' },
+            post: {
+                url: '/scan/units/2204',
+                body: { from: 11, to: 12, fast: true },
+                result: unitMoved,
+            },
+            toasted: 'Scanned B-0147-04.',
+            dialog: null,
+            card: 'Moving B-0147-04 …',
+        },
+        {
+            name: 'a ticket link, switch On: moves the batch at once',
+            saved: 'on',
+            page: { confirm: confirm0147, scanned: 'B-0147' },
+            post: {
+                url: '/scan/batches/147',
+                body: { from: 11, to: 12, units: 4, fast: true },
+                result: ticketMoved,
+            },
+            toasted: 'Scanned B-0147.',
+            dialog: null,
+            card: 'Moving B-0147 …',
+        },
+        {
+            name: 'a link to a ticket with no units left: the toast and "Not moved", no post',
+            saved: 'on',
+            page: { refusal: gone, scanned: 'B-0147' },
+            post: null,
+            toasted: 'Scanned B-0147.',
+            dialog: null,
+            card: gone,
+        },
+        {
+            name: 'a code that is not the workshop’s: "Not moved", no toast, no post',
+            saved: 'on',
+            page: {
+                refusal:
+                    "This code isn't a ticket or a unit label of your workshop. Check the paper, or type its number.",
+                scanned: null,
+            },
+            post: null,
+            toasted: null,
+            dialog: null,
+            card: "This code isn't a ticket or a unit label of your workshop. Check the paper, or type its number.",
+        },
+        {
+            name: 'a link that was just moved: the confirm with its warning and the just-moved line, no post, no toast',
+            saved: 'on',
+            page: {
+                confirm: { ...unitLink, warning },
+                scanned: 'B-0147-04',
+            },
+            post: null,
+            toasted: null,
+            dialog: [
+                warning,
+                '"Move units as soon as I scan" is on, but this was just moved, so Invory asks first.',
+            ],
+            card: null,
+        },
+        {
+            name: 'switch Off: the confirm as today, no post, no toast',
+            saved: 'off',
+            page: { confirm: unitLink, scanned: 'B-0147-04' },
+            post: null,
+            toasted: null,
+            dialog: ['Move to Finishing?'],
+            card: null,
+        },
+        {
+            name: 'a unit link inside React strict mode: still one post',
+            saved: 'on',
+            strict: true,
+            page: { confirm: unitLink, scanned: 'B-0147-04' },
+            post: {
+                url: '/scan/units/2204',
+                body: { from: 11, to: 12, fast: true },
+                result: unitMoved,
+            },
+            toasted: 'Scanned B-0147-04.',
+            dialog: null,
+            card: 'Moving B-0147-04 …',
+        },
+    ])(
+        'opens $name (AC-5)',
+        ({ saved, strict = false, page, post, toasted, dialog, card }) => {
+            setFastScan(saved);
+            const shown = { ...props, ...page };
+            setPageProps({ ...shown }, { url: '/scan/u/x' });
+            render(
+                strict ? (
+                    <StrictMode>
+                        <Scan {...shown} />
+                    </StrictMode>
+                ) : (
+                    <Scan {...shown} />
+                ),
+            );
+
+            // The confirm window is never there to see, not even before the post.
+            if (dialog === null) {
+                expect(screen.queryByRole('dialog')).toBeNull();
+            } else {
+                dialog.forEach((text) =>
+                    expect(screen.getByRole('dialog')).toHaveTextContent(text),
+                );
+            }
+
+            if (card) {
+                expect(
+                    screen.getByText(card, { exact: false }),
+                ).toBeInTheDocument();
+            }
+
+            // Information, not a success: it must not contradict a "Not moved" card beside it (AC-5).
+            expect(toast.success).not.toHaveBeenCalled();
+            expect(toast.info).toHaveBeenCalledTimes(toasted ? 1 : 0);
+
+            if (toasted) {
+                expect(toast.info).toHaveBeenCalledWith(toasted);
+            }
+
+            if (card && !post) {
+                expect(screen.getByRole('alert')).toHaveTextContent(
+                    'Not moved',
+                );
+            }
+
+            if (!post) {
+                expect(inertiaMock.router.post).not.toHaveBeenCalled();
+
+                return;
+            }
+
+            expect(inertiaMock.router.post).toHaveBeenCalledTimes(1);
+            const [url, body, options] = lastPost();
+            expect(url).toBe(post.url);
+            expect(body).toEqual(post.body);
+            expect(options.replace).toBe(true);
+
+            // The server redirects to the page with the result in the flash: the card shows it, as for a typed scan.
+            act(() => {
+                options.onFlash({ scan_result: post.result });
+                options.onFinish();
+            });
+            expect(screen.getByText(post.result.title)).toBeInTheDocument();
+            expect(inertiaMock.router.post).toHaveBeenCalledTimes(1);
+        },
+    );
+
+    it('waits for the deferred "Your scans today" before it posts, or its read would take the result from the redirect (AC-5)', () => {
+        setFastScan('on');
+        renderPage({
+            confirm: unitLink,
+            scanned: 'B-0147-04',
+            scans_today: undefined,
+        });
+
+        expect(screen.getByText('Moving B-0147-04 …')).toBeInTheDocument();
+        expect(inertiaMock.router.post).not.toHaveBeenCalled();
+
+        // The deferred read ends (answered, rescued, cancelled or failed): Inertia fires `finish` for it.
+        const finish = (
+            inertiaMock.router.on.mock.calls as unknown as [
+                string,
+                (event: { detail: { visit: { only: string[] } } }) => void,
+            ][]
+        ).find(([name]) => name === 'finish')?.[1];
+
+        act(() => finish?.({ detail: { visit: { only: ['scans_today'] } } }));
+
+        expect(inertiaMock.router.post).toHaveBeenCalledTimes(1);
+        expect(lastPost()[0]).toBe('/scan/units/2204');
+    });
+
+    it('sends the move after 5 seconds at most when the deferred "Your scans today" never finishes (AC-8)', () => {
+        vi.useFakeTimers();
+        setFastScan('on');
+        renderPage({
+            confirm: unitLink,
+            scanned: 'B-0147-04',
+            scans_today: undefined,
+        });
+
+        act(() => {
+            vi.advanceTimersByTime(4999);
+        });
+        expect(inertiaMock.router.post).not.toHaveBeenCalled();
+        expect(screen.getByText('Moving B-0147-04 …')).toBeInTheDocument();
+
+        act(() => {
+            vi.advanceTimersByTime(1);
+        });
+        expect(inertiaMock.router.post).toHaveBeenCalledTimes(1);
+        expect(lastPost()[0]).toBe('/scan/units/2204');
+
+        act(() => {
+            vi.advanceTimersByTime(30000);
+        });
+        expect(inertiaMock.router.post).toHaveBeenCalledTimes(1);
     });
 
     it('follows the deferred "Your scans today": placeholders, then the list, or the failure with Try again', async () => {

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Actions\Production;
 
 use App\Enums\ProductionBatchMoveKind;
+use App\Enums\ProductionBatchMoveOutcome;
 use App\Enums\ProductionBatchStatus;
 use App\Models\ProductionBatch;
 use App\Models\ProductionBatchMove;
@@ -27,7 +28,9 @@ use Illuminate\Validation\ValidationException;
  * start is already in `$to` (INV-31, ADR-0030): then the units are added to it (the lowest number), which keeps its number, and a batch
  * that gave all of its units becomes `joined`. Moves never touch
  * materials or the shelf; forward from the last phase is Put in stock ({@see PutBatchInStock}), not a move. Coded units follow (INV-17-c): the
- * lowest numbers move first, a batch that joins hands on all of them; the production lock above guards the unit rows.
+ * lowest numbers move first, a batch that joins hands on all of them; the production lock above guards the unit rows. The history entry
+ * sits on the batch that holds the units afterwards and remembers what happened to it (INV-34): `moved` only when the whole batch changed
+ * step, which is what the scan's "just moved" rule reads.
  */
 final readonly class MoveBatch
 {
@@ -107,6 +110,7 @@ final readonly class MoveBatch
             $entry = new ProductionBatchMove([
                 'production_batch_id' => $moved->id,
                 'kind' => $kind,
+                'outcome' => ProductionBatchMoveOutcome::from($outcome),
                 'units' => $units,
                 'from_label' => $path->name($from),
                 'to_label' => $path->name($to),

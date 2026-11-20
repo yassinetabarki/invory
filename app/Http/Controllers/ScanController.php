@@ -27,17 +27,20 @@ final class ScanController extends Controller
 
     public function index(Request $request, ProductionUnits $units): Response
     {
-        return $this->page($request, null, $units);
+        return $this->page($request, null, null, $units);
     }
 
     public function show(Request $request, string $code, ScanLookup $lookup, ProductionUnits $units): Response
     {
         // `byCode()` answers a ticket's code (32 characters) and a unit label's (24; `scan.unit`, INV-17-h, AC-2).
-        return $this->page($request, $lookup->byCode($code), $units);
+        return $this->page($request, $lookup->byCode($code), $lookup->scannedLabel($code), $units);
     }
 
-    /** @param  array{confirm: array<string, mixed>|null, refusal: string|null}|null  $found */
-    private function page(Request $request, ?array $found, ProductionUnits $units): Response
+    /**
+     * @param  array{confirm: array<string, mixed>|null, refusal: string|null}|null  $found
+     * @param  string|null  $scanned  the code the link opened ("B-0147-04", "B-0147"), also when it can't move (INV-34, AC-5)
+     */
+    private function page(Request $request, ?array $found, ?string $scanned, ProductionUnits $units): Response
     {
         Gate::authorize('viewAny', ProductionBatch::class);
         $user = $request->user();
@@ -51,6 +54,7 @@ final class ScanController extends Controller
             ),
             'confirm' => $found['confirm'] ?? null,
             'refusal' => $found['refusal'] ?? null,
+            'scanned' => $scanned,
         ]);
     }
 
