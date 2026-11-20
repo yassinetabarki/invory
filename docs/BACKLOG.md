@@ -5,6 +5,27 @@
 > **Phases & Goals:** [ROADMAP.md](ROADMAP.md) · **Progress:** [STATUS.md](STATUS.md)
 
 > [!history] Last Cleaned: 2026-11-09
+> - **D-40 (2026-11-20, human, all the recommended options):** after the designer's UX review of the `INV-34` delivery, decided: (1) a
+>   **second fix round inside `INV-34`**, before the click-through, changing **AC-4**: the just-moved confirm opens with the keyboard
+>   on its title, so a scanner's Enter does not press its buttons, and a scan made while it is open is not applied; (2) the confirm's
+>   switch line becomes a plain muted sentence under the warning (no box) and at 375 × 667 px the title, warning and both buttons are in
+>   view, the middle scrolling if needed; (3) a move confirmed from the just-moved confirm should also show the result card with its
+>   "Wrong batch?" / "Wrong unit?" links: **yes**, collected in **`INV-37`** (not in this fix round); (4) "Not moved" with the switch
+>   Off stays as built. The edited AC-4 is re-approved by the human at the click-through. Next free ID is still **INV-38**.
+>   Answers to the tech-lead's two questions (after the fix round was delivered), both as built: scans already waiting when the
+>   just-moved confirm opens are kept and run in order after it closes (AC-8 unchanged), and scans made while it is open are dropped;
+>   with the switch Off the just-moved confirm keeps its first focus on the move button, left to `INV-37`.
+> - **D-39 (2026-11-20, human, all the recommended options):** `INV-34` was delivered and reviewed (acceptance review by the
+>   product-owner, UX review by the ui-ux-designer: no blockers). Decided: (1) a **fix round on `INV-34`** before the click-through: a
+>   result card and its links survive turning the switch On or Off (AC-7); the arrival toast is neutral in tone (AC-5); a second scan
+>   made while the first is moving waits its turn and none is dropped, with a ceiling of about 5 seconds and the fallback "B-0147-04
+>   may have moved. Check Your scans today." (new AC-8); the just-moved confirm reads warning, then the switch line, then the batch note
+>   (AC-4); (2) a batch or unit put in stock at once also gets the link "Wrong batch? Undo the restock." / "Wrong unit? Undo the
+>   restock." next to **See the restock** (AC-2, AC-3); (3) accepted as built: a reload of Scan after a camera arrival shows the empty
+>   page (the link is replaced in history; opening the same link again asks first), and a freshly split batch's ticket moves at once;
+>   (4) **`INV-36`** is the tech-lead's tech-debt item (flash lost while a deferred read is loading) and is confirmed; **`INV-37`**
+>   (`Idea`) collects the polish from the review, to be written after `INV-34` is accepted and placed after `INV-32`. Next free ID is
+>   now **INV-38**.
 > - **D-38 (2026-11-19, human):** `INV-34`'s development card is approved (**`Ready`**; the human said "start", read as all the
 >   recommended answers). Decided: (1) a ticket or a unit moved less than 2 minutes ago still opens the confirm with its warning
 >   (the rule units already have), everything else moves at once; (2) a camera link shows the toast "Scanned B-0147-04." (ticket:
@@ -131,7 +152,9 @@
 - **Size:** `S` ($\le 1$ day agent work) · `M` · `L` *(needs split)*
 - **Card:** Full story cards (story, AC with examples, visual scope, out of scope, questions) live in `docs/stories/<id>-<slug>.md`. This backlog displays the short version.
 - **IDs & History:**
-  - Everything new since **2026-10-24 (D-20, D-21)** is numbered **INV-n** (including technical items without UI cards). Next free ID: **INV-36** (`INV-33` is confirmed, see below).
+  - Everything new since **2026-10-24 (D-20, D-21)** is numbered **INV-n** (including technical items without UI cards). Next free ID: **INV-38** (`INV-33` and `INV-36` are confirmed, see below).
+  - `INV-37`: Scan page polish from the INV-34 reviews (see Item Details). Added 2026-11-20 (D-39); `Idea`.
+  - `INV-36`: tech-debt item proposed by the tech-lead with the INV-34 delivery (2026-11-20), confirmed by the product-owner and the human (D-39): a move posted while a page's deferred read is still loading can lose the flash that carries its result card or toast. See [TECH-DEBT.md](TECH-DEBT.md).
   - `INV-35`: More detail in the Scan page's scan log / history. Asked for by the human on 2026-11-17 as a separate card after `INV-34`; `Idea`, no card yet.
   - `INV-34`: Fast scanning on by default (the Scan page's switch **Move units as soon as I scan** starts On and also covers tickets and camera links). Added 2026-11-17; development card `Ready` 2026-11-19 (D-38); Technical work approved 2026-11-19 (`Planned`, steps INV-34-a to INV-34-e).
   - `INV-32`: Orders grid with a working status (a wider Orders list and a manual order status of 13 values). Added 2026-11-15; `Idea`.
@@ -198,6 +221,7 @@
 | ---------- | ------------------------------------------------------------ | ------- | ----------------------------- | ------------------ |
 | **INV-34** | Fast scanning on by default (no confirm popup after a scan)  | Feature | `Planned` 2026-11-19          | Should / M         |
 | **INV-32** | Orders grid with a working status (place proposed)           | Feature | `Idea`                        | Should / L         |
+| **INV-37** | Scan page polish from the INV-34 reviews (place proposed)    | Feature | `Idea`                        | Could / S          |
 | **INV-27** | Live production screen: a TV board of batches and new orders | Feature | `UI approved` 2026-11-12      | Should / M–L       |
 | **INV-9**  | Print barcode labels                                         | Feature | `Ready`                       | Must / M           |
 | **INV-7**  | Bigger tap targets on Settings pages                         | Feature | `Idea`                        | Could / S–M        |
@@ -219,6 +243,27 @@
 - **How the switch is kept today:** on each device (the browser's own storage), never per account or per workshop. A device where nobody used the switch has no choice recorded, so it will start On; a device where someone chose Off keeps Off. See the card.
 - **Answered by the human (2026-11-19, D-38, all the recommended options):** a ticket or unit moved less than 2 minutes ago still asks first; the toast reads "Scanned B-0147-04." beside the result card; a ticket's camera link also moves at once; the new On help sentence, hint and idle line; `INV-35` stays at the end. No open questions.
 - **Follow-up asked for by the human (2026-11-17):** `INV-35`, more detail in the scan log / history on the Scan page, as a separate card after this one (`Idea`, Could).
+- **Delivered 2026-11-20, fix round decided (D-39):** the card gained wording in AC-2, AC-3, AC-4, AC-5 and AC-7, and a new AC-8 (see D-39 at the top); the tech-lead does the fix round, then the human clicks through. Status stays `Planned` until the delivery is accepted.
+- **Second fix round decided (D-40, 2026-11-20):** AC-4 gained two sentences (the confirm opens with the keyboard on its title; its switch line is a plain muted sentence and it fits 375 × 667 px). The human re-approves the edited AC-4 at the click-through. Not accepted yet; status stays `Planned`.
+
+#### `INV-37` · Scan page polish from the INV-34 reviews
+- **Type:** Feature | **Priority:** Could | **Size:** S | **Status:** `Idea` (D-39: written after `INV-34` is accepted; proposed place right after `INV-32`; it changes a screen, so it needs a UI card first)
+- **Items collected from the reviews of 2026-11-20:**
+  - The toast and the result card on a small phone: if the bottom toast covers "Wrong batch?" on a real phone, show this page's toast at the top (only if the human's phone check finds it).
+  - The amber "just moved" warning of the confirm is read by screen readers: make it part of the dialog's description.
+  - The "Wrong batch?" link after a join names a batch that no longer exists; proposed: "Wrong batch? Move its 7 units back out of B-0155 on Progress › Finishing."
+  - Less live-region chatter when the switch changes: keep the status sentence, keep the "Ready" line out of the live region.
+  - The On help sentence over-promises; proposed: "On: a ticket or a unit label moves at once, with no confirm, unless it was moved in the last 2 minutes. Remembered on this device." The human approves the new sentence inside the card.
+  - After **Not now** on a phone the keyboard can open over the camera.
+  - The success card's time reads at about 4.4:1 in light mode; the confirm's amber warning is hard-coded.
+  - **Added 2026-11-20 (D-40, UX review of the delivery):**
+    - A move confirmed from the just-moved confirm shows the same result card, with "Wrong batch?" / "Wrong unit?" and **See the restock**, not only the toast. **The human said yes** (D-40); placed here and not in the `INV-34` fix round, since the "inside INV-34" question named items 1 and 2 only. It changes the Off path too.
+    - A second scan waiting its turn gives a sign, for example "1 scan waiting".
+    - "Check Your scans today." in the "may have moved" card links to the list.
+    - A scan already looked up when the switch is turned Off still moves, while scans still queued ask first; accepted as built, written down here only if the human wants it as a sentence.
+    - With the switch Off, the just-moved confirm keeps its first focus on the move button, as INV-17 has it, so a scanner's Enter can still press it (the human left this as built, D-40).
+    - The confirm's close X sits top right and a long title could run under it.
+- **Release-notes line (item 13, no card):** "Scanning now moves units at once on every device. Turn it Off on the Scan page to be asked first."
 
 #### `INV-9` · Print barcode labels
 - **Type:** Feature | **Priority:** Must | **Size:** M | **Status:** `Ready`

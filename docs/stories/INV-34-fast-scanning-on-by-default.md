@@ -49,25 +49,32 @@ for Denim Jacket Indigo S reads 0.
 - [ ] **AC-2 · A unit label moves at once.** On that device, scanning or typing B-0147-04 moves the unit with no confirm window: the
   result card shows "Moving B-0147-04 …", then **B-0147-04 moved to Finishing** and "1 unit · Denim Jacket · Indigo · S · joined batch
   B-0155 (now 4 units)". A unit in the last phase (B-0147-03 in Finishing) is put in stock at once: **B-0147-03 put in stock** and
-  "1 unit · Denim Jacket · Indigo · S · Indigo S goes from 0 to 1". The field is empty and ready for the next scan.
+  "1 unit · Denim Jacket · Indigo · S · Indigo S goes from 0 to 1", with the links **See the restock** and "Wrong unit? Undo the
+  restock.", both opening that restock, where **Undo restock** is. The field is empty and ready for the next scan.
 - [ ] **AC-3 · A ticket moves its whole batch at once.** Scanning or typing B-0147 (7 units, Sewing) moves all 7 units with no confirm
   window: "Moving B-0147 …", then **B-0147 moved to Finishing** and "7 units · Denim Jacket · Indigo · S · joined batch B-0155 (now 10
   units)", the time, and the link "Wrong batch? Move it back on Progress › Finishing.". A ticket at the last phase (B-0155, 10 units)
   puts its units in stock at once: **B-0155 put in stock**, "10 units · Denim Jacket · Indigo · S · Indigo S goes from 0 to 10" and
-  **See the restock**, which lists one restock of 10 units, Reference "B-0155", Note "From production". A ticket for a batch of 1 unit
+  **See the restock**, which lists one restock of 10 units, Reference "B-0155", Note "From production". Beside it is the link "Wrong batch? Undo the restock.", which opens the same
+  restock, where **Undo restock** is (the batch itself doesn't come back to Progress, and its materials stay used). A ticket for a batch of 1 unit
   reads "1 unit". The field hint, the idle line and the refusals read as for a unit; the idle line is "Ready. Scan the next ticket or
   unit label." and a refusal titled "Not moved" keeps its sentence (for example "B-0147 was put in stock on 17 Nov 2026. Nothing left
   to do.").
 - [ ] **AC-4 · Still asks when a second scan could be a mistake.** With the switch On, a ticket or a unit that was moved less than 2
   minutes ago opens the normal confirm instead of moving again, with the warning "B-0147 moved to Finishing 12 seconds ago (Admin).
   Scanning again moves it on to Put in stock." and the line "\"Move units as soon as I scan\" is on, but this was just moved, so
-  Invory asks first.". Nothing moves until the confirm's main button (**Put 7 units in stock**, for example) is pressed; **Not now** moves nothing. A scan
+  Invory asks first.", in that order: the warning first, then the line about the switch, then the note about the batch. Nothing moves until the confirm's main button (**Put 7 units in stock**, for example) is pressed; **Not now** moves nothing. The
+  confirm opens with the keyboard on its title, so a scanner's Enter does not press its buttons, and a scan made while it is open is not
+  applied; only a tap, or Enter on a button the person chose, moves anything. The line about the switch is a plain muted sentence under
+  the warning, not a box. At 375 px wide and 667 px high the title, the warning and both buttons are in view; the middle of the confirm
+  scrolls if it needs to. A scan
   that finds a batch changed meanwhile keeps today's refusals ("B-0147 has changed since you scanned it: it now holds 6 units. Scan it
   again to move them on.").
 - [ ] **AC-5 · A link from the phone's own camera.** With the switch On, opening a unit label's or a ticket's QR link from the phone's
   own camera (signed in; otherwise sign in first and come straight back) does not open a confirm: the Scan page moves it at once, a
   toast reads "Scanned B-0147-04." (for a ticket, "Scanned B-0147."), and the result card shows the outcome as in AC-2 and AC-3 (moved,
-  put in stock, or "Not moved" with its sentence). The toast never replaces the card, which stays the one place for the outcome.
+  put in stock, or "Not moved" with its sentence). The toast never replaces the card, which stays the one place for the outcome. The toast is neutral in tone (information, not a
+  success), so it doesn't contradict a "Not moved" card beside it.
   Reloading or going back to that page does not move it again: it is a unit or ticket moved less than 2 minutes ago, so AC-4 applies.
   With the switch Off the link opens the confirm, as today.
 - [ ] **AC-6 · A choice already made is kept.** On a device where someone already turned the switch Off, it still opens Off, with a
@@ -78,13 +85,18 @@ for Denim Jacket Indigo S reads 0.
 - [ ] **AC-7 · A mistaken scan can be corrected.** After a unit or a batch moved at once, its result card keeps the link "Wrong unit?
   Move it back on Progress › Finishing." (a batch: "Wrong batch? …") and the scan is listed in **Your scans today**. The way back is
   **Move back** on Progress and, for what was put in stock, **Undo restock** in Restocks, exactly as today. Only the newest outcome
-  shows on the card; the earlier ones are in Your scans today.
+  shows on the card; the earlier ones are in Your scans today. Turning the switch On or Off does not remove a result card or its
+  links; only the "Ready. Scan the next ticket or unit label." line goes.
+- [ ] **AC-8 · A scan in a hurry is never lost.** With the switch On, a second scan made while the first is still moving waits its
+  turn and moves after it, in the order scanned; no scan is dropped or replaced. A move may wait for the "Your scans today" list to
+  finish loading, but for about 5 seconds at most; then it is sent anyway. If its result card then doesn't show, the card reads
+  "B-0147-04 may have moved. Check Your scans today." (for a ticket, "B-0147 may have moved. Check Your scans today.").
 
 ---
 
 ## Technical work
 > [!warning] Complex · CRITICAL · backend + frontend · 5 commits
-> Tech-lead · 2026-11-19 · approved 2026-11-19
+> Tech-lead · 2026-11-19 · approved 2026-11-19 · delivered 2026-11-20
 > Why complex: a new column on the move history, a changed contract on the Scan page (a ticket posts `fast` and gets a result card,
 > the page learns which code a link opened), and the rule that stops a reload from moving twice. Size: about **840 lines**, a third of
 > them tests (M). Design record: [ADR-0032](../adr/0032-fast-scanning-by-default.md), amending ADR-0031 §3.
@@ -213,6 +225,33 @@ Every step keeps `composer test`, `npx vp test`, `npm run check`, `npm run types
 
 > [!example]- Files (1)
 > - `tests/Browser/ProductionUnitCodesTest.php`
+
+#### INV-34-f · Fix round after acceptance (D-39, 2026-11-20)
+**Commit:** squashed into INV-34's feature commit.
+
+- Turning the switch On or Off keeps a result card and its links; only the idle line goes (AC-7).
+- The camera link's toast "Scanned …" is an information toast, not a success (AC-5).
+- Scans in a hurry go through one queue, one at a time, in the order scanned: each is looked up and moved before the next starts,
+  so no request can take another move's result. A move waits for "Your scans today" to finish loading for 5 seconds at most, then
+  goes anyway; a move sent whose result doesn't arrive reads "B-0147-04 may have moved. Check Your scans today." (AC-8). The queue
+  pauses while a confirm is open and goes on when it closes. INV-36 (the server side of the lost flash) is not needed for this.
+- The just-moved confirm shows the warning, then the switch line, then the batch note (AC-4): the switch line becomes its own part
+  of the confirm instead of being added to the note.
+- Beside **See the restock**: "Wrong unit? Undo the restock." / "Wrong batch? Undo the restock.", both to that restock (AC-2, AC-3).
+- Second round (D-40, AC-4): the just-moved confirm (switch On, with a warning) opens with the keyboard on its title, not on the move
+  button, so a scanner's Enter presses nothing; other confirms keep their first focus. A scan made while any confirm is open is
+  dropped, never held; scans already waiting before it opened keep AC-8's turn. The switch line is a plain muted sentence. The
+  confirm is capped to the screen and only its middle scrolls, so at 375 × 667 the title, the warning and both buttons stay in view.
+
+**Tests**
+- Toggling keeps a done card (and its links) and drops the idle line; the toast's tone; two quick scans both move in order; a read
+  that never finishes (the move goes after 5 seconds, fake timers); the "may have moved" sentence for a unit and a ticket; the
+  order of the confirm's parts; the two undo links. The browser golden path is re-run.
+
+> [!example]- Files (8)
+> - `resources/js/pages/scan/index.tsx`, `resources/js/components/scan/{use-link-arrival.ts,use-scan-queue.ts,scan-result-card.tsx,scan-confirm.tsx}` (`use-scan-queue.ts` new: the one queue)
+> - `resources/js/pages/scan/index.test.tsx`, `resources/js/components/scan/fast-scan.test.tsx`
+> - `tests/Browser/ProductionUnitCodesTest.php` (D-40: the 375 × 667 check of the just-moved confirm)
 
 ### Contract (frozen before dispatch)
 All in INV-34-b, in `resources/js/types/domain.ts`. No new route.
