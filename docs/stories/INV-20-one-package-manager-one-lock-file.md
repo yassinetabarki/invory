@@ -5,7 +5,7 @@ type: tech
 phase: Colour × size variants
 priority: Should
 size: S
-status: Proposed
+status: Planned
 created: 2026-11-21
 tags:
   - tech
@@ -54,7 +54,7 @@ tags:
 
 ## Technical work
 > [!warning] Complex · CRITICAL + NON-CRITICAL · frontend + backend + tech-lead · 2 commits
-> Tech-lead · 2026-11-21 · proposed
+> Tech-lead · 2026-11-21 · approved 2026-11-21 · delivered 2026-11-21 (CI half of AC-5 waits for the push)
 > Why complex: it changes how every check is installed, locally and in CI, and the first CI run tests newer package versions than CI
 > has ever run; there are design choices worth recording (version pin, npm guard, npm-only settings).
 
@@ -83,7 +83,8 @@ leave out the generated lock file (+158 lines of pnpm's own entry) and the delet
 - `package.json`: add `"packageManager": "pnpm@12.16.1"`; add `"engines": { "npm": "please-use-pnpm" }`; remove the npm-only
   `overrides` block (see Decisions). Nothing else changes: same dependencies, same ranges, same scripts.
 - `.npmrc`: add `engine-strict=true` under `ignore-scripts=true` (together with `engines.npm` this makes `npm install`, `npm ci` and
-  `npm install <package>` stop with `notsup`, while `npm run` and `npx` keep working; tried on npm 11.12.1 on 2026-11-21).
+  `npm install <package>` stop before writing anything, while `npm run` and `npx` keep working; tried on npm 11.12.1 on 2026-11-21.
+  As built, npm already fails on this tree's peer dependencies (`ERESOLVE`); past that, `--legacy-peer-deps` stops on `notsup`).
 - `pnpm-workspace.yaml`: only if the overrides move there (see Decisions); otherwise unchanged.
 - Delete `package-lock.json`. Run `pnpm install` once to refresh `pnpm-lock.yaml`.
 - `README.md` Step 1 note and the Shortcut: install with `pnpm install` (the setup runs `--frozen-lockfile`); pnpm comes from
@@ -131,7 +132,7 @@ leave out the generated lock file (+158 lines of pnpm's own entry) and the delet
 > - `README.md`
 > - `.github/workflows/tests.yml`
 > - `docs/SETUP.md`
-> - possibly `pnpm-workspace.yaml` (only if the overrides move there)
+> - `pnpm-workspace.yaml` (the overrides moved there, as built)
 
 #### INV-20-b · Write the decision down and close the debt items
 **Commit:** `docs: pnpm only, INV-20 done (INV-20)`
@@ -170,6 +171,9 @@ No change to routes, props or `resources/js/types/domain.ts`. The frozen part is
   and every package that wants `vite` gets the root's Vite+ alias (no plain `vite` package is installed). Moving it to
   `pnpm-workspace.yaml` keeps the intent but makes pnpm re-resolve every package, which could move versions. The frontend developer
   tries the move once; if check 1 shows any version change, the block is dropped instead and ADR-0033 says how to add it later.
+  **As built:** the move worked with no version change (the lock only gained an `overrides:` block), so the overrides now live in
+  `pnpm-workspace.yaml`, with `vite` as the literal `npm:@voidzero-dev/vite-plus-core@0.3.3` (pnpm 12 warns that `$vite` is
+  deprecated); it changes together with the `vite` alias in `package.json` (ADR-0033 §4).
 - **Gate names stay as they are.** They are valid under pnpm (see Contract); renaming them would mean editing CLAUDE.md, the agent
   files and the skills, which are process documents (question below). CI and Composer scripts use the pnpm forms.
 - **Left alone on purpose:** `.gitignore` (its `npm-debug.log` line is harmless), `compose.yaml` and `docker/` (no Node in Docker),
@@ -193,6 +197,6 @@ tech-lead. The human commits and pushes; the first CI run proves the CI half of 
   (Node 24 ships corepack, which also reads `packageManager`).
 - **`engine-strict` may also make pnpm strict about the Node version that packages ask for.** → Check 2 shows it; if
   `pnpm install --frozen-lockfile` is refused for that reason, drop the guard and keep the CI lock-file check.
-- **Somebody runs `npm install <package>` out of habit**, an agent included. → It is refused with `notsup` and the required
-  `please-use-pnpm`; `npx shadcn@latest add` keeps working (shadcn sees `pnpm-lock.yaml` and installs with pnpm).
+- **Somebody runs `npm install <package>` out of habit**, an agent included. → It is refused (`ERESOLVE`, or `notsup` with the
+  required `please-use-pnpm`) and writes nothing; `npx shadcn@latest add` keeps working (shadcn sees `pnpm-lock.yaml` and installs with pnpm).
 - **The golden path CI job is already red** (INV-19, since INV-13). → AC-5 names it; it doesn't block INV-20.

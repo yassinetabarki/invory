@@ -5,6 +5,10 @@
 > **Phases & Goals:** [ROADMAP.md](ROADMAP.md) · **Progress:** [STATUS.md](STATUS.md)
 
 > [!history] Last Cleaned: 2026-11-09
+> - **D-41 (2026-11-21, human):** order change. The tech-lead's tech items go first: **`INV-20`** (one package manager, pnpm only; card
+>   [INV-20](stories/INV-20-one-package-manager-one-lock-file.md), Technical work approved, `Planned`, being built now), then **`INV-19`**
+>   (the stale orders browser test that keeps CI's golden path job red), then `INV-32`, `INV-27`, `INV-9`, `INV-7`. `INV-35`, `INV-36`
+>   and `INV-37` stay as they are.
 > - **INV-34 Done** (accepted by the human 2026-11-20 after the click-through; code `335c49f`, docs `03058c3`; two commits on `main`,
 >   nothing pushed). The Scan page's switch **Move units as soon as I scan** now starts **On**, covers batch tickets and a QR link opened
 >   from the phone's own camera (toast "Scanned B-0147-04."), asks first only when a ticket or unit moved less than 2 minutes ago, and
@@ -220,7 +224,7 @@
 13. **INV-31** (Every move joins its start's batch) — `#done` *(Accepted 2026-11-14, `88ad89a` · `0cc198a` · `2a7da95` · `eb40a9f`; PostgreSQL parity run and dev-database migration still owed)*
 14. **INV-17** (Per-unit QR codes) — `#done` *(Accepted 2026-11-16, `7faa6bb` · `aff6d03`; PostgreSQL parity run green, dev-database migrated)*
 15. **INV-34** (Fast scanning on by default) — `#done` *(Accepted 2026-11-20, `335c49f`, docs `03058c3`; the red `types:check` is an open item, not decided)*
-16. **Next Sequence:** `INV-32` *(Orders grid with a working status; place proposed)* ➔ `INV-27` *(Live production screen)* ➔ `INV-9` ➔ `INV-7`
+16. **Next Sequence (D-41):** `INV-20` *(One package manager and one lock file; tech, being built)* ➔ `INV-19` *(the stale orders browser test; tech)* ➔ `INV-32` *(Orders grid with a working status; place proposed)* ➔ `INV-27` *(Live production screen)* ➔ `INV-9` ➔ `INV-7`
 8. **Card Structure:** Each feature receives a UI card first (`INV-n-<slug>-ui.md`), followed by a development card (`INV-n-<slug>.md`).
 9. **Shared UI Cards:** `INV-2`, `INV-8`, and `INV-9` share the same UI card but are accepted individually; so do `INV-5` and `INV-15`.
 10. **Phase 7 Tech Allowance:** `F-43` · `F-46` · `F-52` · `F-53`
@@ -229,6 +233,8 @@
 
 | ID         | What it brings                                               | Type    | Status                        | Priority / Size    |
 | ---------- | ------------------------------------------------------------ | ------- | ----------------------------- | ------------------ |
+| **INV-20** | One package manager (pnpm only) and one lock file            | Tech    | `Planned`                     | Should / S         |
+| **INV-19** | Fix the stale orders browser test (CI golden path red)       | Tech    | `Idea`                        | Should / S         |
 | **INV-32** | Orders grid with a working status (place proposed)           | Feature | `Idea`                        | Should / L         |
 | **INV-37** | Scan page polish from the INV-34 reviews (place proposed)    | Feature | `Idea`                        | Could / S          |
 | **INV-27** | Live production screen: a TV board of batches and new orders | Feature | `UI approved` 2026-11-12      | Should / M–L       |

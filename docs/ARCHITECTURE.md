@@ -24,7 +24,7 @@ The app then answers two questions for every product:
 | Styling/UI | **Tailwind CSS 4** + **shadcn/ui** (Radix) + lucide icons + sonner toasts | |
 | Typed routes | **Laravel Wayfinder** | Generates TypeScript functions for every controller action and named route. |
 | Auth | **Laravel Fortify** (starter kit) | Login, registration, password reset, 2FA. One workshop per account ([ADR-0013](adr/0013-one-workshop-per-account.md)): registration creates the workshop. |
-| Tooling (FE) | **Vite+** (`vp`): Vite 8, Oxlint, Oxfmt, **Vitest** | `npm run check`, `npm run types:check`, `npx vp test` |
+| Tooling (FE) | **Vite+** (`vp`): Vite 8, Oxlint, Oxfmt, **Vitest**; **pnpm 12.16.1** is the only package manager (`packageManager`, one lock file `pnpm-lock.yaml`, [ADR-0033](adr/0033-pnpm-only.md)) | `npm run check`, `npm run types:check`, `npx vp test` (install with `pnpm install --frozen-lockfile`) |
 | Tooling (BE) | **Pest 4**, **Larastan**, **Pint** | `composer test` |
 | Database | **PostgreSQL** (Docker in dev, and production). SQLite in-memory for the fast test suite only. | Write portable SQL only. The parity suite runs on PostgreSQL locally (`composer test:pgsql`) and in CI. |
 | Dev environment | Native PHP 8.3 + Composer (app on `php artisan serve` :8000 via `composer dev`, tooling, agents) + **Docker Compose** for PostgreSQL and Mailpit only | See [ADR-0012](adr/0012-dev-docker-db-and-mail-only.md) and [SETUP.md](SETUP.md). |

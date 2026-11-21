@@ -63,7 +63,7 @@ and `php artisan migrate` has been run on the dev database `laravel` — **nothi
 INV-21.** **INV-34 "Fast scanning on by default" is `Done`** (accepted 2026-11-20 after two fix rounds and your click-through; code `335c49f`,
 docs `03058c3`, both on `main`, nothing pushed): the Scan page's switch **Move units as soon as I scan** now starts On, also moves a
 batch ticket and a QR link opened from the phone's own camera at once, and asks first only when a ticket or unit moved less than 2
-minutes ago. **Next:** INV-32 "Orders grid with a working status" (an idea; it waits for your answers and a design), then INV-27
+minutes ago. **Next (D-41, 2026-11-21):** INV-20 (one package manager, tech) and INV-19 (the stale orders browser test, tech), then INV-32 "Orders grid with a working status" (an idea; it waits for your answers and a design), then INV-27
 "Live production screen" (UI card `Approved` 2026-11-12, development card `Draft`), then INV-9 "Print barcode labels" (card
 `Ready`), then INV-7.
 **Phase 5: Customer orders** (started 2026-10-15, D-12; on hold since 2026-10-24). **Done:** S-48 (accepted 2026-10-15), and **F-41, S-49
@@ -105,7 +105,7 @@ tech-lead's delivery report of 2026-11-20 (before the second fix round): compose
 gates green after the second round except `types:check` (see the open decision above). **Not tried on a real phone:** the 375 × 667
 confirm was measured in the browser test only, and the 5 second ceiling and the "may have moved" card are covered by tests only.
 The polish from the reviews waits as `INV-37` (`Idea`), the more detailed scan log as `INV-35` (`Idea`), and `INV-36` (the flash lost
-while a deferred read loads) is the tech-lead's tech-debt item. Next: `INV-32`, then `INV-27`, `INV-9`, `INV-7`.
+while a deferred read loads) is the tech-lead's tech-debt item. Next (D-41): `INV-20`, `INV-19`, then `INV-32`, then `INV-27`, `INV-9`, `INV-7`.
 
 **Done on 2026-11-16: INV-17 "Per-unit QR codes" accepted.** You ran the click-through, migrated the dev database, and accepted it;
 it landed as three commits on `main`: `aff6d03` (PostgreSQL parity fix for the INV-21 schema test), `7faa6bb` (the feature, steps
@@ -564,7 +564,7 @@ All phase branches (`phase/1-materials`, `phase/2-ui-first-preview`, `phase/3-pe
    per product, D-29) is `Done` (2026-11-07, `e069997`); INV-16 is `Done` (2026-11-09, `e01b2ea`, accepted without a click-through); INV-21 (material stock per colour) is `Done` (2026-11-13, `3393a0b`); INV-31 (every move joins its start's batch) is `Done`
    (2026-11-14, `88ad89a` … `eb40a9f`, accepted after a click-through); **INV-17 (per-unit QR codes) is `Done`** (2026-11-16,
    `7faa6bb`, `aff6d03`, accepted after a click-through); **INV-34 (fast scanning on by default) is `Done`** (2026-11-20, `335c49f`,
-   docs `03058c3`); next is INV-32 (an idea), then INV-27 (live production screen; UI card `Approved` 2026-11-12,
+   docs `03058c3`); next (D-41) is INV-20, then INV-19, then INV-32 (an idea), then INV-27 (live production screen; UI card `Approved` 2026-11-12,
    development card `Draft`), then INV-9 (card `Ready`), then INV-7. `composer test:pgsql` is now green and `php artisan migrate`
    has run on `laravel`, closing the items that were owed for INV-21 and INV-31 as well.
 5. Product-owner, at the next grooming: INV-7 (bigger tap targets on the Settings pages, a Could) gets its card when you ask.
