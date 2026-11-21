@@ -3,3 +3,7 @@ packages:
 
 publicHoistPattern:
     - '@inertiajs/core'
+
+overrides:
+    shell-quote: ^1.12.0
+    vite: 'npm:@voidzero-dev/vite-plus-core@0.3.3'

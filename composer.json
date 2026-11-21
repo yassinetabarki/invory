@@ -52,8 +52,8 @@
             "@php artisan key:generate",
             "@php artisan migrate --force",
             "@php artisan storage:link",
-            "npm install",
-            "npm run build"
+            "pnpm install --frozen-lockfile",
+            "pnpm run build"
         ],
         "dev": [
             "Composer\\Config::disableProcessTimeout",
@@ -67,8 +67,8 @@
         ],
         "ci:check": [
             "Composer\\Config::disableProcessTimeout",
-            "npm run check",
-            "npm run types:check",
+            "pnpm run check",
+            "pnpm run types:check",
             "@test"
         ],
         "types:check": [
@@ -113,7 +113,7 @@
     },
     "scripts-descriptions": {
         "test:pgsql": "PostgreSQL parity suite: Pest against the Docker `testing` database (127.0.0.1:5432)",
-        "test:browser": "Golden path in Chromium (Pest browser plugin): needs a current `npm run build` and `npx playwright install chromium`"
+        "test:browser": "Golden path in Chromium (Pest browser plugin): needs a current `pnpm run build` and `pnpm exec playwright install chromium`"
     },
     "extra": {
         "laravel": {

@@ -6,7 +6,7 @@ How the pieces fit ([ADR-0012](adr/0012-dev-docker-db-and-mail-only.md)):
 |---|---|
 | **Native PHP ≥ 8.3 + Composer** on the PATH (this machine: PHP 8.3.35 under `C:\laragon\bin\php\…`, used only as a PATH entry; the Laragon app isn't needed) | Serving the app (`composer dev` → `php artisan serve` on :8000), `php artisan` commands, Pint, Larastan, Pest, Wayfinder, Boost MCP, Claude Code agents |
 | **Docker Compose** (Docker Desktop) | **PostgreSQL 18** (`pgsql`, 5432) and **Mailpit** (`mailpit`, SMTP 1026, inbox 8026). Nothing else |
-| **Node 24** | `npm run dev` / `build`, Vite+, Vitest |
+| **Node 24 + pnpm 12.16.1** (the only package manager, INV-20; the version comes from `packageManager` in `package.json`) | Installing the JavaScript packages, `npm run dev` / `build`, Vite+, Vitest |
 
 Only PHP 8.3 runs locally. CI also runs the suite on PHP 8.5 (`.github/workflows/tests.yml`).
 
@@ -25,12 +25,20 @@ Scoop…). On a new machine:
 
 **Docker Desktop** running (no WSL integration needed: the project only runs `docker compose` from Windows).
 
+**Node 24 and pnpm.** Install pnpm once with `corepack enable` (Node 24 ships corepack) or `npm install -g pnpm`; any pnpm switches
+itself to the version in `package.json` (`packageManager`, pinned in `pnpm-lock.yaml` too). `pnpm-lock.yaml` is the only lock file:
+install with `pnpm install --frozen-lockfile`, add a package with `pnpm add <name>` (`-D` for a dev tool). `npm install` is refused on
+purpose (`engines.npm` plus `engine-strict` in `.npmrc`), because an npm install over the pnpm tree mixes package versions
+([ADR-0033](adr/0033-pnpm-only.md)).
+
 Verify:
 ```powershell
 php -v              # 8.3.x or newer
 php -m              # includes pdo_sqlite, pdo_pgsql, intl, mbstring, sockets, zip
 composer -V
 docker version
+node -v             # v24.x
+pnpm -v             # 12.16.1
 ```
 
 ## 2. How the repository was scaffolded (history)
@@ -44,7 +52,7 @@ Boost: `php artisan boost:install` was run with **Claude Code** selected (guidel
 ## 3. First run of a fresh clone
 ```powershell
 docker compose up -d          # pgsql + mailpit
-composer setup                # composer install, .env from .env.example, key, migrate, storage:link, npm install, npm run build
+composer setup                # composer install, .env from .env.example, key, migrate, storage:link, pnpm install --frozen-lockfile, pnpm run build
 ```
 `composer setup` copies `.env.example` to `.env` only when `.env` doesn't exist. The template already points at the Docker services:
 `DB_HOST=127.0.0.1`, `DB_PORT=5432`, `DB_DATABASE=laravel`, `DB_USERNAME=sail`, `DB_PASSWORD=password` (the volume's existing credentials),
@@ -61,7 +69,7 @@ their demo values. Agents never run it on the dev database `laravel`.
 docker compose up -d          # PostgreSQL + Mailpit
 composer dev                  # php artisan serve on :8000 + queue listener + Vite (Ctrl+C stops all)
 ```
-Or, in two terminals: `php artisan serve --port=8000` and `npm run dev`.
+Or, in two terminals: `php artisan serve --port=8000` and `pnpm run dev`.
 - App: http://localhost:8000 · Mailpit inbox: http://localhost:8026 (verification and password-reset emails) · DB from Windows tools:
   `127.0.0.1:5432`, user `sail`, password `password`, database `laravel`.
 - Database commands run natively: `php artisan migrate`, `php artisan tinker`.
@@ -108,6 +116,9 @@ npm run build
 composer test:browser   # golden path (S-08): one Pest browser test in Chromium; needs the build above (§6)
 composer test:pgsql     # PostgreSQL parity: the same Pest suite against Docker PostgreSQL, database `testing` (Docker up)
 ```
+The gate names stay as they are under pnpm: `npm run …` and `npx vp test` only start scripts and tools already installed and never
+install anything, so they give the same result as `pnpm run …` and `pnpm exec vp test` (which CI and the Composer scripts use). Only
+installing must go through pnpm (§1).
 `composer test:pgsql` clears the config cache and sets `DB_CONNECTION=pgsql` and `DB_DATABASE=testing` for the run; host, port and credentials
 come from `.env`. A guard in `tests/TestCase.php` aborts any PostgreSQL run on another database, so the dev database `laravel` can't be wiped.
 Never run two parity suites at once (they share `testing`). The `testing` database is created by `docker/pgsql/create-testing-database.sql`
@@ -131,7 +142,7 @@ lint, types, Vitest, build; PHP 8.3; it also runs the demo-data step twice on it
 browser sees the test's own in-memory SQLite database (RefreshDatabase) and never `laravel`. One-time setup per machine (H-3: not part of
 `composer setup`):
 ```powershell
-npx playwright install chromium   # ~110 MB into %LOCALAPPDATA%\ms-playwright (Chrome headless shell)
+pnpm exec playwright install chromium   # ~110 MB into %LOCALAPPDATA%\ms-playwright (Chrome headless shell)
 ```
 Then `npm run build` and `composer test:browser` (~5–10 s). The test lives in `tests/Browser/GoldenPathTest.php`; it is not part of
 `composer test` (phpunit.xml's suites are Unit, Feature, Arch). It always loads the built `public/build`, even while `composer dev` runs.

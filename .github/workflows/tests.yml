@@ -25,6 +25,13 @@ jobs:
         with:
           persist-credentials: false
 
+      # INV-20: pnpm-lock.yaml is the only lock file; another one committed by mistake fails the build.
+      - name: One lock file
+        run: |
+          for lock in package-lock.json yarn.lock bun.lock bun.lockb; do
+            if [ -e "$lock" ]; then echo "::error file=$lock::$lock found: this project uses pnpm only (pnpm-lock.yaml)."; exit 1; fi
+          done
+
       - name: Setup PHP
         uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2
         with:
@@ -34,12 +41,17 @@ jobs:
           tools: composer:v2
           coverage: none
 
+      # pnpm at the version package.json names (packageManager), the only package manager (INV-20, ADR-0033).
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
       - name: Setup Node
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: '24'
 
-      # composer install, .env, key, migrate (SQLite), storage:link, npm install and `npm run build` (also regenerates Wayfinder).
+      # composer install, .env, key, migrate (SQLite), storage:link, `pnpm install --frozen-lockfile` and `pnpm run build` (also
+      # regenerates Wayfinder).
       - name: Setup Application
         run: composer setup
         # .env.example is the native-dev template (PostgreSQL on 127.0.0.1, ADR-0007). This job has no database service, so the setup
@@ -60,9 +72,9 @@ jobs:
           DB_DATABASE: ${{ github.workspace }}/database/database.sqlite
 
       - name: Frontend tests (Vitest)
-        run: npx vp test
+        run: pnpm exec vp test
 
-      # npm run check · npm run types:check · composer test (pint --test, larastan, pest incl. arch)
+      # pnpm run check · pnpm run types:check · composer test (pint --test, larastan, pest incl. arch)
       - name: Run CI Checks
         run: composer ci:check
 
@@ -86,12 +98,15 @@ jobs:
           tools: composer:v2
           coverage: none
 
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
       - name: Setup Node
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: '24'
 
-      # As in the ci job: dependencies (including the playwright npm package), .env, key, storage:link and the production build the
+      # As in the ci job: dependencies (including the playwright package), .env, key, storage:link and the production build the
       # browser test loads. The setup migration runs on a SQLite file; the test itself uses phpunit.xml's in-memory SQLite.
       - name: Setup Application
         run: composer setup
@@ -100,7 +115,7 @@ jobs:
           DB_DATABASE: ${{ github.workspace }}/database/database.sqlite
 
       - name: Install Chromium
-        run: npx playwright install --with-deps chromium
+        run: pnpm exec playwright install --with-deps chromium
 
       - name: Golden path
         run: composer test:browser
@@ -165,6 +180,9 @@ jobs:
           tools: composer:v2
           coverage: none
 
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
       - name: Setup Node
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
@@ -185,8 +203,8 @@ jobs:
       # Inertia's page-existence check and the Vite manifest need the built frontend.
       - name: Build frontend
         run: |
-          npm ci
-          npm run build
+          pnpm install --frozen-lockfile
+          pnpm run build
 
       # Job-level DB_* env vars take precedence over phpunit.xml's SQLite defaults.
       - name: Pest on PostgreSQL

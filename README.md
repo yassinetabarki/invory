@@ -72,7 +72,7 @@ apply).
 
 > **Shortcut:** after Step 3 (Docker running), `composer setup` does the rest of the installation in one command: `composer install`,
 > creates `.env` from `.env.example` (only if `.env` doesn't exist), `php artisan key:generate`, `php artisan migrate --force`,
-> `php artisan storage:link`, `pnpm install` and `pnpm run build`. Then go to Step 6 (demo data) and Step 7 (run).
+> `php artisan storage:link`, `pnpm install --frozen-lockfile` and `pnpm run build`. Then go to Step 6 (demo data) and Step 7 (run).
 
 ---
 
@@ -86,9 +86,9 @@ pnpm install
 ```
 
 > This repo is a **pnpm workspace** (`pnpm-workspace.yaml`): use `pnpm`, not `npm`, for every Node command in this guide (`pnpm install`,
-> `pnpm run dev`/`build`, `pnpm exec vp test`…). Plain `npm install` can fail on this project's peer-dependency graph with an internal npm
-> error (`Cannot read properties of null (reading 'edgesOut')`) — that's a bug in npm's resolver, not a problem with your machine.
-> Install pnpm once if you don't have it: `corepack enable` (ships with Node ≥ 16.9), or `npm install -g pnpm`.
+> `pnpm run dev`/`build`, `pnpm exec vp test`…). `npm install` is refused on purpose (`engines` in `package.json` plus `engine-strict` in
+> `.npmrc`), so the installed packages can't be mixed. Install pnpm once if you don't have it: `corepack enable` (Node 24), or
+> `npm install -g pnpm`. It then switches itself to the version named in `package.json` (`packageManager`).
 
 ---
 
