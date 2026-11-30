@@ -5,8 +5,14 @@
 > **Phases & Goals:** [ROADMAP.md](ROADMAP.md) · **Progress:** [STATUS.md](STATUS.md)
 
 > [!history] Last Cleaned: 2026-11-09
+> - **INV-20 Done** (accepted by the human 2026-11-30 without a click-through; code `300f08f`, docs `43e3e00`; both on `main` and
+>   pushed). pnpm 12.16.1 is the only package manager and `pnpm-lock.yaml` the only lock file (`package-lock.json` deleted); every
+>   install (`composer setup`, `composer ci:check`, the CI jobs, the README, `docs/SETUP.md`) uses `pnpm install --frozen-lockfile`,
+>   and a stray `npm install` is refused. ADR-0033 records it; TECH-DEBT shows it done and INV-33 part (c) closed. CI proof comes with
+>   the next push. It left the open list. **Next: `INV-19`, then `INV-32`, `INV-27`, `INV-9`, `INV-7`.**
 > - **D-41 (2026-11-21, human):** order change. The tech-lead's tech items go first: **`INV-20`** (one package manager, pnpm only; card
->   [INV-20](stories/INV-20-one-package-manager-one-lock-file.md), Technical work approved, `Planned`, being built now), then **`INV-19`**
+>   [INV-20](stories/INV-20-one-package-manager-one-lock-file.md), Technical work approved 2026-11-21, `Planned`; done 2026-11-30, see
+>   the note above), then **`INV-19`**
 >   (the stale orders browser test that keeps CI's golden path job red), then `INV-32`, `INV-27`, `INV-9`, `INV-7`. `INV-35`, `INV-36`
 >   and `INV-37` stay as they are.
 > - **INV-34 Done** (accepted by the human 2026-11-20 after the click-through; code `335c49f`, docs `03058c3`; two commits on `main`,
@@ -185,7 +191,7 @@
   - `INV-22`, `INV-23`, `INV-24`: tech-debt items proposed by the tech-lead on 2026-11-08, outside the order (list load time on a throttled host; the mirrored tie-break and the cells read twice; `ProductionCutMaterialFactory` and `unit_id` under strict models). `INV-25`: the polish and gaps collected from INV-16's UX review (2026-11-09). See [TECH-DEBT.md](TECH-DEBT.md).
   - `INV-21`: Material stock per colour (stock and cost per colour for materials such as fabric). Added 2026-11-08 (D-30); UI card `Approved` 2026-11-08; development card `Ready` (approved 2026-11-08); **`Done` 2026-11-13 (`3393a0b`)**.
   - `INV-18`: Sizes chosen per product, managed in Settings (done 2026-11-07, `e069997`).
-  - `INV-19`, `INV-20`: tech-debt items proposed by the tech-lead on 2026-11-07 (the stale orders browser test; one package manager and lock file), see [TECH-DEBT.md](TECH-DEBT.md).
+  - `INV-19`, `INV-20`: tech-debt items proposed by the tech-lead on 2026-11-07 (the stale orders browser test; one package manager and lock file). **`INV-20` done 2026-11-30 (`300f08f`, `43e3e00`).** See [TECH-DEBT.md](TECH-DEBT.md).
   - `INV-17`: Per-unit QR codes, moving units one by one besides whole batches. Added 2026-11-06 (D-28), placed after `INV-16` and before `INV-9`. UI card `Approved` 2026-11-06, development card `Ready` 2026-11-06, split with `INV-31` on 2026-11-13 (D-36); Technical work for steps e–p approved 2026-11-14 (`Planned`); **`Done` 2026-11-16 (`7faa6bb`, `aff6d03`)** (see Item Details).
   - `INV-15`: Work tickets and Scan, split from INV-5 on 2026-11-02 (D-24); shares INV-5's UI card (done 2026-11-03).
   - `INV-1` to `INV-5`: Variant rework items (`INV-1`, `INV-2`, `INV-3`, `INV-4` and `INV-5` are all done).
@@ -223,8 +229,8 @@
 12. **INV-21** (Material stock per colour) — `#done` *(Accepted 2026-11-13, `3393a0b`; PostgreSQL parity run and dev-database migration still owed)*
 13. **INV-31** (Every move joins its start's batch) — `#done` *(Accepted 2026-11-14, `88ad89a` · `0cc198a` · `2a7da95` · `eb40a9f`; PostgreSQL parity run and dev-database migration still owed)*
 14. **INV-17** (Per-unit QR codes) — `#done` *(Accepted 2026-11-16, `7faa6bb` · `aff6d03`; PostgreSQL parity run green, dev-database migrated)*
-15. **INV-34** (Fast scanning on by default) — `#done` *(Accepted 2026-11-20, `335c49f`, docs `03058c3`; the red `types:check` is an open item, not decided)*
-16. **Next Sequence (D-41):** `INV-20` *(One package manager and one lock file; tech, being built)* ➔ `INV-19` *(the stale orders browser test; tech)* ➔ `INV-32` *(Orders grid with a working status; place proposed)* ➔ `INV-27` *(Live production screen)* ➔ `INV-9` ➔ `INV-7`
+15. **INV-34** (Fast scanning on by default) — `#done` *(Accepted 2026-11-20, `335c49f`, docs `03058c3`; the red `types:check` was fixed by INV-20, 2026-11-30)*
+16. **Next Sequence (D-41):** `INV-19` *(the stale orders browser test; tech)* ➔ `INV-32` *(Orders grid with a working status; place proposed)* ➔ `INV-27` *(Live production screen)* ➔ `INV-9` ➔ `INV-7`
 8. **Card Structure:** Each feature receives a UI card first (`INV-n-<slug>-ui.md`), followed by a development card (`INV-n-<slug>.md`).
 9. **Shared UI Cards:** `INV-2`, `INV-8`, and `INV-9` share the same UI card but are accepted individually; so do `INV-5` and `INV-15`.
 10. **Phase 7 Tech Allowance:** `F-43` · `F-46` · `F-52` · `F-53`
@@ -233,7 +239,6 @@
 
 | ID         | What it brings                                               | Type    | Status                        | Priority / Size    |
 | ---------- | ------------------------------------------------------------ | ------- | ----------------------------- | ------------------ |
-| **INV-20** | One package manager (pnpm only) and one lock file            | Tech    | `Planned`                     | Should / S         |
 | **INV-19** | Fix the stale orders browser test (CI golden path red)       | Tech    | `Idea`                        | Should / S         |
 | **INV-32** | Orders grid with a working status (place proposed)           | Feature | `Idea`                        | Should / L         |
 | **INV-37** | Scan page polish from the INV-34 reviews (place proposed)    | Feature | `Idea`                        | Could / S          |

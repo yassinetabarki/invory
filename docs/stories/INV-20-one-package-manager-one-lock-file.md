@@ -5,7 +5,7 @@ type: tech
 phase: Colour × size variants
 priority: Should
 size: S
-status: Planned
+status: Done
 created: 2026-11-21
 tags:
   - tech
@@ -32,23 +32,24 @@ tags:
 > - Adding one package means changing both lock files (INV-33, part c).
 
 ## Acceptance criteria
-- [ ] **AC-1 · One lock file.** `package-lock.json` is gone and `pnpm-lock.yaml` is the only lock file. Its package versions are the
+- [x] **AC-1 · One lock file.** `package-lock.json` is gone and `pnpm-lock.yaml` is the only lock file. Its package versions are the
   ones local checks use today (Inertia 3.9.1, React 19.3.1); the only addition is pnpm's own entry. A CI check fails if a
-  `package-lock.json`, `yarn.lock` or `bun.lock` is ever committed again.
-- [ ] **AC-2 · One pnpm version.** `package.json` names pnpm 12.16.1 (the version that wrote the lock file). Local runs and the CI
-  checks both use that version.
-- [ ] **AC-3 · Every install uses pnpm.** `composer setup`, `composer ci:check`, the three CI jobs, the README and `docs/SETUP.md`
+  `package-lock.json`, `yarn.lock` or `bun.lock` is ever committed again. ✅ 2026-11-30 · 300f08f, 43e3e00
+- [x] **AC-2 · One pnpm version.** `package.json` names pnpm 12.16.1 (the version that wrote the lock file). Local runs and the CI
+  checks both use that version. ✅ 2026-11-30 · 300f08f, 43e3e00
+- [x] **AC-3 · Every install uses pnpm.** `composer setup`, `composer ci:check`, the three CI jobs, the README and `docs/SETUP.md`
   install with `pnpm install --frozen-lockfile` (exactly what the lock file says, or stop) and build with `pnpm run build`. Nothing
-  runs `npm install` or `npm ci` any more.
-- [ ] **AC-4 · npm can't mix the packages again.** `npm install` in the project stops with an error and changes nothing: no
+  runs `npm install` or `npm ci` any more. ✅ 2026-11-30 · 300f08f, 43e3e00
+- [x] **AC-4 · npm can't mix the packages again.** `npm install` in the project stops with an error and changes nothing: no
   `package-lock.json` appears and the installed packages are untouched. The checks keep their names: `npm run check`,
   `npm run types:check`, `npm run build` and `npx vp test` still run and give the same result as `pnpm run check`,
-  `pnpm run types:check`, `pnpm run build` and `pnpm exec vp test`.
-- [ ] **AC-5 · Green from a clean install.** In a fresh copy of the project, `pnpm install --frozen-lockfile` passes and every check is
+  `pnpm run types:check`, `pnpm run build` and `pnpm exec vp test`. ✅ 2026-11-30 · 300f08f, 43e3e00
+- [x] **AC-5 · Green from a clean install.** In a fresh copy of the project, `pnpm install --frozen-lockfile` passes and every check is
   green (`npm run types:check` with 0 errors). After the human's next push, the CI jobs `ci` and `pgsql` (PHP 8.3 and 8.5) are green;
   `golden path` is green or fails only in `tests/Browser/OrderGoldenPathTest.php`, which has been red since INV-13 (INV-19).
-- [ ] **AC-6 · Recorded.** The decision is written down as ADR-0033; `docs/TECH-DEBT.md` shows INV-20 as done and part (c) of INV-33 as
-  closed by it.
+  ✅ 2026-11-30 · 300f08f, 43e3e00 (the CI half waits for the next push)
+- [x] **AC-6 · Recorded.** The decision is written down as ADR-0033; `docs/TECH-DEBT.md` shows INV-20 as done and part (c) of INV-33 as
+  closed by it. ✅ 2026-11-30 · 300f08f, 43e3e00
 
 ---
 
