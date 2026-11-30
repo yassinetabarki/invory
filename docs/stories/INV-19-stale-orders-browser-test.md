@@ -5,7 +5,7 @@ type: tech
 phase: Colour × size variants
 priority: Should
 size: S
-status: Planned
+status: Done
 created: 2026-11-30
 tags:
   - tech
@@ -58,39 +58,40 @@ tags:
 
 ## Acceptance criteria
 
-- [ ] **AC-1 · It passes on today's `main`.** `php artisan test tests/Browser/OrderGoldenPathTest.php --compact` ends with `1 passed`,
+- [x] **AC-1 · It passes on today's `main`.** `php artisan test tests/Browser/OrderGoldenPathTest.php --compact` ends with `1 passed`,
   with no `skip`, `markTestSkipped` or commented-out test body in the file; `composer test:browser` (the CI `golden path` job's
-  command) ends with `8 passed` after `npm run build`.
-- [ ] **AC-2 · It proves the New order page as it is today.** The test signs in, opens `New order`, sees the three cards in the order
+  command) ends with `8 passed` after `npm run build`. ✅ 2026-11-30 · 704a2d1
+- [x] **AC-2 · It proves the New order page as it is today.** The test signs in, opens `New order`, sees the three cards in the order
   `Client`, `Products`, `Details`, with `Phone` as the Client card's first field. It fills `Phone` `71 234 567` first and sees
   `New client. 71 234 567 isn't one of your clients yet.`, then `Name` `Boutique Lina` and `City` `Tunis`. Under `Search products` it
   finds `Denim Jacket` and `Denim Jeans 5-pocket` (`1 product found` each), presses `Add to order` on each, and sees
   `On this order · 2 products`. The jacket's grid is named `Quantity per colour and size · Denim Jacket`, has the columns `Colour`,
   `XS`, `S`, `M`, `L`, `XL`, `XXL`, `XXXL`, `Total` and a `White` row; the test fills `White S` 10, `White M` 20, `White L` 15,
   `White XL` 5 (jeans: 5, 10, 10, 5) and reads `Total 50 units`, `Total 30 units` and
-  `Total on this order · 80 units · 2 products`.
-- [ ] **AC-3 · It checks the saved order and the list, not only the click.** `Save order` lands on the order's page with the toast
+  `Total on this order · 80 units · 2 products`. ✅ 2026-11-30 · 704a2d1
+- [x] **AC-3 · It checks the saved order and the list, not only the click.** `Save order` lands on the order's page with the toast
   `Order recorded. Boutique Lina is now one of your clients.`, the header `Ordered … · 2 products · 80 units`, the `Order tracker`
   `0 of 80 units delivered` with its four tiles `To deliver 80 units`, `Delivered 0 units`, `Cancelled 0 units` and
   `Total 80 units ordered`, and the product cards `0 of 50 delivered` and `0 of 30 delivered`. On `Orders`, the first row holds
   `Boutique Lina` and `Deliver before 30 Oct, in 2 boxes`, the two product lines
   `50 × Denim Jacket (White S 10 · M 20 · L 15 · XL 5)` and `30 × Denim Jeans 5-pocket (White S 5 · M 10 · L 10 · XL 5)`, then `80`
-  ordered, `80` to deliver, `0` delivered and `Not started`; the test ends with `assertNoJavaScriptErrors()`.
-- [ ] **AC-4 · It is not weakened, skipped or deleted.** The file stays `tests/Browser/OrderGoldenPathTest.php`, keeps one golden-path
+  ordered, `80` to deliver, `0` delivered and `Not started`; the test ends with `assertNoJavaScriptErrors()`. ✅ 2026-11-30 · 704a2d1
+- [x] **AC-4 · It is not weakened, skipped or deleted.** The file stays `tests/Browser/OrderGoldenPathTest.php`, keeps one golden-path
   `it(...)`, wraps each step in `GoldenPathStep::run`, and asserts the client lookup, the search results, both grids, the save, the
-  order page and the first list row. A version that only opens the page, or skips a step, fails this criterion.
-- [ ] **AC-5 · The CI golden-path job has nothing left to fail on from this test.** `composer test:browser` is the job's command and
+  order page and the first list row. A version that only opens the page, or skips a step, fails this criterion. ✅ 2026-11-30 · 704a2d1
+- [x] **AC-5 · The CI golden-path job has nothing left to fail on from this test.** `composer test:browser` is the job's command and
   passes 8 of 8 locally; no other browser test is edited and the job has no other known red test. On the next push the `golden path`
   job is green. If another browser test fails for a reason outside this card, the delivery report names it; it is not hidden or skipped.
-- [ ] **AC-6 · No app change.** Only `tests/Browser/OrderGoldenPathTest.php` changes. `composer test`, `npx vp test`, `npm run check`,
+  ✅ 2026-11-30 · 704a2d1
+- [x] **AC-6 · No app change.** Only `tests/Browser/OrderGoldenPathTest.php` changes. `composer test`, `npx vp test`, `npm run check`,
   `npm run types:check` and `npm run build` stay green; no route, prop, Resource, `resources/js/types/domain.ts` or screen wording
-  changes.
+  changes. ✅ 2026-11-30 · 704a2d1
 
 ---
 
 ## Technical work
 > [!warning] Complex · CRITICAL · frontend (browser test) · 1 commit
-> Tech-lead · 2026-11-30 · proposed
+> Tech-lead · 2026-11-30 · approved 2026-11-30; delivered 704a2d1
 > Why complex: the change is one file, but its whole value is what it asserts; the stale test is wrong in both halves, and choosing what
 > the orders golden path must prove (and what belongs to the Progress test) is a coverage decision worth recording, not a mechanical
 > edit.

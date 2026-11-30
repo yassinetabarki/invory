@@ -65,7 +65,10 @@ docs `03058c3`, both on `main`): the Scan page's switch **Move units as soon as 
 batch ticket and a QR link opened from the phone's own camera at once, and asks first only when a ticket or unit moved less than 2
 minutes ago. **INV-20 "One package manager and one lock file" is `Done`** (accepted 2026-11-30 without a click-through; code
 `300f08f`, docs `43e3e00`, both on `main` and pushed): pnpm 12.16.1 is the only package manager and `pnpm-lock.yaml` the only lock
-file; every install and CI job uses pnpm, and a stray `npm install` is refused. **Next (D-41, 2026-11-21):** INV-19 (the stale orders browser test, tech), then INV-32 "Orders grid with a working status" (an idea; it waits for your answers and a design), then INV-27
+file; every install and CI job uses pnpm, and a stray `npm install` is refused. **INV-19 "The orders golden path runs against today's
+New order page" is `Done`** (accepted 2026-11-30 without a click-through; code `704a2d1`): the browser test now records an order through
+Search products and the colour grid, then checks the order page and the first Orders row, so CI's `golden path` job has nothing left red
+from it. **Next (D-41, 2026-11-21):** INV-32 "Orders grid with a working status" (an idea; it waits for your answers and a design), then INV-27
 "Live production screen" (UI card `Approved` 2026-11-12, development card `Draft`), then INV-9 "Print barcode labels" (card
 `Ready`), then INV-7.
 **Phase 5: Customer orders** (started 2026-10-15, D-12; on hold since 2026-10-24). **Done:** S-48 (accepted 2026-10-15), and **F-41, S-49
@@ -90,6 +93,18 @@ Phases 6, 7 and 8 are on hold too (D-20).
 
 ## 2. Decisions needed from you
 
+**Done on 2026-11-30: INV-19 "The orders golden path runs against today's New order page" accepted.** You accepted it without a
+click-through (a test-only technical item, no screen changes). It landed as one commit on `main`: `704a2d1` (test(orders): the golden
+path records an order through search and the colour grid (INV-19)). All six criteria are ticked on the card. What the test now proves:
+the New order page as it is today — the client's phone first with the new-client note, Search products, both colour × size grids
+(50 + 30 = 80 units), save, the order page's tracker at 0 of 80 with its four tiles and both product cards, and the first Orders row
+(80 to deliver, 0 delivered, Not started). It is test-only: one file, no app, copy, seed or CI change. Gates per the tech-lead's
+delivery report of 2026-11-30: `composer test` 3,395 tests (3,289 passed, 106 skipped), 30,533 assertions; Vitest 1,675 tests in 142
+files; `npm run check`; `npm run types:check` 0 errors; `npm run build`; `composer test:browser` 8 of 8, 224 assertions. PostgreSQL
+parity was not run (no database change). **Two non-blocking notes:** the focused single-test command printed "passed" (1 test, 26
+assertions) but hung on teardown in this Linux checkout (10m12s); the same test passed cleanly in the full `composer test:browser` run,
+which is the CI command. CI proof (the `golden path` job) comes with the next push. Next: `INV-32`, then `INV-27`, `INV-9`, `INV-7`.
+
 **Done on 2026-11-30: INV-20 "One package manager and one lock file" accepted.** You accepted it without a click-through (a technical
 item, no screen to try). It landed as two commits on `main`: `300f08f` (build: pnpm is the only package manager, one lock file) and
 `43e3e00` (docs: ADR-0033, ARCHITECTURE, TECH-DEBT and the new order). All six criteria are ticked on the card. What changed: pnpm
@@ -99,9 +114,9 @@ deleted), `composer setup`, `composer ci:check`, the three CI jobs, the README a
 `docs/TECH-DEBT.md` shows INV-20 done and INV-33's part (c) closed. The card's gates: a clean install with
 `pnpm install --frozen-lockfile`, then `composer test`, `npx vp test`, `npm run check`, `npm run types:check` (0 errors), `npm run
 build` and `composer ci:check`. **CI proof comes with the next push:** the `ci` and `pgsql` jobs (PHP 8.3 and 8.5) must be green, and
-`golden path` green or red only in `tests/Browser/OrderGoldenPathTest.php` (INV-19). **This closes the open decision of 2026-11-20
+`golden path` should be green now that INV-19 is fixed (2026-11-30). **This closes the open decision of 2026-11-20
 about the red `npm run types:check`:** the two Inertia versions in `node_modules` came from the two package managers; with one package
-manager and one lock file, the check is green (0 errors). Next: `INV-19`, then `INV-32`, `INV-27`, `INV-9`, `INV-7`.
+manager and one lock file, the check is green (0 errors). Next: `INV-32`, then `INV-27`, `INV-9`, `INV-7`.
 
 **Done on 2026-11-20: INV-34 "Fast scanning on by default" accepted.** You ran the click-through and accepted it; it landed as two commits
 on `main`: `335c49f` (the feature) and `03058c3` (docs). All eight criteria are ticked on the card. It took two fix rounds before
@@ -514,7 +529,8 @@ a PostgreSQL parity suite (last green: 2 604 of 2 604 on 2026-10-31, during INV-
 | **Colour × size variants** | INV-31 every move joins its start's batch (M, 4 steps a–d, carved out of INV-17, D-36) | 2026-11-14 (card `Planned`→`Done`; INV-31-a `88ad89a`, -b `0cc198a`, -c `2a7da95`, -d `eb40a9f`; on `main`) | ✅ Done, accepted by the human 2026-11-14 after the ui-ux-designer's review (3 should-fix, fixed in one small round) and the click-through. Gates: `composer test` (3,279: 3,178 passed, 101 PostgreSQL-only skipped), Vitest 1,611 (138 files), lint, build green, `types:check` at its known 21-error baseline (INV-20). **Not run at the time:** `composer test:pgsql` (Docker was down); closed by INV-17's delivery (see below). One test-coverage gap logged (a joined batch's ticket whose holder was later undone), optional tech-debt follow-up. `INV-17` is next |
 | **Colour × size variants** | INV-17 per-unit QR codes (L, 12 steps a–l, built on INV-31) | 2026-11-16 (card `Planned`→`Done`; `aff6d03` (PostgreSQL parity fix), `7faa6bb` (the feature), docs `b104bed`; on `main`) | ✅ Done, accepted by the human 2026-11-16 after the ui-ux-designer's review (5 should-fix, fixed in one more round) and the click-through. Gates: `composer test` (3,373: 3,268 passed, 105 PostgreSQL-only skipped before the fix round), Vitest 1,646 (142 files), lint, build green, `types:check` at its known 21-error baseline (INV-20), browser `ProductionUnitCodesTest` and others green (`OrderGoldenPathTest` still red, known issue since INV-13, tracked as INV-19). `composer test:pgsql` now green (3,373 tests, 30,626 assertions) and `php artisan migrate` run on the dev database `laravel` — this also closes the PostgreSQL gap left open by INV-21 and INV-31. `INV-33` (minor tech-debt) proposed by the tech-lead with this delivery. `INV-27` is next |
 | **Colour × size variants** | INV-34 fast scanning on by default (M; two fix rounds, D-39, D-40) | 2026-11-20 (code `335c49f`, docs `03058c3`; on `main`, not pushed) | ✅ Done, accepted 2026-11-20 (AC-1 to AC-8) after the designer's review, two fix rounds and your click-through. `types:check` was red (21 errors in 12 untouched files, same on `HEAD`), fixed by INV-20 (closed 2026-11-30) |
-| **Colour × size variants** | INV-20 one package manager and one lock file (tech, S) | 2026-11-21 (code `300f08f`, docs `43e3e00`; on `main`, pushed) | ✅ Done, accepted by the human 2026-11-30 without a click-through. pnpm 12.16.1 is the only package manager and `pnpm-lock.yaml` the only lock file; every install and CI job uses pnpm, and a stray `npm install` is refused. Gates on the card: clean install `pnpm install --frozen-lockfile`, `composer test`, `npx vp test`, `npm run check`, `npm run types:check` (0 errors), `npm run build`, `composer ci:check`. CI proof (`ci`, `pgsql`) comes with the next push; `golden path` green or red only in `OrderGoldenPathTest` (INV-19) |
+| **Colour × size variants** | INV-20 one package manager and one lock file (tech, S) | 2026-11-21 (code `300f08f`, docs `43e3e00`; on `main`, pushed) | ✅ Done, accepted by the human 2026-11-30 without a click-through. pnpm 12.16.1 is the only package manager and `pnpm-lock.yaml` the only lock file; every install and CI job uses pnpm, and a stray `npm install` is refused. Gates on the card: clean install `pnpm install --frozen-lockfile`, `composer test`, `npx vp test`, `npm run check`, `npm run types:check` (0 errors), `npm run build`, `composer ci:check`. CI proof (`ci`, `pgsql`) comes with the next push; `golden path` should be green now that INV-19 is fixed (2026-11-30) |
+| **Colour × size variants** | INV-19 the orders golden path runs against today's New order page (tech, S) | 2026-11-30 (`704a2d1`; on `main`) | ✅ Done, accepted by the human 2026-11-30 without a click-through. The rewritten browser test records an order through the client's phone, Search products and both colour × size grids, then checks the order page's tracker and the first Orders row; test-only, no app change. Gates: `composer test` 3,395 (3,289 passed, 106 skipped, 30,533 assertions), Vitest 1,675, `npm run check`, `npm run types:check` 0 errors, `npm run build`, `composer test:browser` 8/8 (224 assertions); PostgreSQL not run (no database change). Focused command printed passed but hung on teardown; the full CI command was clean. CI proof comes with the next push |
 
 All phase branches (`phase/1-materials`, `phase/2-ui-first-preview`, `phase/3-performance-spa-data`, `fix/rl-02-product-show-loading`,
 `worktree-fix-hover-prefetch-bug`) are fully merged into `main`. They and the worktree under `.claude/worktrees/` can be deleted (human decision D-6).
@@ -576,7 +592,7 @@ All phase branches (`phase/1-materials`, `phase/2-ui-first-preview`, `phase/3-pe
    (2026-11-14, `88ad89a` … `eb40a9f`, accepted after a click-through); **INV-17 (per-unit QR codes) is `Done`** (2026-11-16,
    `7faa6bb`, `aff6d03`, accepted after a click-through); **INV-34 (fast scanning on by default) is `Done`** (2026-11-20, `335c49f`,
    docs `03058c3`); **INV-20 (one package manager and one lock file) is `Done`** (2026-11-30, `300f08f`, `43e3e00`, accepted without
-   a click-through); next (D-41) is INV-19 (the stale orders browser test), then INV-32 (an idea), then INV-27 (live production screen; UI card `Approved` 2026-11-12,
+   a click-through); **INV-19 (the orders golden path) is `Done`** (2026-11-30, `704a2d1`, accepted without a click-through); next (D-41) is INV-32 (an idea), then INV-27 (live production screen; UI card `Approved` 2026-11-12,
    development card `Draft`), then INV-9 (card `Ready`), then INV-7. `composer test:pgsql` is now green and `php artisan migrate`
    has run on `laravel`, closing the items that were owed for INV-21 and INV-31 as well.
 5. Product-owner, at the next grooming: INV-7 (bigger tap targets on the Settings pages, a Could) gets its card when you ask.
