@@ -68,7 +68,7 @@ minutes ago. **INV-20 "One package manager and one lock file" is `Done`** (accep
 file; every install and CI job uses pnpm, and a stray `npm install` is refused. **INV-19 "The orders golden path runs against today's
 New order page" is `Done`** (accepted 2026-11-30 without a click-through; code `704a2d1`): the browser test now records an order through
 Search products and the colour grid, then checks the order page and the first Orders row, so CI's `golden path` job has nothing left red
-from it. **Next (D-41, split 2026-11-30):** INV-32 "Order status with the thirteen labels" (development card `Draft`, UI card `Approved`), then INV-38 "The wider Orders grid" (development card `Draft`, the same UI card), then INV-27
+from it. **Next (D-41, split 2026-11-30):** INV-32 "Order status with the thirteen labels" (development card `Ready`, UI card `Approved`), then INV-38 "The wider Orders grid" (development card `Ready`, the same UI card), then INV-27
 "Live production screen" (UI card `Approved` 2026-11-12, development card `Draft`), then INV-9 "Print barcode labels" (card
 `Ready`), then INV-7.
 **Phase 5: Customer orders** (started 2026-10-15, D-12; on hold since 2026-10-24). **Done:** S-48 (accepted 2026-10-15), and **F-41, S-49
@@ -592,7 +592,7 @@ All phase branches (`phase/1-materials`, `phase/2-ui-first-preview`, `phase/3-pe
    (2026-11-14, `88ad89a` … `eb40a9f`, accepted after a click-through); **INV-17 (per-unit QR codes) is `Done`** (2026-11-16,
    `7faa6bb`, `aff6d03`, accepted after a click-through); **INV-34 (fast scanning on by default) is `Done`** (2026-11-20, `335c49f`,
    docs `03058c3`); **INV-20 (one package manager and one lock file) is `Done`** (2026-11-30, `300f08f`, `43e3e00`, accepted without
-   a click-through); **INV-19 (the orders golden path) is `Done`** (2026-11-30, `704a2d1`, accepted without a click-through); next (D-41) is INV-32 (Order status; development card `Draft`, UI card `Approved`), then INV-38 (The wider Orders grid; development card `Draft`, the same UI card), then INV-27 (live production screen; UI card `Approved` 2026-11-12,
+   a click-through); **INV-19 (the orders golden path) is `Done`** (2026-11-30, `704a2d1`, accepted without a click-through); next (D-41) is INV-32 (Order status; development card `Ready`, UI card `Approved`), then INV-38 (The wider Orders grid; development card `Ready`, the same UI card), then INV-27 (live production screen; UI card `Approved` 2026-11-12,
    development card `Draft`), then INV-9 (card `Ready`), then INV-7. `composer test:pgsql` is now green and `php artisan migrate`
    has run on `laravel`, closing the items that were owed for INV-21 and INV-31 as well.
 5. Product-owner, at the next grooming: INV-7 (bigger tap targets on the Settings pages, a Could) gets its card when you ask.
