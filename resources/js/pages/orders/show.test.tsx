@@ -161,6 +161,33 @@ describe('orders/show page (INV-14)', () => {
         ).not.toBeInTheDocument();
     });
 
+    it('shows the hand-set Order status read-only under the summary while the tracker keeps Delivery (AC-4)', () => {
+        renderShow();
+
+        const label = screen.getByText('Order status');
+        const line = label.parentElement as HTMLElement;
+
+        expect(label).toHaveClass('text-muted-foreground');
+        expect(within(line).getByText('Confirmé')).toBeVisible();
+        expect(within(line).queryByRole('combobox')).not.toBeInTheDocument();
+        expect(within(line).queryByRole('button')).not.toBeInTheDocument();
+        expect(line.querySelector('svg')).toBeNull();
+        expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+
+        const tracker = within(
+            screen
+                .getByRole('heading', { level: 2, name: 'Order tracker' })
+                .closest('section') as HTMLElement,
+        );
+
+        expect(
+            tracker.getByText('In progress', { selector: '[data-status]' }),
+        ).toBeInTheDocument();
+        expect(
+            tracker.getByText('5 of 80 units delivered · 5 cancelled'),
+        ).toBeVisible();
+    });
+
     it('shows the frame with placeholders while the tracker loads, and Try again when it failed (AC-1)', () => {
         const { unmount } = renderShow({ order: props.order });
 

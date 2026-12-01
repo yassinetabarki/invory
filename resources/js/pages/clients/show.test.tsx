@@ -141,6 +141,39 @@ describe('clients/show page', () => {
         ).toHaveTextContent('All orders');
     });
 
+    it('shows the order status read-only in her compact table, the page Status filter still there (INV-32 AC-4)', () => {
+        render(<ClientsShow {...props(amira, amirasOrders)} />);
+
+        const table = within(screen.getByRole('table', { name: 'Orders' }));
+
+        expect(
+            table
+                .getAllByRole('columnheader')
+                .map((header) => header.textContent),
+        ).toEqual([
+            'Order date',
+            'Products',
+            'Ordered',
+            'To deliver',
+            'Delivered',
+            'Status',
+        ]);
+        expect(table.queryByRole('listbox')).not.toBeInTheDocument();
+        expect(table.queryByRole('combobox')).not.toBeInTheDocument();
+
+        for (const row of table.getAllByRole('row').slice(1)) {
+            expect(within(row).getByText('Confirmé')).toBeVisible();
+            expect(within(row).queryByRole('button')).not.toBeInTheDocument();
+            expect(row.querySelector('svg')).toBeNull();
+        }
+
+        // Her existing Status (Delivery) filter is still the page's only picker.
+        expect(screen.getAllByRole('combobox')).toHaveLength(1);
+        expect(
+            screen.getByRole('combobox', { name: 'Status' }),
+        ).toHaveTextContent('All orders');
+    });
+
     it('reloads only her orders with the chosen status', async () => {
         const user = userEvent.setup();
 

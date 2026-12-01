@@ -2,6 +2,7 @@ import { Link } from '@inertiajs/react';
 import { Pencil, Trash2 } from 'lucide-react';
 import { telHref } from '@/components/clients/client-header';
 import { SourceLabel } from '@/components/clients/source-label';
+import { OrderStatusPill } from '@/components/orders/order-status-pill';
 import { formatUnits } from '@/components/orders/stage-figure';
 import { PageHeader } from '@/components/shared/page-header';
 import { Button } from '@/components/ui/button';
@@ -17,7 +18,10 @@ type OrderHeaderProps = {
     onDelete: () => void;
 };
 
-/** The order's title, summary, client line, note and its Edit / Delete buttons. The status lives in the Order tracker (INV-14). */
+/**
+ * The order's title, summary, hand-set status, client line, note and its Edit / Delete buttons. The automatic Delivery status
+ * stays in the Order tracker (INV-14).
+ */
 export function OrderHeader({ order, onDelete }: OrderHeaderProps) {
     const { locale } = useAppSettings();
     const products =
@@ -50,6 +54,14 @@ export function OrderHeader({ order, onDelete }: OrderHeaderProps) {
                     </>
                 }
             />
+
+            {/* INV-32, AC-4: the hand-set word, read-only here; the automatic Delivery status stays in the Order tracker. */}
+            <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm text-muted-foreground">
+                    Order status
+                </span>
+                <OrderStatusPill order={order} />
+            </div>
 
             {order.client_details && (
                 // INV-4, AC-7: who the client is; on a phone the line wraps.

@@ -129,7 +129,8 @@ it('records an order through Search products and the colour grid, then finds it 
     GoldenPathStep::run('orders list: the new order is the first row', function () use ($page) {
         $page->navigate(route('orders.index', absolute: false));
 
-        // The client cell (name and note) and the row's five figures: Products, Ordered, To deliver, Delivered, Status.
+        // The client cell (name and note) and the row's five cells: Products, Ordered, To deliver, Delivered and Status.
+        // Status is the hand-set order status (Confirmé by default since INV-32), not the automatic delivery state.
         // The date is left out, so the test runs on any day whatever the locale's date format.
         $page->assertScript(<<<'JS'
         (() => {
@@ -146,7 +147,83 @@ it('records an order through Search products and the colour grid, then finds it 
 
             return `${name} || ${note} || ${figures.join(' | ')}`;
         })()
-        JS, 'Boutique Lina || Deliver before 30 Oct, in 2 boxes || 50 × Denim Jacket (White S 10 · M 20 · L 15 · XL 5) 30 × Denim Jeans 5-pocket (White S 5 · M 10 · L 10 · XL 5) | 80 | 80 | 0 | Not started');
+        JS, 'Boutique Lina || Deliver before 30 Oct, in 2 boxes || 50 × Denim Jacket (White S 10 · M 20 · L 15 · XL 5) 30 × Denim Jeans 5-pocket (White S 5 · M 10 · L 10 · XL 5) | 80 | 80 | 0 | Confirmé');
+    }, $page);
+
+    GoldenPathStep::run('orders list: choose Réalisation from the first row status', function () use ($page, $browser) {
+        // INV-32, AC-2: the status pill is the row's only combobox. Its accessible name carries the date, so it is reached by
+        // role inside the row, never by name; choosing it saves at once through PATCH orders/{order}/status.
+        $browser->locator('table tbody tr')->first()->getByRole('combobox')->click();
+        $browser->getByRole('option', ['name' => 'Réalisation', 'exact' => true])->click();
+
+        $page->assertSee('Status changed to Réalisation.');
+
+        // The row stays (no reload) and its status cell — the sixth td, after Client, Products, Ordered, To deliver and
+        // Delivered — reads the new word.
+        $page->assertScript(<<<'JS'
+        (async () => {
+            const read = () => {
+                const row = document.querySelector('table tbody tr');
+                const cell = row?.querySelectorAll('td')[5];
+                return cell ? cell.innerText.replace(/\s+/g, ' ').trim() : '';
+            };
+
+            for (let attempt = 0; attempt < 20; attempt++) {
+                if (read() === 'Réalisation') {
+                    return 'Réalisation';
+                }
+
+                await new Promise((resolve) => setTimeout(resolve, 100));
+            }
+
+            return read();
+        })()
+        JS, 'Réalisation');
+    }, $page);
+
+    GoldenPathStep::run('order page: the order status reads Réalisation while the tracker keeps Not started', function () use ($page) {
+        $page->navigate(route('orders.show', Order::query()->firstOrFail(), false));
+
+        // The deferred tracker lands first; the toast may outlive the visit, so the header line is scoped by its own label.
+        $page->assertSee('0 of 80 units delivered');
+
+        // INV-32, AC-4: a grey "Order status" label and the read-only pill, both inside the header line.
+        $page->assertScript(<<<'JS'
+        (() => {
+            const label = Array.from(document.querySelectorAll('span'))
+                .find((el) => el.children.length === 0 && el.textContent.trim() === 'Order status');
+
+            return label && label.classList.contains('text-muted-foreground') ? 'grey Order status' : 'no grey Order status label';
+        })()
+        JS, 'grey Order status');
+
+        $page->assertScript(<<<'JS'
+        (() => {
+            const label = Array.from(document.querySelectorAll('span'))
+                .find((el) => el.children.length === 0 && el.textContent.trim() === 'Order status');
+            const line = label?.parentElement;
+            if (!line) {
+                return 'no Order status line';
+            }
+
+            const pill = Array.from(line.children).find((el) => el !== label && el.textContent.trim() === 'Réalisation');
+            const picker = line.querySelector('[role="combobox"], [role="button"], [aria-haspopup]');
+            const chevron = line.querySelector('svg');
+
+            return pill && !picker && !chevron ? 'read-only Réalisation' : `pill=${Boolean(pill)} picker=${Boolean(picker)} chevron=${Boolean(chevron)}`;
+        })()
+        JS, 'read-only Réalisation');
+
+        // The Order tracker still shows the automatic Delivery status, not the hand-set word.
+        $page->assertScript(<<<'JS'
+        (() => {
+            const tracker = Array.from(document.querySelectorAll('section'))
+                .find((section) => section.querySelector('h2')?.innerText.trim() === 'Order tracker');
+            const status = tracker?.querySelector('[data-status]');
+
+            return status ? `${status.getAttribute('data-status')} | ${status.innerText.trim()}` : '';
+        })()
+        JS, 'not_started | Not started');
 
         $page->assertNoJavaScriptErrors();
     }, $page);
