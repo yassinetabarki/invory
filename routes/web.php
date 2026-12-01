@@ -14,6 +14,7 @@ use App\Http\Controllers\OrderCancellationController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\OrderDeliveryController;
 use App\Http\Controllers\OrderProductSearchController;
+use App\Http\Controllers\OrderStatusController;
 use App\Http\Controllers\ProductBarcodeController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProductionBatchController;
@@ -163,6 +164,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::resource('orders', OrderController::class)->only(['index', 'create', 'store', 'show', 'edit', 'update', 'destroy'])
         ->where(['order' => '[0-9]{1,18}']);
+
+    // The Orders list's status pill (INV-32-d, AC-2): JSON, one of the thirteen words, label only, last write wins.
+    Route::patch('orders/{order}/status', OrderStatusController::class)
+        ->where(['order' => '[0-9]{1,18}'])
+        ->name('orders.status.update');
 
     // Mark delivered, its move back and Cancel units on an order line (INV-14-d). `scopeBindings()`: a line that isn't the order's own is a 404.
     Route::post('orders/{order}/lines/{line}/deliveries', [OrderDeliveryController::class, 'store'])
