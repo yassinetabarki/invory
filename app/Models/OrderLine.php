@@ -28,6 +28,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  *                         product is One size. Never mass-assignable: the Actions set it.
  * @property int $delivered Units delivered (INV-14): the sum of the line's rows. To deliver is derived: see `to_deliver`.
  * @property int $cancelled Units cancelled. The two counts never add up to more than the quantity.
+ * @property string|null $unit_price The product's selling price at save, decimal string at scale 4 (null = No price). Never
+ *                                   mass-assignable: only SnapshotOrderPrices writes it (INV-39).
  * @property CarbonInterface $created_at
  * @property CarbonInterface $updated_at
  */
@@ -53,6 +55,7 @@ class OrderLine extends Model
             'delivered' => 'integer',
             'cancelled' => 'integer',
             'by_size' => 'boolean',
+            'unit_price' => 'decimal:4',
         ];
     }
 

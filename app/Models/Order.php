@@ -29,6 +29,12 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string $client The client's name, copied from her by the Actions (a client is never renamed, ADR-0021).
  * @property CarbonImmutable $ordered_on The day (a date, no time).
  * @property string|null $note
+ * @property string|null $delivery_city The order's own delivery city (INV-39), up to 60 characters; null when not set.
+ * @property string|null $delivery_address Address 1, one line of up to 200 characters; null when not set.
+ * @property string|null $total_price The saved total, decimal string at scale 4 (null = No price). Never mass-assignable: only
+ *                                    SnapshotOrderPrices writes it.
+ * @property CarbonInterface|null $prices_saved_at When the prices were last snapshotted (INV-39); null on an order saved before it.
+ *                                                 Never mass-assignable: only SnapshotOrderPrices stamps it.
  * @property OrderStatus $order_status The hand-set label (INV-32), Confirmé by default; never the automatic delivery state of `progress()`.
  * @property int|null $user_id Who recorded it. Never mass-assignable: it comes from the actor.
  * @property CarbonInterface $created_at
@@ -36,7 +42,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property int|string|null $lines_sum_quantity Not a column: `withSum('lines', 'quantity')` provides it (null without lines; PostgreSQL returns the sum as a string). Strict models throw when a caller forgot.
  * @property CarbonInterface|null $deleted_at
  */
-#[Fillable(['client', 'ordered_on', 'note', 'order_status'])]
+#[Fillable(['client', 'ordered_on', 'note', 'delivery_city', 'delivery_address', 'order_status'])]
 class Order extends Model
 {
     /** @use HasFactory<OrderFactory> */
@@ -51,6 +57,8 @@ class Order extends Model
     {
         return [
             'ordered_on' => 'date:Y-m-d',
+            'total_price' => 'decimal:4',
+            'prices_saved_at' => 'datetime',
             'order_status' => OrderStatus::class,
         ];
     }

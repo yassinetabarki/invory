@@ -866,28 +866,47 @@ function orderStatusMigration(): Migration
 }
 
 /**
- * The orders migration object (S-48-a), with the order status of INV-32-a. It depends on `(workshop_id, id)` of `products`, so a test that
- * rolls an older migration back (the workshop columns, or anything below) must roll this one back first, newest first as
- * `migrate:rollback` does, and bring it back up after. Its `up()` runs the orders table then the status column/index; its `down()` drops
- * the status column/index first, then the tables, so the older rollback tests keep working without editing every caller.
+ * The order delivery and price snapshot migration object (INV-39-a): `delivery_city`, `delivery_address`, `total_price` and
+ * `prices_saved_at` on `orders`, `unit_price` on `order_lines`, and the two PostgreSQL CHECKs. It is newer than the order status, so
+ * `ordersMigration()` carries it: its `up()` runs the orders table, the status, then this; its `down()` takes this off first. A test
+ * that rolls the orders migration back (or anything below it) therefore needs no new call.
+ */
+function orderDeliveryPriceMigration(): Migration
+{
+    return require database_path('migrations/2026_12_01_100000_add_order_delivery_and_prices.php');
+}
+
+/**
+ * The orders migration object (S-48-a), with the order status of INV-32-a and the delivery and price snapshot columns of INV-39-a. It
+ * depends on `(workshop_id, id)` of `products`, so a test that rolls an older migration back (the workshop columns, or anything below)
+ * must roll this one back first, newest first as `migrate:rollback` does, and bring it back up after. Its `up()` runs the orders table,
+ * the status column/index, then the delivery and price columns; its `down()` takes the delivery and price columns off first, then the
+ * status column/index, then the tables, so the older rollback tests keep working without editing every caller.
  */
 function ordersMigration(): Migration
 {
     $orders = require database_path('migrations/2026_10_15_200000_create_orders_and_order_lines_tables.php');
     $status = orderStatusMigration();
+    $delivery = orderDeliveryPriceMigration();
 
-    return new class($orders, $status) extends Migration
+    return new class($orders, $status, $delivery) extends Migration
     {
-        public function __construct(private readonly Migration $orders, private readonly Migration $status) {}
+        public function __construct(
+            private readonly Migration $orders,
+            private readonly Migration $status,
+            private readonly Migration $delivery,
+        ) {}
 
         public function up(): void
         {
             $this->orders->up();
             $this->status->up();
+            $this->delivery->up();
         }
 
         public function down(): void
         {
+            $this->delivery->down();
             $this->status->down();
             $this->orders->down();
         }
