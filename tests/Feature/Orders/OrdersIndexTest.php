@@ -4,6 +4,7 @@ use App\Enums\OrderStatus;
 use App\Enums\ProductStatus;
 use App\Models\Order;
 use App\Models\OrderLine;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 
@@ -53,6 +54,25 @@ it('lists an order with its lines in the order entered and the sum of their unit
                 ->where('quantity', 30)
                 ->where('product', ['id' => pid(5), 'sku' => 'PRD-JNS-005', 'name' => 'Denim Jeans 5-pocket', 'status' => 'active', 'deleted' => false])
                 ->etc())));
+});
+
+it('lists the order\'s delivery fields, saved total, unpriced count and each line\'s price (INV-39 AC-2, AC-5)', function () {
+    $order = bookOrder(['delivery_city' => 'Tunis', 'delivery_address' => '12 Rue de Marseille']);
+    DB::table('orders')->where('id', $order->id)->update(['total_price' => '6520.0000']);
+    DB::table('order_lines')->where('order_id', $order->id)->where('product_id', pid(1))->update(['unit_price' => '89.0000']);
+    DB::table('order_lines')->where('order_id', $order->id)->where('product_id', pid(5))->update(['unit_price' => '69.0000']);
+
+    orderList()->assertOk()->assertInertia(fn (Assert $page) => $page
+        ->component('orders/index')
+        ->has('orders.data.0', fn (Assert $order) => $order
+            ->where('delivery_city', 'Tunis')
+            ->where('delivery_address', '12 Rue de Marseille')
+            ->where('total_price', '6520.0000')
+            ->where('unpriced_lines', 0)
+            ->missing('prices_saved_at') // server-only: never in the payload (AC-3)
+            ->where('lines.0.unit_price', '89.0000')
+            ->where('lines.1.unit_price', '69.0000')
+            ->etc()));
 });
 
 it('shows the newest order date first, then the order recorded last, 25 to a page (AC-5)', function () {

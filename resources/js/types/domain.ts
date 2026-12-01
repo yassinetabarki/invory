@@ -483,6 +483,7 @@ export type OrderLine = {
     id: number;
     product: OrderProduct;
     quantity: number; // whole units, 1 … 1 000 000
+    unit_price: string | null; // INV-39: the product's selling price at save, scale 4; null = No price
     to_deliver: number; // quantity − delivered − cancelled, computed server-side (INV-14)
     delivered: number;
     cancelled: number;
@@ -497,8 +498,12 @@ export type Order = {
     client: string;
     ordered_on: string; // 'YYYY-MM-DD'
     note: string | null;
+    delivery_city: string | null; // INV-39: the order's own delivery city; null when not set
+    delivery_address: string | null; // INV-39: Address 1, one line; null when not set
+    total_price: string | null; // INV-39: the saved total, decimal string at scale 4; null = No price
     lines: OrderLine[]; // in the order entered (position)
     units: number; // sum of the lines' quantities, computed server-side
+    unpriced_lines: number; // INV-39: the loaded lines with no saved unit price (the partial note), computed server-side
     to_deliver: number; // the lines summed, server-side (INV-14); the three counts add up to `units`
     delivered: number; // "5 of 80 units delivered"
     cancelled: number;
@@ -638,7 +643,10 @@ export type OrderStatusChange = {
 };
 /** A product as the order forms' search and quantity grid show it (INV-13): its sizes and its shelf stock per colour and size. */
 export type OrderStockProduct = {
-    product: OrderProduct & { photo_url: string | null };
+    product: OrderProduct & {
+        photo_url: string | null;
+        selling_price: string | null; // INV-39: the product's current price, scale 4; null = No price
+    };
     sizes: Size[]; // the product's list, in order
     one_size: boolean; // a "One size" product: one column per colour (Colour · Stock / Colour · Quantity)
     stock: FinishedStock; // every colour of the product, in list order, 0 included

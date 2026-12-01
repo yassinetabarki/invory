@@ -25,8 +25,8 @@ final readonly class OrderBook
 {
     public function __construct(private ProductSizes $productSizes, private OrderLineSizing $sizing) {}
 
-    /** The columns of a product the order resources read (`status` and `deleted_at` included, strict models); `category_id` for its sizes; `photo_path` for Edit order's photos (INV-13). */
-    private const PRODUCT_COLUMNS = ['id', 'sku', 'name', 'status', 'deleted_at', 'category_id', 'photo_path'];
+    /** The columns of a product the order resources read (`status` and `deleted_at` included, strict models); `category_id` for its sizes; `photo_path` for Edit order's photos (INV-13); `selling_price` for the form prices (INV-39). */
+    private const PRODUCT_COLUMNS = ['id', 'sku', 'name', 'status', 'deleted_at', 'category_id', 'photo_path', 'selling_price'];
 
     /**
      * The list: orders of that delivery state and, when given, that hand-set order status (INV-32-e), and of that client when given,

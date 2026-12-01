@@ -33,6 +33,9 @@ function order(
         client: 'Amira Ben Salah',
         ordered_on: date,
         note: null,
+        delivery_city: null,
+        delivery_address: null,
+        total_price: null,
         lines: [
             withOneSize({
                 id: id * 10,
@@ -52,6 +55,7 @@ function order(
             }),
         ],
         units,
+        unpriced_lines: 0,
         to_deliver: shipped ? 0 : units,
         delivered: shipped ? units : 0,
         cancelled: 0,
