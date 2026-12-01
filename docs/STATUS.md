@@ -130,7 +130,7 @@ tech-lead's delivery report of 2026-11-20 (before the second fix round): compose
 gates green after the second round except `types:check` (now closed by INV-20, above). **Not tried on a real phone:** the 375 × 667
 confirm was measured in the browser test only, and the 5 second ceiling and the "may have moved" card are covered by tests only.
 The polish from the reviews waits as `INV-37` (`Idea`), the more detailed scan log as `INV-35` (`Idea`), and `INV-36` (the flash lost
-while a deferred read loads) is the tech-lead's tech-debt item. Next (D-41): `INV-20`, `INV-19`, then `INV-32`, then `INV-27`, `INV-9`, `INV-7`.
+while a deferred read loads) is the tech-lead's tech-debt item. Next (D-41): `INV-19`, then `INV-32`, then `INV-27`, `INV-9`, `INV-7`.
 
 **Done on 2026-11-16: INV-17 "Per-unit QR codes" accepted.** You ran the click-through, migrated the dev database, and accepted it;
 it landed as three commits on `main`: `aff6d03` (PostgreSQL parity fix for the INV-21 schema test), `7faa6bb` (the feature, steps

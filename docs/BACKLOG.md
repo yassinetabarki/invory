@@ -28,9 +28,8 @@
 >   nothing pushed). The Scan page's switch **Move units as soon as I scan** now starts **On**, covers batch tickets and a QR link opened
 >   from the phone's own camera (toast "Scanned B-0147-04."), asks first only when a ticket or unit moved less than 2 minutes ago, and
 >   keeps one queue so a second scan made in a hurry is never lost. All eight criteria are ticked on the card. The human re-approved
->   the reworded AC-4 (D-40) by accepting. It left the open list; D-39 and D-40 stay below. **Open item, not decided by the human:** the
->   red `npm run types:check` (21 errors in 12 untouched files, identical on `HEAD`; the tech-lead says a mismatch of the two Inertia
->   packages in `node_modules`). **Not tried on a real phone:** the 375 × 667 confirm was measured in the browser test only, and the 5
+>   the reworded AC-4 (D-40) by accepting. It left the open list; D-39 and D-40 stay below. **The red `npm run types:check` left open then
+>   (21 errors in 12 untouched files, a mismatch of the two Inertia packages in `node_modules`) is closed by `INV-20`.** **Not tried on a real phone:** the 375 × 667 confirm was measured in the browser test only, and the 5
 >   second ceiling and the "may have moved" card are covered by tests only. **Next: `INV-32`, then `INV-27`, `INV-9`, `INV-7`.**
 >   `INV-35`, `INV-36` and `INV-37` stay as they are.
 > - **D-40 (2026-11-20, human, all the recommended options):** after the designer's UX review of the `INV-34` delivery, decided: (1) a
@@ -139,7 +138,7 @@
 >   aren't 44 px on phones; (6) not click-tested on the running app at 375 px and in dark mode. **INV-16 is next**, but its Technical
 >   work must be replanned by the tech-lead on per-product sizes (ADR-0028) before the build.
 > - **Current Order** (D-29, D-30, D-31 carried out; `INV-27` placed by the human 2026-11-11): `INV-27` → `INV-17` → `INV-9` → `INV-7` (`INV-16` done 2026-11-09, `INV-21` done 2026-11-13). Next
->   free ID (2026-11-09): **INV-27** (`INV-26` is the INV-21 polish idea); `INV-21` is "Material stock per colour"; `INV-22` to `INV-25` are tech-debt items; `INV-19` (the stale orders browser test) and `INV-20` (the package manager and lock file) are tech-debt items
+>   free ID (2026-11-09): **INV-27** (`INV-26` is the INV-21 polish idea); `INV-21` is "Material stock per colour"; `INV-22` to `INV-25` are tech-debt items; `INV-19` (the stale orders browser test) and `INV-20` (the package manager and lock file, done 2026-11-21) are tech-debt items
 >   the tech-lead proposed on 2026-11-07 in [TECH-DEBT.md](TECH-DEBT.md); they don't collide with INV-17 (per-unit QR codes), which keeps
 >   its number. INV-11 is the tech-debt item raised in the INV-8 review; INV-15 is the real, done "Work tickets and the Scan page".
 > - **Added 2026-11-06:** `INV-17` (Per-unit QR codes) — a new idea from the human: keep batch progress and add progress per unit, with
