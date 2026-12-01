@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Orders;
 
+use App\Enums\OrderStatus;
 use App\Enums\OrderStatusFilter;
 use App\Models\Colour;
 use App\Models\Order;
@@ -28,14 +29,14 @@ final readonly class OrderBook
     private const PRODUCT_COLUMNS = ['id', 'sku', 'name', 'status', 'deleted_at', 'category_id', 'photo_path'];
 
     /**
-     * The list: orders of that status (and of that client, when given) matching the search (client, note, or a line's product name or
-     * SKU), newest first, with what
+     * The list: orders of that delivery state and, when given, that hand-set order status (INV-32-e), and of that client when given,
+     * matching the search (client, note, or a line's product name or SKU), newest first, with what
      * the order resources read: the lines in the order entered, each with its product (soft-deleted ones
      * included), and the units sum. Only the product columns the resources use; `deleted_at` and `status` are among them.
      *
      * @return Builder<Order>
      */
-    public function list(?string $search, OrderStatusFilter $status, ?int $clientId = null): Builder
+    public function list(?string $search, OrderStatusFilter $status, ?OrderStatus $orderStatus, ?int $clientId = null): Builder
     {
         return Order::query()
             // INV-4: one client's orders (her page, the Orders list's Client filter).
@@ -43,6 +44,8 @@ final readonly class OrderBook
             ->when($status === OrderStatusFilter::Open, fn (Builder $orders) => $orders->open())
             ->when($status === OrderStatusFilter::Delivered, fn (Builder $orders) => $orders->delivered())
             ->when($status === OrderStatusFilter::Cancelled, fn (Builder $orders) => $orders->cancelled())
+            // INV-32-e: the hand-set word; null is "All statuses".
+            ->when($orderStatus !== null, fn (Builder $orders) => $orders->where('order_status', $orderStatus))
             ->search($search)->newestFirst()
             ->with($this->lineRelations())
             ->withSum('lines', 'quantity');

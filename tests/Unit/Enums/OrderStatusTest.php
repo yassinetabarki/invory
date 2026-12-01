@@ -8,7 +8,8 @@ use App\Enums\OrderStatus;
 |--------------------------------------------------------------------------
 |
 | The keys are the contract, the labels are the workshop's fixed French words. `label()` never goes through `__()`, so this test needs no
-| application boot.
+| application boot. `filterValues()` is `all` then the thirteen; `filterOptions()` (with the translated "All statuses") is asserted
+| app-bound in `OrdersIndexTest`.
 */
 
 it('has the thirteen order statuses in the workshop\'s order, with their exact French labels', function () {
@@ -33,5 +34,6 @@ it('has the thirteen order statuses in the workshop\'s order, with their exact F
             fn (array $status): array => ['value' => $status[0], 'label' => $status[1]],
             $statuses,
         ))
+        ->and(OrderStatus::filterValues())->toBe(['all', ...array_column($statuses, 0)])
         ->and(OrderStatus::tryFrom('not_a_status'))->toBeNull();
 });

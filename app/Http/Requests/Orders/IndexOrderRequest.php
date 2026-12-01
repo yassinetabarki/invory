@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Orders;
 
+use App\Enums\OrderStatus;
 use App\Enums\OrderStatusFilter;
 use App\Models\Order;
 use Illuminate\Foundation\Http\FormRequest;
@@ -23,6 +24,7 @@ class IndexOrderRequest extends FormRequest
         return [
             'search' => ['nullable', 'string', 'max:100'],
             'status' => ['nullable', Rule::enum(OrderStatusFilter::class)],
+            'order_status' => ['nullable', Rule::in(OrderStatus::filterValues())],
             'client' => ['nullable', 'integer', 'min:1'],
             'page' => ['nullable', 'integer', 'min:1'],
         ];
@@ -31,9 +33,10 @@ class IndexOrderRequest extends FormRequest
     /**
      * Normalised filters, always every key (the `OrderFilters` shape in domain.ts).
      *
-     * `client` is the id asked for (INV-4, AC-7); the controller drops one that is not a client of the workshop.
+     * `status` is the automatic Delivery filter (S-50); `order_status` is the hand-set Order status filter (INV-32-e), `all` when the
+     * request has none. `client` is the id asked for (INV-4, AC-7); the controller drops one that is not a client of the workshop.
      *
-     * @return array{search: string|null, status: string, client: int|null}
+     * @return array{search: string|null, status: string, order_status: OrderStatus|'all', client: int|null}
      */
     public function filters(): array
     {
@@ -42,6 +45,7 @@ class IndexOrderRequest extends FormRequest
         return [
             'search' => $search === '' ? null : $search,
             'status' => (OrderStatusFilter::tryFrom($this->string('status')->toString()) ?? OrderStatusFilter::default())->value,
+            'order_status' => OrderStatus::tryFrom($this->string('order_status')->toString()) ?? 'all',
             'client' => $this->filled('client') ? $this->integer('client') : null,
         ];
     }

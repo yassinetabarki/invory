@@ -25,6 +25,8 @@ it('shows Amira with her figures and her three orders, newest first, all orders 
     ])
         ->and(array_column(pageProp($response, 'orders.data'), 'ordered_on'))->toBe(['2026-10-28', '2026-10-14', '2026-09-01'])
         ->and(array_column(pageProp($response, 'orders.data'), 'status_label'))->toBe(['Not started', 'Delivered', 'Delivered'])
+        ->and(array_column(pageProp($response, 'orders.data'), 'order_status'))->toBe(['confirme', 'confirme', 'confirme'])
+        ->and(array_column(pageProp($response, 'orders.data'), 'order_status_label'))->toBe(['Confirmé', 'Confirmé', 'Confirmé'])
         ->and(pageProp($response, 'filters'))->toBe(['status' => 'all'])
         ->and(array_column(pageProp($response, 'statuses'), 'label'))->toBe(['Open orders', 'Delivered', 'Cancelled', 'All orders']);
 });

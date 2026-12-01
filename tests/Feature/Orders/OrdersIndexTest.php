@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\OrderStatus;
 use App\Enums\ProductStatus;
 use App\Models\Order;
 use App\Models\OrderLine;
@@ -32,7 +33,7 @@ it('lists an order with its lines in the order entered and the sum of their unit
 
     orderList()->assertOk()->assertInertia(fn (Assert $page) => $page
         ->component('orders/index')
-        ->where('filters', ['search' => null, 'status' => 'open', 'client' => null])
+        ->where('filters', ['search' => null, 'status' => 'open', 'order_status' => 'all', 'client' => null])
         ->has('orders.data', 1)
         ->has('orders.data.0', fn (Assert $order) => $order
             ->has('id')
@@ -122,7 +123,7 @@ it('lists open, delivered, cancelled or all orders, with the search, and an orde
 
     expect(pageProp($response, 'orders.data.*.client'))->toBe($clients)
         ->and(pageProp($response, 'orders.data.*.status'))->toBe(array_map(fn (string $client): string => $statuses[$client], $clients))
-        ->and(pageProp($response, 'filters'))->toBe(['search' => $query['search'] ?? null, 'status' => $query['status'] ?? 'open', 'client' => null])
+        ->and(pageProp($response, 'filters'))->toBe(['search' => $query['search'] ?? null, 'status' => $query['status'] ?? 'open', 'order_status' => 'all', 'client' => null])
         ->and(pageProp($response, 'statuses'))->toBe([
             ['value' => 'open', 'label' => 'Open orders'],
             ['value' => 'delivered', 'label' => 'Delivered'],
@@ -139,12 +140,77 @@ it('lists open, delivered, cancelled or all orders, with the search, and an orde
     'delivered with a search that matches an open order' => [['status' => 'delivered', 'search' => 'Denim'], []],
 ]);
 
+it('offers the thirteen order statuses and the All statuses filter, all by default (INV-32-e AC-5)', function () {
+    $statuses = [
+        ['value' => 'confirme', 'label' => 'Confirmé'],
+        ['value' => 'nrp', 'label' => 'Nrp'],
+        ['value' => 'realisation', 'label' => 'Réalisation'],
+        ['value' => 'pickup', 'label' => 'Pickup'],
+        ['value' => 'en_cours_de_livraison', 'label' => 'En cours de livraison'],
+        ['value' => 'annuler', 'label' => 'Annuler'],
+        ['value' => 'echange', 'label' => 'Échange'],
+        ['value' => 'en_attente', 'label' => 'En attente'],
+        ['value' => 'numero_incorrecte', 'label' => 'Numéro incorrecte'],
+        ['value' => 'reportee', 'label' => 'Reportée'],
+        ['value' => 'achat_tissu', 'label' => 'Achat tissu'],
+        ['value' => 'disponible_en_stock', 'label' => 'Disponible en stock'],
+        ['value' => 'remboursement', 'label' => 'Remboursement'],
+    ];
+
+    $response = orderList();
+
+    expect(pageProp($response, 'filters.order_status'))->toBe('all')
+        ->and(pageProp($response, 'order_statuses'))->toBe($statuses)
+        ->and(pageProp($response, 'order_status_filters'))->toBe([['value' => 'all', 'label' => 'All statuses'], ...$statuses]);
+});
+
+it('filters by order status, alone and with the Delivery filter or the search, all matching (INV-32-e AC-5)', function (array $query, array $clients) {
+    bookOrder(); // Boutique Lina, Confirmé, open.
+    bookOrder(['client' => 'Atelier Réal', 'order_status' => OrderStatus::Realisation, 'ordered_on' => '2026-10-14', 'note' => null], [[demoProduct('PRD-TSH-002'), 12]]);
+    bookOrder(['client' => 'Pickup Corner', 'order_status' => OrderStatus::Pickup, 'ordered_on' => '2026-10-13', 'note' => 'Pickup at the shop'], [[demoProduct('PRD-TOT-004'), 3]]);
+    bookDeliveredOrder(['order_status' => OrderStatus::Realisation]);
+
+    $response = orderList($query);
+
+    expect(pageProp($response, 'orders.data.*.client'))->toBe($clients)
+        ->and(pageProp($response, 'filters.order_status'))->toBe($query['order_status'] ?? 'all');
+})->with([
+    'no order status: every status the Delivery filter keeps' => [[], ['Boutique Lina', 'Atelier Réal', 'Pickup Corner']],
+    'all is accepted' => [['order_status' => 'all'], ['Boutique Lina', 'Atelier Réal', 'Pickup Corner']],
+    'confirme' => [['order_status' => 'confirme'], ['Boutique Lina']],
+    'realisation, open orders only by default' => [['order_status' => 'realisation'], ['Atelier Réal']],
+    'pickup' => [['order_status' => 'pickup'], ['Pickup Corner']],
+    'a word no order carries' => [['order_status' => 'remboursement'], []],
+    'realisation with Delivered: both must match' => [['status' => 'delivered', 'order_status' => 'realisation'], ['Hotel Dar Said']],
+    'confirme with Delivered: both must match' => [['status' => 'delivered', 'order_status' => 'confirme'], []],
+    'pickup with the search' => [['search' => 'Pickup', 'order_status' => 'pickup'], ['Pickup Corner']],
+    'realisation with a search that matches another order' => [['search' => 'Pickup', 'order_status' => 'realisation'], []],
+]);
+
+it('filters by order status and client together, both matching (INV-32-e AC-5)', function () {
+    $lina = demoClient('Boutique Lina');
+    bookOrder(['client_id' => $lina->id, 'client' => $lina->name, 'order_status' => OrderStatus::Realisation]);
+    bookOrder(['client_id' => $lina->id, 'client' => $lina->name, 'order_status' => OrderStatus::Pickup, 'ordered_on' => '2026-10-14', 'note' => null], [[demoProduct('PRD-TSH-002'), 4]]);
+
+    expect(pageProp(orderList(['client' => $lina->id, 'order_status' => 'realisation']), 'orders.data.*.order_status'))->toBe(['realisation'])
+        ->and(pageProp(orderList(['client' => $lina->id, 'order_status' => 'pickup']), 'orders.data.*.order_status'))->toBe(['pickup'])
+        ->and(pageProp(orderList(['client' => $lina->id, 'order_status' => 'annuler']), 'orders.data'))->toBe([]);
+});
+
 it('refuses a status the list does not offer (S-50 AC-3)', function (mixed $status) {
     orderList(['status' => $status])->assertSessionHasErrors('status');
 })->with([
     'unknown' => ['shipped'],
     'wrong case' => ['OPEN'],
     'a list' => [['open', 'all']],
+]);
+
+it('refuses an order status the filter does not offer (INV-32-e AC-5)', function (mixed $orderStatus) {
+    orderList(['order_status' => $orderStatus])->assertSessionHasErrors('order_status');
+})->with([
+    'unknown' => ['shipped'],
+    'wrong case' => ['CONFIRME'],
+    'a list' => [['confirme']],
 ]);
 
 it('keeps the name of an archived or deleted product on its lines and flags the deleted one (AC-7)', function () {

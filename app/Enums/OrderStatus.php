@@ -52,4 +52,25 @@ enum OrderStatus: string
             self::cases(),
         );
     }
+
+    /**
+     * The keys the Orders list's Order status filter accepts (INV-32-e): `all` first, then the thirteen in order.
+     *
+     * @return list<string>
+     */
+    public static function filterValues(): array
+    {
+        return ['all', ...array_map(fn (self $case): string => $case->value, self::cases())];
+    }
+
+    /**
+     * The Order status filter's options (INV-32-e): "All statuses" first, then the thirteen. "All statuses" is interface copy and may
+     * be translated; the thirteen labels never are.
+     *
+     * @return list<array{value: string, label: string}>
+     */
+    public static function filterOptions(): array
+    {
+        return [['value' => 'all', 'label' => __('All statuses')], ...self::options()];
+    }
 }

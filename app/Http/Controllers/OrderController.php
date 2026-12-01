@@ -8,6 +8,7 @@ use App\Actions\Orders\DeleteOrder;
 use App\Actions\Orders\RecordOrder;
 use App\Actions\Orders\UpdateOrder;
 use App\Enums\ClientSource;
+use App\Enums\OrderStatus;
 use App\Enums\OrderStatusFilter;
 use App\Http\Requests\Orders\IndexOrderRequest;
 use App\Http\Requests\Orders\StoreOrderRequest;
@@ -44,16 +45,21 @@ final class OrderController extends Controller
         // INV-4: an id that is not a client of the workshop filters nothing.
         $client = $filters['client'] === null ? null : $clients->find($filters['client']);
         $filters['client'] = $client?->id;
+        // INV-32-e: "All statuses" filters nothing.
+        $orderStatus = $filters['order_status'] === 'all' ? null : $filters['order_status'];
 
         // Every prop that costs a query is a closure, so a partial reload skips what it does not list.
         return Inertia::render('orders/index', [
             'orders' => fn (): AnonymousResourceCollection => OrderResource::collection(
-                $book->list($filters['search'], OrderStatusFilter::from($filters['status']), $filters['client'])->paginate((int) config('invory.per_page'))->withQueryString(),
+                $book->list($filters['search'], OrderStatusFilter::from($filters['status']), $orderStatus, $filters['client'])->paginate((int) config('invory.per_page'))->withQueryString(),
             ),
             'filters' => $filters,
             // The chosen client, so the filter shows her without loading every client.
             'client_filter' => $client === null ? null : (new ClientRefResource($client))->resolve(),
             'statuses' => fn (): array => OrderStatusFilter::options(),
+            // INV-32-e: the hand-set statuses for the pill (13) and the filter (All statuses + 13); `statuses` stays the Delivery filter.
+            'order_statuses' => fn (): array => OrderStatus::options(),
+            'order_status_filters' => fn (): array => OrderStatus::filterOptions(),
             // Never follow the search or the filter: a search, filter or page change reloads only `orders` and `filters`.
             'totals' => fn (): array => $book->openTotals(),
             'has_orders' => fn (): bool => $book->hasOrders(),

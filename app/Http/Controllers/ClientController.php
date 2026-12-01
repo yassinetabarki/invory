@@ -67,7 +67,7 @@ final class ClientController extends Controller
         return Inertia::render('clients/show', [
             'client' => fn (): array => (new ClientSummaryResource($clients->find($client->id) ?? abort(404)))->resolve(),
             'orders' => fn (): AnonymousResourceCollection => OrderResource::collection(
-                $orders->list(null, OrderStatusFilter::from($filters['status']), $client->id)
+                $orders->list(null, OrderStatusFilter::from($filters['status']), null, $client->id)
                     ->paginate((int) config('invory.per_page'))->withQueryString(),
             ),
             'filters' => $filters,
