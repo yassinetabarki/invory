@@ -76,6 +76,8 @@ const props: OrderShowProps = {
         cancelled: 5,
         status: 'in_progress',
         status_label: 'In progress',
+        order_status: 'confirme',
+        order_status_label: 'Confirmé',
         client_id: 3,
         client_details: null,
     },

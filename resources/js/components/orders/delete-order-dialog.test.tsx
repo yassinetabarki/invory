@@ -56,6 +56,8 @@ const lina: Order = {
     cancelled: 0,
     status: 'not_started',
     status_label: 'Not started',
+    order_status: 'confirme',
+    order_status_label: 'Confirmé',
     client_id: 3,
     client_details: null,
 };

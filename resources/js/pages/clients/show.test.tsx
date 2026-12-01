@@ -57,6 +57,8 @@ function order(
         cancelled: 0,
         status: shipped ? 'delivered' : 'not_started',
         status_label: shipped ? 'Delivered' : 'Not started',
+        order_status: 'confirme',
+        order_status_label: 'Confirmé',
         client_id: 1,
         client_details: null,
     };

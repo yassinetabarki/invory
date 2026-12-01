@@ -447,6 +447,22 @@ export type OrderProgress =
     | 'delivered'
     | 'cancelled';
 
+/** The hand-set order status (INV-32): the thirteen fixed words, in the workshop's order. The labels never live here: every screen reads `order_status_label` or the server's options. */
+export type OrderStatus =
+    | 'confirme'
+    | 'nrp'
+    | 'realisation'
+    | 'pickup'
+    | 'en_cours_de_livraison'
+    | 'annuler'
+    | 'echange'
+    | 'en_attente'
+    | 'numero_incorrecte'
+    | 'reportee'
+    | 'achat_tissu'
+    | 'disponible_en_stock'
+    | 'remboursement';
+
 /** How an order line counts its units (S-60, ADR-0016). */
 export type OrderLineSizeMode =
     | 'by_size' // the line's size list has several sizes: a quantity and a move per size
@@ -488,6 +504,8 @@ export type Order = {
     cancelled: number;
     status: OrderProgress; // the order's status ("Not started", "In progress", "Delivered", "Cancelled")
     status_label: string;
+    order_status: OrderStatus; // INV-32: the hand-set label, e.g. "confirme"; `status` above stays the automatic delivery state
+    order_status_label: string; // its word from the server, e.g. "Confirmé"
     client_id: number | null; // INV-4: her id (Edit order's picker, the Client filter); null only for an order put away by INV-4's migration
     client_details: ClientRef | null; // INV-4: who she is, on the order page only (its client line); null on the lists and Edit order
 };
