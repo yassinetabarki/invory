@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Requests\Orders;
 
 use App\Actions\Orders\SyncOrderLines;
+use App\Enums\OrderStatus;
 use App\Models\Client;
 use App\Models\Order;
 use App\Models\OrderLine;
@@ -34,6 +35,17 @@ class UpdateOrderRequest extends StoreOrderRequest
 
         // The Gate's own response, so a policy's `denyAsNotFound()` stays a 404 (ADR-0013 decision 5).
         return $order instanceof Order ? Gate::inspect('update', $order) : Response::denyAsNotFound();
+    }
+
+    /**
+     * The order's saved word, so an edit that sends no status (or an empty one) keeps it and can never clear it (INV-32-c, AC-3). The
+     * order is only read; the inherited rules still refuse anything that isn't one of the thirteen keys.
+     */
+    protected function defaultOrderStatus(): OrderStatus
+    {
+        $order = $this->route('order');
+
+        return $order instanceof Order ? $order->order_status : OrderStatus::Confirme;
     }
 
     /**

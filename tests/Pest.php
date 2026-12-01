@@ -348,6 +348,8 @@ function validOrderPayload(array $overrides = []): array
         'client_id' => Order::query()->orderByDesc('id')->value('client_id'),
         'ordered_on' => now()->toDateString(),
         'note' => 'Deliver before 30 Oct, in 2 boxes',
+        // INV-32-c: the hand-set status; an edit or a new order may override it.
+        'order_status' => 'confirme',
         'lines' => [
             ['product_id' => pid(1), 'units' => orderUnits(pid(1), ['S' => '10', 'M' => '20', 'L' => '15', 'XL' => '5'])],
             ['product_id' => pid(5), 'units' => orderUnits(pid(5), ['M' => '30'])],

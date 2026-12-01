@@ -20,14 +20,14 @@ final readonly class RecordOrder
      * The client (INV-4) is found by the phone's key, or added, in the same transaction: an order that fails saves no client either.
      * The order keeps her name in `client` (ADR-0021). The order's `clientRecord` is set: its `wasRecentlyCreated` tells a new client.
      *
-     * @param  array<string, mixed>  $data  validated input: `client` (the Client card's fields: `phone`, and `name`, `city`, `source`, `source_other` for a new client), `ordered_on` (Y-m-d), optional `note`, and `lines` (a list of `product_id` and `quantity` or `sizes`)
+     * @param  array<string, mixed>  $data  validated input: `client` (the Client card's fields: `phone`, and `name`, `city`, `source`, `source_other` for a new client), `ordered_on` (Y-m-d), optional `note`, `order_status` (an INV-32 key), and `lines` (a list of `product_id` and `quantity` or `sizes`)
      */
     public function handle(array $data, User $actor): Order
     {
         return DB::transaction(function () use ($data, $actor): Order {
             [$client] = $this->findOrAddClient->handle($data['client'], $actor);
 
-            $order = new Order([...Arr::only($data, ['ordered_on', 'note']), 'client' => $client->name]);
+            $order = new Order([...Arr::only($data, ['ordered_on', 'note', 'order_status']), 'client' => $client->name]);
             $order->client_id = $client->id;
 
             // Never mass-assignable: the workshop and who recorded it come from the actor, not from the request.

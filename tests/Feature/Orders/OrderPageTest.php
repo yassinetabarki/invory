@@ -39,6 +39,9 @@ it('shows Boutique Lina\'s order with its lines in the order entered, nothing st
             ->where('cancelled', 0)
             ->where('status', 'not_started')
             ->where('status_label', 'Not started')
+            // INV-32-c: b's Resource contract — the hand-set word beside the automatic delivery state, which did not move.
+            ->where('order_status', 'confirme')
+            ->where('order_status_label', 'Confirmé')
             ->missing('delete_refusal')
             ->where('client_id', fn (int $id): bool => $id > 0)
             ->where('client_details.name', 'Boutique Lina')

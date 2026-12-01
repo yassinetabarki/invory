@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\OrderStatus;
 use App\Enums\ProductStatus;
 use App\Models\Order;
 use App\Models\OrderLine;
@@ -115,6 +116,43 @@ it('records Boutique Lina\'s order and lands on its page, where the list shows i
     ])->and(orderLinesAsListed($row))->toBe(['50 × Denim Jacket', '30 × Denim Jeans 5-pocket']);
 });
 
+it('saves the order status chosen on New order (AC-1, AC-3)', function () {
+    actingAs($this->user)->post(route('orders.store'), orderBody(['order_status' => 'realisation']))
+        ->assertSessionHasNoErrors();
+
+    expect(Order::query()->firstOrFail()->order_status)->toBe(OrderStatus::Realisation);
+});
+
+it('fills Confirmé on New order and keeps the saved word on Edit when the status is missing or empty (AC-1, AC-3)', function () {
+    // An old form (before INV-32-f) sends no status, or sends it empty: Confirmé, never none.
+    $missing = orderBody();
+    unset($missing['order_status']);
+
+    actingAs($this->user)->post(route('orders.store'), $missing)->assertSessionHasNoErrors();
+    expect(Order::query()->latest('id')->firstOrFail()->order_status)->toBe(OrderStatus::Confirme);
+
+    actingAs($this->user)->post(route('orders.store'), orderBody(['order_status' => '']))->assertSessionHasNoErrors();
+    expect(Order::query()->latest('id')->firstOrFail()->order_status)->toBe(OrderStatus::Confirme);
+
+    // Edit order: a saved Réalisation survives a form that sends none, then a new word sticks.
+    actingAs($this->user)->post(route('orders.store'), orderBody(['order_status' => 'realisation']))->assertSessionHasNoErrors();
+    $order = Order::query()->latest('id')->firstOrFail();
+    $edit = orderBody(['lines' => [['product' => 'jacket', 'quantity' => '50']]]);
+    unset($edit['order_status']);
+
+    actingAs($this->user)->put(route('orders.update', $order), $edit)->assertSessionHasNoErrors();
+    expect($order->fresh()->order_status)->toBe(OrderStatus::Realisation);
+
+    actingAs($this->user)->put(route('orders.update', $order), [...$edit, 'order_status' => ''])->assertSessionHasNoErrors();
+    expect($order->fresh()->order_status)->toBe(OrderStatus::Realisation);
+
+    actingAs($this->user)->put(route('orders.update', $order), [...$edit, 'order_status' => 'remboursement'])->assertSessionHasNoErrors();
+    expect($order->fresh()->order_status)->toBe(OrderStatus::Remboursement);
+
+    actingAs($this->user)->put(route('orders.update', $order), $edit)->assertSessionHasNoErrors();
+    expect($order->fresh()->order_status)->toBe(OrderStatus::Remboursement);
+});
+
 it('refuses a mistake with the card\'s message under its field and saves nothing (AC-3, AC-4)', function (array $override, string $field, string $message) {
     actingAs($this->user)->from(route('orders.create'))->post(route('orders.store'), orderBody($override))
         ->assertRedirect(route('orders.create'))
@@ -138,6 +176,7 @@ it('refuses a mistake with the card\'s message under its field and saves nothing
     'another source of 41 characters' => [['client' => ['phone' => '71 234 567', 'name' => 'Boutique Lina', 'city' => 'Tunis', 'source' => 'other', 'source_other' => str_repeat('a', 41)]], 'client.source_other', 'Keep it to 40 characters or fewer.'],
     'order date empty' => [['ordered_on' => ''], 'ordered_on', 'The order date field is required.'],
     'order date tomorrow' => [['ordered_on' => '2026-10-16'], 'ordered_on', 'The order date can\'t be in the future.'],
+    'an unknown order status' => [['order_status' => 'inconnu'], 'order_status', 'The selected order status is invalid.'],
     'note of 1001 characters' => [['note' => str_repeat('a', 1001)], 'note', 'The note field must not be greater than 1000 characters.'],
     'no lines' => [['lines' => []], 'lines', 'Add at least one product to this order.'],
     'a line without a product' => [['lines' => [['product' => null, 'quantity' => '5']]], 'lines.0.product_id', 'Choose a product.'],

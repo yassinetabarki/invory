@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Orders\SyncOrderLines;
+use App\Enums\OrderStatus;
 use App\Models\Order;
 use App\Models\OrderLine;
 use App\Models\OrderLineSize;
@@ -48,7 +49,9 @@ it('records the units per colour and size, a cell left empty having no row, and 
     expect(sizedFigures($order))->toBe([
         pid(1) => ['S' => [10, 0, 0], 'M' => [20, 0, 0], 'L' => [15, 0, 0], 'XL' => [5, 0, 0]],
         pid(4) => ['One size' => [12, 0, 0]],
-    ])->and($order->lines()->pluck('quantity', 'product_id')->all())->toBe([pid(1) => 50, pid(4) => 12]);
+    ])->and($order->lines()->pluck('quantity', 'product_id')->all())->toBe([pid(1) => 50, pid(4) => 12])
+        // INV-32-c: `validOrderPayload()` carries Confirmé, and the figures above are as before.
+        ->and($order->order_status)->toBe(OrderStatus::Confirme);
 
     // The same jacket with XL left empty: no XL row, 45 units.
     actingAs($this->user)->post(route('orders.store'), sizedOrderBody([[pid(1), orderUnits(pid(1), ['S' => '10', 'M' => '20', 'L' => '15', 'XL' => ''])]]))

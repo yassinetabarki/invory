@@ -21,7 +21,7 @@ final readonly class UpdateOrder
      *
      * The client (INV-4, AC-6) is the one chosen in Edit order's picker; the order keeps her name in `client` (ADR-0021).
      *
-     * @param  array<string, mixed>  $data  validated input: `client_id`, `ordered_on` (Y-m-d), optional `note`, and `lines` (a list of `product_id` and `quantity` or `sizes`)
+     * @param  array<string, mixed>  $data  validated input: `client_id`, `ordered_on` (Y-m-d), optional `note`, `order_status` (an INV-32 key), and `lines` (a list of `product_id` and `quantity` or `sizes`)
      *
      * @throws ValidationException a line with delivered or cancelled units was removed or given fewer units than those (per size when counted by size), or a product's sizes changed; nothing is saved
      */
@@ -34,7 +34,7 @@ final readonly class UpdateOrder
             // A client is never removed, so the one the request found is still there.
             $client = Client::query()->whereKey((int) $data['client_id'])->firstOrFail();
             $order->client_id = $client->id;
-            $order->fill([...Arr::only($data, ['ordered_on', 'note']), 'client' => $client->name])->save();
+            $order->fill([...Arr::only($data, ['ordered_on', 'note', 'order_status']), 'client' => $client->name])->save();
             $this->syncLines->handle($order, $data['lines']);
 
             return $order;

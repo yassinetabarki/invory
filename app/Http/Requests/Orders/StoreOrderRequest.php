@@ -6,6 +6,7 @@ namespace App\Http\Requests\Orders;
 
 use App\Actions\Orders\SyncOrderLines;
 use App\Domain\Clients\PhoneNumber;
+use App\Enums\OrderStatus;
 use App\Enums\ProductStatus;
 use App\Models\Client;
 use App\Models\Order;
@@ -17,6 +18,7 @@ use Closure;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 /**
@@ -45,6 +47,23 @@ class StoreOrderRequest extends FormRequest
     }
 
     /**
+     * An order always has a hand-set status (INV-32-c, AC-1): a form that sends none, or an empty one, gets the default instead, so an
+     * old form and a tampered request can never clear it. The value is only read here; the rules below still refuse anything else.
+     */
+    protected function prepareForValidation(): void
+    {
+        if (! $this->filled('order_status')) {
+            $this->merge(['order_status' => $this->defaultOrderStatus()->value]);
+        }
+    }
+
+    /** The word a missing or empty `order_status` gets: Confirmé on New order (INV-32-c, AC-1). */
+    protected function defaultOrderStatus(): OrderStatus
+    {
+        return OrderStatus::Confirme;
+    }
+
+    /**
      * The Client card (INV-4, AC-5): a phone always; Name and City only when no client of the workshop has that phone, since a known
      * phone uses the saved client unchanged (the other fields are then ignored). {@see UpdateOrderRequest} has its own client rule.
      *
@@ -58,6 +77,8 @@ class StoreOrderRequest extends FormRequest
             ...ClientFieldRules::rules('client.', newClient: ! $this->phoneIsKnown()),
             'ordered_on' => ['bail', 'required', 'date_format:Y-m-d', 'before_or_equal:today'],
             'note' => ['nullable', 'string', 'max:1000'],
+            // INV-32-c: the hand-set word. Required after the default below; an unknown key is a 422, never a fallback.
+            'order_status' => ['required', Rule::enum(OrderStatus::class)],
             'lines' => ['bail', 'required', 'array', 'min:1', 'max:'.self::MAX_LINES],
             'lines.*.product_id' => ['bail', 'required', $this->orderableProduct()],
             // INV-13: the units of a line per colour and size (colour id → size id → as typed); `after()` checks them against the
@@ -71,7 +92,7 @@ class StoreOrderRequest extends FormRequest
     /** @return array<string, string> */
     public function attributes(): array
     {
-        return ['ordered_on' => 'order date', 'lines.*.product_id' => 'product'];
+        return ['ordered_on' => 'order date', 'order_status' => 'order status', 'lines.*.product_id' => 'product'];
     }
 
     /** @return array<string, string> */
