@@ -1,6 +1,8 @@
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import OrdersCreate from '@/pages/orders/create';
+import { orderStatusOptions } from '@/test/fixtures';
 import { resetInertiaMock } from '@/test/inertia';
 import type { OrderCreateProps } from '@/types/domain';
 
@@ -16,6 +18,7 @@ const props: OrderCreateProps = {
     cities: [],
     client_sources: [],
     client_preset: null,
+    order_statuses: orderStatusOptions,
 };
 
 describe('orders/create page', () => {
@@ -54,5 +57,21 @@ describe('orders/create page', () => {
             'href',
             '/orders',
         );
+    });
+
+    it('passes the thirteen order statuses to the form, starting at Confirmé (INV-32 AC-3)', async () => {
+        const user = userEvent.setup();
+
+        render(<OrdersCreate {...props} />);
+
+        const field = screen.getByRole('combobox', { name: 'Order status' });
+
+        expect(field).toHaveTextContent('Confirmé');
+
+        await user.click(field);
+
+        expect(
+            screen.getAllByRole('option').map((option) => option.textContent),
+        ).toEqual(orderStatusOptions.map((option) => option.label));
     });
 });

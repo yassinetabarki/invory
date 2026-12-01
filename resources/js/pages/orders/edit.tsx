@@ -8,6 +8,7 @@ export default function OrdersEdit({
     line_products,
     cities,
     client_sources,
+    order_statuses,
 }: OrderEditProps) {
     return (
         <>
@@ -24,6 +25,7 @@ export default function OrdersEdit({
                     cancelHref={index.url()}
                     cities={cities}
                     clientSources={client_sources}
+                    orderStatuses={order_statuses}
                 />
             </div>
         </>

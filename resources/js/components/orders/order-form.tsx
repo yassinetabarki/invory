@@ -16,6 +16,13 @@ import { FormField } from '@/components/products/form-field';
 import { PageHeader } from '@/components/shared/page-header';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
 import { useAppSettings } from '@/hooks/use-app-settings';
@@ -26,6 +33,7 @@ import type {
     Colour,
     Order,
     OrderFormData,
+    OrderStatus,
     OrderStockProduct,
 } from '@/types/domain';
 
@@ -47,6 +55,8 @@ type OrderFormProps = {
     cities?: readonly string[];
     clientSources?: Option<ClientSource>[];
     clientPreset?: ClientSummary | null;
+    /** The thirteen order statuses, in order (INV-32): the Order status field. */
+    orderStatuses: Option<OrderStatus>[];
 };
 
 /** Starting values: today and no product yet, or the order's own details and lines. */
@@ -60,6 +70,8 @@ function toFormState(
         return {
             client: { ...EMPTY_CLIENT, phone: preset?.phone ?? '' },
             ordered_on: today,
+            // INV-32: a new order starts "Confirmé"; the field has no empty item, so it can never be cleared.
+            order_status: 'confirme',
             note: '',
             lines: [],
         };
@@ -69,6 +81,7 @@ function toFormState(
     return {
         client_id: order.client_id ?? '',
         ordered_on: order.ordered_on,
+        order_status: order.order_status,
         note: order.note ?? '',
         lines: order.lines.flatMap((line) => {
             const product = lineProducts.find(
@@ -123,6 +136,7 @@ export function OrderForm({
     cities,
     clientSources = [],
     clientPreset = null,
+    orderStatuses,
 }: OrderFormProps) {
     const uid = useId();
     const { today } = usePage().props.app;
@@ -246,6 +260,41 @@ export function OrderForm({
                                 form.setData('ordered_on', event.target.value)
                             }
                         />
+                    )}
+                </FormField>
+                <FormField
+                    id={`${uid}-order-status`}
+                    label="Order status"
+                    error={errors.order_status}
+                >
+                    {(control) => (
+                        <Select
+                            value={form.data.order_status}
+                            onValueChange={(value) =>
+                                form.setData(
+                                    'order_status',
+                                    value as OrderStatus,
+                                )
+                            }
+                        >
+                            <SelectTrigger
+                                {...control}
+                                aria-required="true"
+                                className="w-full max-md:h-11"
+                            >
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {orderStatuses.map((option) => (
+                                    <SelectItem
+                                        key={option.value}
+                                        value={option.value}
+                                    >
+                                        {option.label}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
                     )}
                 </FormField>
                 <FormField

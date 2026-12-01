@@ -7,6 +7,7 @@ export default function OrdersCreate({
     cities,
     client_sources,
     client_preset,
+    order_statuses,
 }: OrderCreateProps) {
     return (
         <>
@@ -20,6 +21,7 @@ export default function OrdersCreate({
                     cities={cities}
                     clientSources={client_sources}
                     clientPreset={client_preset}
+                    orderStatuses={order_statuses}
                 />
             </div>
         </>

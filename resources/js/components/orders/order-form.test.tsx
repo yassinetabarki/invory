@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import {
     afterEach,
     beforeEach,
@@ -15,11 +16,12 @@ import {
     jacketStock,
     jeansStock,
     lightWash,
+    orderStatusOptions,
     sizeIds,
     toteStock,
 } from '@/test/fixtures';
 import { inertiaMock, resetInertiaMock, setFormState } from '@/test/inertia';
-import type { OrderStockProduct } from '@/types/domain';
+import type { Order, OrderStockProduct } from '@/types/domain';
 
 vi.mock('@inertiajs/react', async (importOriginal) => {
     const { createInertiaModule } = await import('@/test/inertia');
@@ -39,9 +41,29 @@ function renderForm() {
             title="New order"
             action={{ url: '/orders', method: 'post' }}
             cancelHref="/orders"
+            orderStatuses={orderStatusOptions}
         />,
     );
 }
+
+/** The Boutique Lina order of 15 Oct 2026, saved in "En attente", with no line. */
+const savedOrder: Order = {
+    id: 7,
+    client: 'Boutique Lina',
+    ordered_on: '2026-10-15',
+    note: null,
+    lines: [],
+    units: 0,
+    to_deliver: 0,
+    delivered: 0,
+    cancelled: 0,
+    status: 'not_started',
+    status_label: 'Not started',
+    order_status: 'en_attente',
+    order_status_label: 'En attente',
+    client_id: 3,
+    client_details: null,
+};
 
 /** Searches, answers with these products, and presses Add to order on `name`. */
 async function addProduct(name: string, found: OrderStockProduct[]) {
@@ -329,5 +351,88 @@ describe('<OrderForm> Products (INV-13)', () => {
         expect(
             screen.getByRole('button', { name: 'Save order' }).parentElement,
         ).toHaveClass('max-md:fixed');
+    });
+});
+
+describe('<OrderForm> Order status (INV-32 AC-3)', () => {
+    beforeEach(() => {
+        resetInertiaMock();
+    });
+
+    it('shows Order status above Note, starting at Confirmé with the thirteen words and no empty option (AC-3)', async () => {
+        const user = userEvent.setup();
+
+        renderForm();
+
+        const field = screen.getByRole('combobox', { name: 'Order status' });
+
+        expect(field).toHaveTextContent('Confirmé');
+        // Above Note, in the Details card.
+        expect(
+            field.compareDocumentPosition(screen.getByLabelText(/^Note/)) &
+                Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+
+        await user.click(field);
+
+        expect(
+            screen.getAllByRole('option').map((option) => option.textContent),
+        ).toEqual(orderStatusOptions.map((option) => option.label));
+        // Every order has one: no empty item to choose it away.
+        for (const option of screen.getAllByRole('option')) {
+            expect(option).not.toHaveTextContent(/^\s*$/);
+        }
+        expect(
+            screen.getByRole('option', { name: 'Confirmé' }),
+        ).toHaveAttribute('aria-selected', 'true');
+    });
+
+    it('opens Edit order on the saved word, and sends Réalisation chosen there (AC-3)', async () => {
+        const user = userEvent.setup();
+
+        render(
+            <OrderForm
+                order={savedOrder}
+                title="Edit order"
+                action={{ url: '/orders/7', method: 'put' }}
+                cancelHref="/orders"
+                orderStatuses={orderStatusOptions}
+            />,
+        );
+
+        const field = screen.getByRole('combobox', { name: 'Order status' });
+
+        expect(field).toHaveTextContent('En attente');
+
+        await user.click(field);
+        await user.click(screen.getByRole('option', { name: 'Réalisation' }));
+
+        expect(field).toHaveTextContent('Réalisation');
+
+        await user.click(screen.getByRole('button', { name: 'Save order' }));
+
+        expect(inertiaMock.submissions.at(-1)).toMatchObject({
+            action: '/orders/7',
+            method: 'put',
+            data: { order_status: 'realisation' },
+        });
+    });
+
+    it("shows the server's message under Order status (AC-3)", () => {
+        renderForm();
+
+        setFormState({
+            errors: { order_status: 'The selected order status is invalid.' },
+        });
+
+        const field = screen.getByRole('combobox', { name: 'Order status' });
+
+        expect(field).toBeInvalid();
+        expect(field).toHaveAccessibleDescription(
+            'The selected order status is invalid.',
+        );
+        expect(
+            screen.getByText('The selected order status is invalid.'),
+        ).toBeVisible();
     });
 });

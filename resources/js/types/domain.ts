@@ -608,13 +608,14 @@ export type ClientFields = {
 };
 
 /**
- * Fields the order form submits. Errors come back as client.phone, client.name, client.city, client.source_other (New order), ordered_on, note, lines, lines.N.product_id,
- * lines.N.units (the line) and lines.N.units.<colour id>.<size id> (a cell; INV-13).
+ * Fields the order form submits. Errors come back as client.phone, client.name, client.city, client.source_other (New order), ordered_on, order_status, note,
+ * lines, lines.N.product_id, lines.N.units (the line) and lines.N.units.<colour id>.<size id> (a cell; INV-13).
  */
 export type OrderFormData = {
     client?: ClientFields; // New order only (INV-4): the server finds the client by the phone's digits, or adds her
     client_id?: number | ''; // Edit order only (INV-4): the client chosen in the picker; '' → "Choose a client."
     ordered_on: string; // 'YYYY-MM-DD'
+    order_status: OrderStatus; // INV-32: always one of the thirteen, "confirme" on New order, the saved word on Edit order
     note: string;
     lines: OrderLineFormRow[];
 };
@@ -643,12 +644,14 @@ export type OrderCreateProps = {
     cities: string[]; // the workshop's clients' cities, A → Z, each once (City suggests them)
     client_sources: Option<ClientSource>[]; // the eight sources, in order, with their words
     client_preset: ClientSummary | null; // from a client page (`?client=<id>`): her, shown as Existing client
+    order_statuses: Option<OrderStatus>[]; // INV-32: the thirteen words, in order, for the form's Order status field
 };
 export type OrderEditProps = {
     order: Order;
     line_products: OrderStockProduct[]; // INV-13: each line's product with its sizes and shelf stock, in line order
     cities?: string[]; // INV-4: for the Add client window over the order; an optional prop, asked for (`only: ['cities']`) when it opens
     client_sources: Option<ClientSource>[];
+    order_statuses: Option<OrderStatus>[]; // INV-32: the thirteen words, in order, for the form's Order status field
 };
 /** INV-14: counts that always add up to their total. */
 export type TrackerCounts = {

@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\OrderStatus;
 use App\Enums\ProductStatus;
 use App\Models\Product;
 use App\Models\Workshop;
@@ -62,4 +63,30 @@ it('sends a line counted by size its product\'s own sizes on Edit order (INV-13 
     expect(pageProp($response, 'line_products.0.one_size'))->toBeFalse()
         ->and(pageProp($response, 'line_products.0.sizes.*.label'))->toBe(['XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL'])
         ->and(pageProp($response, 'order.lines.0.sizes.0.colour'))->toBe(['id' => demoColour('WHT')->id, 'code' => 'WHT', 'name' => 'White', 'swatch' => '#FFFFFF']);
+});
+
+it('sends the thirteen order status options to New order and Edit order, and Edit order its saved status (INV-32-f AC-3)', function () {
+    $statuses = [
+        ['value' => 'confirme', 'label' => 'Confirmé'],
+        ['value' => 'nrp', 'label' => 'Nrp'],
+        ['value' => 'realisation', 'label' => 'Réalisation'],
+        ['value' => 'pickup', 'label' => 'Pickup'],
+        ['value' => 'en_cours_de_livraison', 'label' => 'En cours de livraison'],
+        ['value' => 'annuler', 'label' => 'Annuler'],
+        ['value' => 'echange', 'label' => 'Échange'],
+        ['value' => 'en_attente', 'label' => 'En attente'],
+        ['value' => 'numero_incorrecte', 'label' => 'Numéro incorrecte'],
+        ['value' => 'reportee', 'label' => 'Reportée'],
+        ['value' => 'achat_tissu', 'label' => 'Achat tissu'],
+        ['value' => 'disponible_en_stock', 'label' => 'Disponible en stock'],
+        ['value' => 'remboursement', 'label' => 'Remboursement'],
+    ];
+
+    $create = actingAs($this->user)->get(route('orders.create'))->assertOk();
+    $edit = actingAs($this->user)->get(route('orders.edit', bookOrder(['order_status' => OrderStatus::Realisation])))->assertOk();
+
+    expect(pageProp($create, 'order_statuses'))->toBe($statuses)
+        ->and(pageProp($edit, 'order_statuses'))->toBe($statuses)
+        ->and(pageProp($edit, 'order.order_status'))->toBe('realisation')
+        ->and(pageProp($edit, 'order.order_status_label'))->toBe('Réalisation');
 });

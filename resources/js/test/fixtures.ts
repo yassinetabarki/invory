@@ -8,10 +8,12 @@ import type {
     MaterialFilters,
     MaterialRef,
     MaterialUsage,
+    Option,
     OrderLine,
     OrderLineSizeMode,
     OrderProduct,
     OrderProgress,
+    OrderStatus,
     OrderTracker,
     OrderStockProduct,
     Paginated,
@@ -194,6 +196,26 @@ export function withOneSize(
         ],
     };
 }
+
+/**
+ * The thirteen order statuses in the human's order, exactly as `OrderStatus::options()` sends them (INV-32): the forms' field and the
+ * list's picker (INV-32-g) read this one fixture.
+ */
+export const orderStatusOptions: Option<OrderStatus>[] = [
+    { value: 'confirme', label: 'Confirmé' },
+    { value: 'nrp', label: 'Nrp' },
+    { value: 'realisation', label: 'Réalisation' },
+    { value: 'pickup', label: 'Pickup' },
+    { value: 'en_cours_de_livraison', label: 'En cours de livraison' },
+    { value: 'annuler', label: 'Annuler' },
+    { value: 'echange', label: 'Échange' },
+    { value: 'en_attente', label: 'En attente' },
+    { value: 'numero_incorrecte', label: 'Numéro incorrecte' },
+    { value: 'reportee', label: 'Reportée' },
+    { value: 'achat_tissu', label: 'Achat tissu' },
+    { value: 'disponible_en_stock', label: 'Disponible en stock' },
+    { value: 'remboursement', label: 'Remboursement' },
+];
 
 /** A Denim Jacket line counted by size: S 10 · M 20 · L 15 · XL 5 = 50 units, nothing delivered. */
 export const sizedJacketLine: OrderLine = {

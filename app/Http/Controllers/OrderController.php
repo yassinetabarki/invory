@@ -78,6 +78,8 @@ final class OrderController extends Controller
             // INV-13: no product list; "Search products" asks `orders.products.search`.
             'cities' => fn (): array => $clients->cities(),
             'client_sources' => fn (): array => ClientSource::options(),
+            // INV-32-f: the thirteen hand-set statuses for the form's Order status select, in the human's order.
+            'order_statuses' => fn (): array => OrderStatus::options(),
             'client_preset' => function () use ($clients, $presetId): ?array {
                 $client = $presetId === null ? null : $clients->find($presetId);
 
@@ -128,6 +130,8 @@ final class OrderController extends Controller
             // INV-4: the Add client window over the order asks for the cities when it opens (a partial reload), not on every visit.
             'cities' => Inertia::optional(fn (): array => $clients->cities()),
             'client_sources' => fn (): array => ClientSource::options(),
+            // INV-32-f: the thirteen hand-set statuses for the form's Order status select, in the human's order.
+            'order_statuses' => fn (): array => OrderStatus::options(),
         ]);
     }
 

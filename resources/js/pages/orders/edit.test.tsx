@@ -6,6 +6,7 @@ import {
     indigo,
     jacketStock,
     jeansStock,
+    orderStatusOptions,
     sizedJacketLine,
     sizeIds,
     stockProduct,
@@ -112,6 +113,7 @@ const props: OrderEditProps = {
     ],
     cities: ['Tunis'],
     client_sources: [],
+    order_statuses: orderStatusOptions,
 };
 
 describe('orders/edit page', () => {
@@ -349,5 +351,30 @@ describe('orders/edit page', () => {
 
         expect(screen.getByText('Choose a client.')).toBeInTheDocument();
         expect(screen.getByRole('combobox', { name: /^Client/ })).toBeInvalid();
+    });
+
+    it('shows the saved word and the thirteen order statuses from the server (INV-32 AC-3)', async () => {
+        const user = userEvent.setup();
+
+        render(
+            <OrdersEdit
+                {...props}
+                order={{
+                    ...props.order,
+                    order_status: 'remboursement',
+                    order_status_label: 'Remboursement',
+                }}
+            />,
+        );
+
+        const field = screen.getByRole('combobox', { name: 'Order status' });
+
+        expect(field).toHaveTextContent('Remboursement');
+
+        await user.click(field);
+
+        expect(
+            screen.getAllByRole('option').map((option) => option.textContent),
+        ).toEqual(orderStatusOptions.map((option) => option.label));
     });
 });
