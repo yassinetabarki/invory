@@ -20,6 +20,87 @@ use Tests\Browser\Support\GoldenPathStep;
 | RefreshDatabase, like the other browser tests.
 */
 
+/**
+ * INV-32 fix round: the Orders filter bar at 1024/768 (search on its own first row, Delivery, Order status and Client on
+ * the second, labels visible, 44 px controls) and at 1280 (one row). The layout needs a moment after a resize, so it re-reads
+ * for up to two seconds. Returns "ok", or the problems found.
+ */
+function orderFiltersLayout(int $width, bool $oneRow): string
+{
+    return str_replace(
+        ['__WIDTH__', '__ONE_ROW__'],
+        [(string) $width, $oneRow ? 'true' : 'false'],
+        <<<'JS'
+        (async () => {
+            const width = __WIDTH__;
+            const oneRow = __ONE_ROW__;
+            const measure = () => {
+                const issues = [];
+                if (window.innerWidth !== width) issues.push('the window is ' + window.innerWidth + ' px wide');
+
+                const bar = document.querySelector('[role="search"][aria-label="Search orders"]');
+                const search = bar?.querySelector('input[type="search"]');
+                const controls = ['orders-status', 'orders-order-status', 'orders-client']
+                    .map((id) => document.getElementById(id));
+                const labels = ['orders-status', 'orders-order-status']
+                    .map((id) => document.querySelector('label[for="' + id + '"]'));
+                const boxes = controls.map((control) => control?.closest('div'));
+
+                if (!bar || !search || controls.some((el) => !el) || labels.some((el) => !el) || boxes.some((el) => !el)) {
+                    return ['a filter control, label or box is missing'];
+                }
+
+                const rect = (element) => element.getBoundingClientRect();
+                const searchBox = rect(search);
+                const filterRects = controls.map(rect);
+                const heights = filterRects.map((box) => box.height);
+
+                if (searchBox.width < 240) issues.push('the search is ' + searchBox.width + ' px wide, under 240');
+                if (filterRects.some((box, i) => i > 0 && Math.abs(box.top - filterRects[0].top) > 1)) {
+                    issues.push('the three filters are not on one row: ' + filterRects.map((box) => box.top).join(', '));
+                }
+                if (filterRects.some((box, i) => i > 0 && box.left < filterRects[i - 1].left - 1)) {
+                    issues.push('the three filters are not left to right: ' + filterRects.map((box) => box.left).join(', '));
+                }
+
+                labels.forEach((label, i) => {
+                    const expected = ['Delivery', 'Order status'][i];
+                    const style = getComputedStyle(label);
+                    if (label.textContent.trim() !== expected) issues.push('the label is "' + label.textContent.trim() + '", not "' + expected + '"');
+                    if (style.display === 'none' || style.visibility === 'hidden') issues.push('the ' + expected + ' label is hidden');
+                    if (rect(label).bottom > rect(controls[i]).top + 1) issues.push('the ' + expected + ' label is not above its select');
+                });
+
+                if (!oneRow && heights.some((height) => height < 43.5)) {
+                    issues.push('a filter is under 44 px: ' + heights.map((height) => Math.round(height * 10) / 10).join(', '));
+                }
+
+                if (oneRow) {
+                    if (searchBox.bottom <= filterRects[0].top + 1) issues.push('the search is on a row of its own at 1280');
+                } else if (searchBox.bottom > filterRects[0].top + 1) {
+                    issues.push('the search is not on its own first row');
+                }
+
+                const root = document.documentElement;
+                if (root.scrollWidth > window.innerWidth) issues.push('the page scrolls sideways: ' + root.scrollWidth + ' > ' + window.innerWidth);
+                if (document.body.scrollWidth > window.innerWidth) issues.push('the body scrolls sideways: ' + document.body.scrollWidth + ' > ' + window.innerWidth);
+                if (bar.scrollWidth > bar.clientWidth + 1) issues.push('the filter bar scrolls sideways: ' + bar.scrollWidth + ' > ' + bar.clientWidth);
+
+                return issues;
+            };
+
+            let issues = measure();
+            for (let attempt = 0; attempt < 20 && issues.length > 0; attempt++) {
+                await new Promise((resolve) => setTimeout(resolve, 100));
+                issues = measure();
+            }
+
+            return issues.length === 0 ? 'ok' : issues.join(' | ');
+        })()
+        JS,
+    );
+}
+
 it('records an order through Search products and the colour grid, then finds it first on the Orders list', function () {
     GoldenPathStep::run('database: throwaway', function () {
         expect(DB::connection()->getDatabaseName())->toBe(':memory:');
@@ -148,6 +229,21 @@ it('records an order through Search products and the colour grid, then finds it 
             return `${name} || ${note} || ${figures.join(' | ')}`;
         })()
         JS, 'Boutique Lina || Deliver before 30 Oct, in 2 boxes || 50 × Denim Jacket (White S 10 · M 20 · L 15 · XL 5) 30 × Denim Jeans 5-pocket (White S 5 · M 10 · L 10 · XL 5) | 80 | 80 | 0 | Confirmé');
+    }, $page);
+
+    GoldenPathStep::run('orders list: the filter bar at 1024 px, two rows', function () use ($page) {
+        $page->resize(1024, 900);
+        $page->assertScript(orderFiltersLayout(1024, false), 'ok');
+    }, $page);
+
+    GoldenPathStep::run('orders list: the filter bar at 768 px, two rows', function () use ($page) {
+        $page->resize(768, 900);
+        $page->assertScript(orderFiltersLayout(768, false), 'ok');
+    }, $page);
+
+    GoldenPathStep::run('orders list: the filter bar at 1280 px, one row', function () use ($page) {
+        $page->resize(1280, 900);
+        $page->assertScript(orderFiltersLayout(1280, true), 'ok');
     }, $page);
 
     GoldenPathStep::run('orders list: choose Réalisation from the first row status', function () use ($page, $browser) {

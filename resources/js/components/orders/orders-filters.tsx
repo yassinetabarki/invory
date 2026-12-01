@@ -74,7 +74,10 @@ export function OrdersFilters({
                 onStatusChange(value as OrderStatusFilter)
             }
         >
-            <SelectTrigger id="orders-status" className="w-full max-md:h-11">
+            <SelectTrigger
+                id="orders-status"
+                className="w-full min-w-0 data-[size=default]:h-11 xl:data-[size=default]:h-9"
+            >
                 <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -95,7 +98,7 @@ export function OrdersFilters({
         >
             <SelectTrigger
                 id="orders-order-status"
-                className="w-full max-md:h-11"
+                className="w-full min-w-0 data-[size=default]:h-11 xl:data-[size=default]:h-9"
             >
                 <SelectValue />
             </SelectTrigger>
@@ -122,9 +125,9 @@ export function OrdersFilters({
         <div
             role="search"
             aria-label="Search orders"
-            className="flex flex-col gap-3 border-b p-4 md:flex-row md:items-center"
+            className="flex flex-col gap-3 border-b p-4 md:flex-row md:flex-wrap md:items-end xl:flex-nowrap"
         >
-            <div className="relative md:flex-1">
+            <div className="relative w-full md:min-w-60 xl:w-auto xl:flex-1">
                 <Label htmlFor="orders-search" className="sr-only">
                     Search orders
                 </Label>
@@ -186,24 +189,19 @@ export function OrdersFilters({
                 </Sheet>
             ) : (
                 <>
-                    <div className="md:w-44">
-                        <Label htmlFor="orders-status" className="sr-only">
-                            Delivery
-                        </Label>
+                    <div className="flex min-w-0 flex-col gap-2 md:flex-1 xl:w-44 xl:flex-none">
+                        <Label htmlFor="orders-status">Delivery</Label>
                         {deliverySelect}
                     </div>
 
-                    <div className="md:w-52">
-                        <Label
-                            htmlFor="orders-order-status"
-                            className="sr-only"
-                        >
+                    <div className="flex min-w-0 flex-col gap-2 md:flex-1 xl:w-52 xl:flex-none">
+                        <Label htmlFor="orders-order-status">
                             Order status
                         </Label>
                         {orderStatusSelect}
                     </div>
 
-                    <div className="md:w-56">
+                    <div className="flex min-w-0 flex-col gap-2 md:flex-1 xl:w-56 xl:flex-none [&_button]:h-11 xl:[&_button]:h-9">
                         <p id="orders-client-label" className="sr-only">
                             Client
                         </p>

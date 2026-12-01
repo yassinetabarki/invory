@@ -157,6 +157,28 @@ describe('orders/index page', () => {
         );
     });
 
+    it('shows the Delivery and Order status labels beside their selects at md+ (AC-5)', () => {
+        renderPage(withOrders([lina]));
+
+        const delivery = screen.getByText('Delivery', { selector: 'label' });
+        const orderStatus = screen.getByText('Order status', {
+            selector: 'label',
+        });
+
+        expect(delivery).toBeVisible();
+        expect(orderStatus).toBeVisible();
+        expect(delivery).not.toHaveClass('sr-only');
+        expect(orderStatus).not.toHaveClass('sr-only');
+        expect(delivery).toHaveAttribute('for', 'orders-status');
+        expect(orderStatus).toHaveAttribute('for', 'orders-order-status');
+        expect(
+            screen.getByRole('combobox', { name: 'Delivery' }),
+        ).toBeInTheDocument();
+        expect(
+            screen.getByRole('combobox', { name: 'Order status' }),
+        ).toBeInTheDocument();
+    });
+
     it('lists the orders in a table', () => {
         renderPage(withOrders([lina]));
 

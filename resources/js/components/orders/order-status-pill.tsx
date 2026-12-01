@@ -305,7 +305,7 @@ function EditablePill({
                         variant="outline"
                         disabled={saving}
                         aria-label={name}
-                        aria-haspopup="listbox"
+                        aria-haspopup="dialog"
                         aria-expanded={open}
                         className={cn(
                             PILL,
@@ -431,7 +431,12 @@ function EditablePill({
             </SelectTrigger>
             <SelectContent>
                 {options.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
+                    <SelectItem
+                        key={option.value}
+                        value={option.value}
+                        // Radix's type-ahead, folded like the phone sheet: "rea" finds "Réalisation".
+                        textValue={fold(option.label)}
+                    >
                         {option.label}
                     </SelectItem>
                 ))}

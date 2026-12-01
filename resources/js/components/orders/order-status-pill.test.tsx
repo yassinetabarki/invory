@@ -31,12 +31,18 @@ const order = {
 const orderLabel = "Boutique Lina's order of 15 Oct 2026";
 const pillName = `Order status of ${orderLabel}`;
 
-function renderEditable() {
+const inDelivery = {
+    ...order,
+    order_status: 'en_cours_de_livraison' as OrderStatus,
+    order_status_label: 'En cours de livraison',
+};
+
+function renderEditable(current = order) {
     const user = userEvent.setup();
 
     render(
         <OrderStatusPill
-            order={order}
+            order={current}
             orderStatuses={orderStatusOptions}
             orderLabel={orderLabel}
         />,
@@ -218,6 +224,88 @@ describe('<OrderStatusPill>', () => {
         ).toHaveTextContent('Pickup');
     });
 
+    it.each([
+        ['rea', 'Réalisation', 'realisation'],
+        ['e', 'Échange', 'echange'],
+        ['num', 'Numéro incorrecte', 'numero_incorrecte'],
+        ['rep', 'Reportée', 'reportee'],
+        ['conf', 'Confirmé', 'confirme'],
+    ] as const)(
+        'folds "%s" to %s in the desktop list and Enter sends its key (AC-2)',
+        async (typed, label, value) => {
+            const { user } = renderEditable(inDelivery);
+            const pill = screen.getByRole('combobox', { name: pillName });
+
+            await user.click(pill);
+            await user.keyboard(typed);
+
+            await waitFor(() =>
+                expect(
+                    screen.getByRole('option', { name: label }),
+                ).toHaveFocus(),
+            );
+            expect(
+                screen.getByRole('option', { name: 'En cours de livraison' }),
+            ).toHaveAttribute('data-state', 'checked');
+
+            await user.keyboard('{Enter}');
+
+            const request = inertiaMock.http.requests.at(-1);
+
+            expect(request).toMatchObject({
+                method: 'patch',
+                url: '/orders/7/status',
+                data: { order_status: value },
+            });
+
+            await act(async () => {
+                request?.resolve({
+                    order_status: value,
+                    order_status_label: label,
+                });
+            });
+
+            await waitFor(() =>
+                expect(toast.success).toHaveBeenCalledExactlyOnceWith(
+                    `Status changed to ${label}.`,
+                ),
+            );
+        },
+    );
+
+    it('skips the current word for one letter and cycles on the next (AC-2)', async () => {
+        const { user } = renderEditable();
+        const pill = screen.getByRole('combobox', { name: pillName });
+
+        await user.click(pill);
+        await user.keyboard('e');
+
+        await waitFor(() =>
+            expect(
+                screen.getByRole('option', { name: 'En cours de livraison' }),
+            ).toHaveFocus(),
+        );
+        expect(
+            screen.getByRole('option', { name: 'Confirmé' }),
+        ).toHaveAttribute('data-state', 'checked');
+
+        await user.keyboard('e');
+
+        await waitFor(() =>
+            expect(
+                screen.getByRole('option', { name: 'Échange' }),
+            ).toHaveFocus(),
+        );
+        expect(inertiaMock.http.requests).toHaveLength(0);
+
+        await user.keyboard('{Escape}');
+
+        await waitFor(() =>
+            expect(screen.queryByRole('listbox')).not.toBeInTheDocument(),
+        );
+        expect(pill).toHaveFocus();
+    });
+
     it('opens the phone sheet with thirteen 44 px rows, the current one checked and a Close that changes nothing (AC-7)', async () => {
         device.mobile = true;
 
@@ -225,6 +313,7 @@ describe('<OrderStatusPill>', () => {
         const pill = screen.getByRole('button', { name: pillName });
 
         expect(pill).toHaveClass('max-lg:h-11');
+        expect(pill).toHaveAttribute('aria-haspopup', 'dialog');
 
         await user.click(pill);
 
