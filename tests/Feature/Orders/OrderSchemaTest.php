@@ -18,14 +18,16 @@ use Illuminate\Support\Facades\Schema;
 | RefreshDatabase has already run the migration. The rollback test runs it backwards and forwards again with the migration object:
 | schema changes are transactional on SQLite and PostgreSQL, so RefreshDatabase's own transaction undoes them after the test.
 | The composite keys and the CHECK only exist on PostgreSQL (the parity run).
+| `ordersMigration()` also carries the order status migration (INV-32-a), so its round trip proves the new column and index.
 */
 
 it('creates both tables with their columns, indexes and foreign keys, and drops both on rollback', function () {
     $foreignKeys = fn (string $table, string $parent) => collect(Schema::getForeignKeys($table))->firstWhere('foreign_table', $parent);
 
-    expect(Schema::hasColumns('orders', ['id', 'workshop_id', 'client', 'ordered_on', 'note', 'user_id', 'created_at', 'updated_at', 'deleted_at']))->toBeTrue()
+    expect(Schema::hasColumns('orders', ['id', 'workshop_id', 'client', 'ordered_on', 'note', 'order_status', 'user_id', 'created_at', 'updated_at', 'deleted_at']))->toBeTrue()
         ->and(Schema::hasColumns('order_lines', ['id', 'workshop_id', 'order_id', 'product_id', 'quantity', 'position', 'created_at', 'updated_at']))->toBeTrue()
         ->and(Schema::hasIndex('orders', ['workshop_id', 'ordered_on', 'id']))->toBeTrue()
+        ->and(Schema::hasIndex('orders', ['workshop_id', 'order_status', 'ordered_on', 'id']))->toBeTrue()
         ->and(Schema::hasIndex('order_lines', ['order_id', 'product_id'], 'unique'))->toBeTrue()
         ->and(Schema::hasIndex('order_lines', ['product_id']))->toBeTrue()
         ->and($foreignKeys('orders', 'workshops')['on_delete'])->toBe('restrict')
@@ -33,7 +35,8 @@ it('creates both tables with their columns, indexes and foreign keys, and drops 
         ->and($foreignKeys('order_lines', 'orders')['on_delete'])->toBe('cascade')
         ->and($foreignKeys('order_lines', 'products')['on_delete'])->toBe('restrict');
 
-    // Newest first: the clients add a column to `orders`, the cuts point at lines and stock movements, the stage counts are columns of `order_lines`.
+    // Newest first: the clients add a column to `orders`, the cuts point at lines and stock movements, the stage counts are columns of
+    // `order_lines`. `ordersMigration()` carries INV-32-a: its `down()` drops the order status column/index before the tables.
     sizesPerWorkshopMigration()->down();
     deliveryCountsMigration()->down();
     orderLineColoursMigration()->down();
@@ -63,6 +66,8 @@ it('creates both tables with their columns, indexes and foreign keys, and drops 
 
     expect(Schema::hasTable('orders'))->toBeTrue()
         ->and(Schema::hasTable('order_lines'))->toBeTrue()
+        ->and(Schema::hasColumns('orders', ['order_status']))->toBeTrue()
+        ->and(Schema::hasIndex('orders', ['workshop_id', 'order_status', 'ordered_on', 'id']))->toBeTrue()
         ->and(Order::query()->whereKey($line->order_id)->exists())->toBeTrue();
 });
 

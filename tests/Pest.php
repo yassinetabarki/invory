@@ -854,12 +854,42 @@ function rawWorkshop(string $table): array
 }
 
 /**
- * The orders migration object (S-48-a). It depends on `(workshop_id, id)` of `products`, so a test that rolls an older migration back
- * (the workshop columns, or anything below) must roll this one back first, newest first as `migrate:rollback` does, and bring it back up after.
+ * The order status migration object (INV-32-a): `order_status` on `orders` and its index. It is newer than the orders one, so
+ * `ordersMigration()` carries it: its `up()` runs the orders table, then this; its `down()` takes this off first. A test that rolls the
+ * orders migration back (or anything below it) therefore needs no new call.
+ */
+function orderStatusMigration(): Migration
+{
+    return require database_path('migrations/2026_11_30_100000_add_order_status_to_orders.php');
+}
+
+/**
+ * The orders migration object (S-48-a), with the order status of INV-32-a. It depends on `(workshop_id, id)` of `products`, so a test that
+ * rolls an older migration back (the workshop columns, or anything below) must roll this one back first, newest first as
+ * `migrate:rollback` does, and bring it back up after. Its `up()` runs the orders table then the status column/index; its `down()` drops
+ * the status column/index first, then the tables, so the older rollback tests keep working without editing every caller.
  */
 function ordersMigration(): Migration
 {
-    return require database_path('migrations/2026_10_15_200000_create_orders_and_order_lines_tables.php');
+    $orders = require database_path('migrations/2026_10_15_200000_create_orders_and_order_lines_tables.php');
+    $status = orderStatusMigration();
+
+    return new class($orders, $status) extends Migration
+    {
+        public function __construct(private readonly Migration $orders, private readonly Migration $status) {}
+
+        public function up(): void
+        {
+            $this->orders->up();
+            $this->status->up();
+        }
+
+        public function down(): void
+        {
+            $this->status->down();
+            $this->orders->down();
+        }
+    };
 }
 
 /**

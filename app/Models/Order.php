@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\OrderProgress;
+use App\Enums\OrderStatus;
 use App\Models\Concerns\BelongsToWorkshop;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -28,13 +29,14 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string $client The client's name, copied from her by the Actions (a client is never renamed, ADR-0021).
  * @property CarbonImmutable $ordered_on The day (a date, no time).
  * @property string|null $note
+ * @property OrderStatus $order_status The hand-set label (INV-32), Confirmé by default; never the automatic delivery state of `progress()`.
  * @property int|null $user_id Who recorded it. Never mass-assignable: it comes from the actor.
  * @property CarbonInterface $created_at
  * @property CarbonInterface $updated_at
  * @property int|string|null $lines_sum_quantity Not a column: `withSum('lines', 'quantity')` provides it (null without lines; PostgreSQL returns the sum as a string). Strict models throw when a caller forgot.
  * @property CarbonInterface|null $deleted_at
  */
-#[Fillable(['client', 'ordered_on', 'note'])]
+#[Fillable(['client', 'ordered_on', 'note', 'order_status'])]
 class Order extends Model
 {
     /** @use HasFactory<OrderFactory> */
@@ -49,6 +51,7 @@ class Order extends Model
     {
         return [
             'ordered_on' => 'date:Y-m-d',
+            'order_status' => OrderStatus::class,
         ];
     }
 

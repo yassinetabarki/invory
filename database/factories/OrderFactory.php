@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Database\Factories;
 
+use App\Enums\OrderStatus;
 use App\Models\Client;
 use App\Models\Order;
 use Database\Factories\Concerns\DefaultWorkshop;
@@ -29,6 +30,7 @@ class OrderFactory extends Factory
             ])->id,
             'ordered_on' => now()->toDateString(),
             'note' => null,
+            'order_status' => OrderStatus::Confirme,
         ];
     }
 }
