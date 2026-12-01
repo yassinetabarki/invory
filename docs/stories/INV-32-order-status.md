@@ -87,7 +87,7 @@ tags:
 
 ## Technical work
 > [!warning] Complex · CRITICAL · backend + frontend · 8 commits
-> Tech-lead · 2026-11-30 · approved 2026-11-30
+> Tech-lead · 2026-11-30 · approved 2026-11-30 · delivered 2026-12-01 (988c166)
 > Why complex: it adds a fixed business field and a migration, a new write route and two filters, then changes five screens; the order
 > status must stay a hand-set label, never a second delivery state.
 
