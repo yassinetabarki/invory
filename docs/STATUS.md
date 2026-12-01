@@ -1,6 +1,6 @@
 # Invory — project status report
 
-> Owner: **product-owner** (updated at every phase boundary and after every accepted story) · Report date: **2026-11-30**
+> Owner: **product-owner** (updated at every phase boundary and after every accepted story) · Report date: **2026-12-01**
 > Sources: every plan in [docs/plans/](plans/README.md), the [backlog archive](archive/backlog-2026-10-14.md) and `git log` on `main`.
 > Gate results: run by the main session on 2026-10-14 for this first report. Later updates quote the tech-lead's latest delivery report
 > (the product-owner never runs gates).
@@ -68,9 +68,13 @@ minutes ago. **INV-20 "One package manager and one lock file" is `Done`** (accep
 file; every install and CI job uses pnpm, and a stray `npm install` is refused. **INV-19 "The orders golden path runs against today's
 New order page" is `Done`** (accepted 2026-11-30 without a click-through; code `704a2d1`): the browser test now records an order through
 Search products and the colour grid, then checks the order page and the first Orders row, so CI's `golden path` job has nothing left red
-from it. **Next (D-41, split 2026-11-30):** INV-32 "Order status with the thirteen labels" (development card `Ready`, UI card `Approved`), then INV-38 "The wider Orders grid" (development card `Ready`, the same UI card), then INV-27
-"Live production screen" (UI card `Approved` 2026-11-12, development card `Draft`), then INV-9 "Print barcode labels" (card
-`Ready`), then INV-7.
+from it. **INV-32 "Order status with the thirteen labels" is `Done`** (accepted 2026-12-01 after the click-through; no click-through
+defects; code a `d73039a`, b `a1611ec`, c `8b404fc`, d `7c637b0`, e `a6f3ba9`, f `54593a2`, g `d188af6`, h `9b4c910`, fix
+`988c166`; docs `e7ca536`; on `main`, not pushed): every order has one of the thirteen fixed French labels (Confirmé by default), the
+neutral pill on the Orders list saves at once, the **Delivery** and **Order status** filters work together, Edit order and New order
+have the field, and the order and client pages show it read-only; it is a label only. **Next (D-41):** INV-38 "The wider Orders grid"
+(development card `Ready`, UI card `Approved`), then INV-27 "Live production screen" (UI card `Approved` 2026-11-12, development card
+`Draft`), then INV-9 "Print barcode labels" (card `Ready`), then INV-7.
 **Phase 5: Customer orders** (started 2026-10-15, D-12; on hold since 2026-10-24). **Done:** S-48 (accepted 2026-10-15), and **F-41, S-49
 and S-53** (accepted 2026-10-21 after your one click-through; built in one build and landed on `main` together, `e99615e` … `8ab9df8`,
 closing docs `f803cb1`), **S-50** (accepted 2026-10-22; `ba0a0cd`, `74f05a8`, `a23a5d7`, merged in `0270014`), **S-58**
@@ -92,6 +96,22 @@ Phases 6, 7 and 8 are on hold too (D-20).
 ---
 
 ## 2. Decisions needed from you
+
+**Done on 2026-12-01: INV-32 "Order status with the thirteen labels" accepted.** You accepted it after the click-through; no
+click-through defects were reported. It landed on `main` (not pushed) as eight commits: a `d73039a` (the thirteen statuses, Confirmé
+by default), b `a1611ec` (the status on every order payload and type), c `8b404fc` (save with New order and Edit order), d `7c637b0`
+(the one-click JSON endpoint), e `a6f3ba9` (the Order status filter), f `54593a2` (the field on both order forms), g `d188af6` (the
+pill, picker, filters and phone sheet), h `9b4c910` (the read-only order and client pages and the browser path), plus the acceptance
+fix round `988c166`; docs `e7ca536`. All seven criteria are ticked on the card. What shipped: the thirteen fixed French labels
+(Confirmé … Remboursement), every order **Confirmé** by default; the neutral pill/picker on the Orders list saving at once with the
+exact toasts; the **Delivery** and **Order status** filters; the **Order status** field in Edit order and New order; the read-only pills
+on the order and client pages; the `PATCH orders/{order}/status` endpoint. It is a label only: no stock, unit, sale, note or tracker
+change, no block on Edit/Delete/Mark delivered/Cancel units; any member; no history. The acceptance fix round closed the designer's
+S1–S4 (filter wrap, visible labels, accent type-ahead, dialog role). Gates: `composer test` 3,441 (3,335 passed, 106 skipped); Vitest
+1,698; `npm run check` 426/419; `npm run types:check` 0 errors; `npm run build`; `composer test:browser` 8/8, 233 assertions;
+PostgreSQL parity last at step e, 3,440/3,440, no database change after. **Residual notes:** the 375 px sheet, dark mode and 320 px
+were checked in the click-through; the client page's Delivery filter is still labelled **Status** (later copy pass). Next: `INV-38`,
+then `INV-27`, `INV-9`, `INV-7`.
 
 **Done on 2026-11-30: INV-19 "The orders golden path runs against today's New order page" accepted.** You accepted it without a
 click-through (a test-only technical item, no screen changes). It landed as one commit on `main`: `704a2d1` (test(orders): the golden
@@ -531,6 +551,7 @@ a PostgreSQL parity suite (last green: 2 604 of 2 604 on 2026-10-31, during INV-
 | **Colour × size variants** | INV-34 fast scanning on by default (M; two fix rounds, D-39, D-40) | 2026-11-20 (code `335c49f`, docs `03058c3`; on `main`, not pushed) | ✅ Done, accepted 2026-11-20 (AC-1 to AC-8) after the designer's review, two fix rounds and your click-through. `types:check` was red (21 errors in 12 untouched files, same on `HEAD`), fixed by INV-20 (closed 2026-11-30) |
 | **Colour × size variants** | INV-20 one package manager and one lock file (tech, S) | 2026-11-21 (code `300f08f`, docs `43e3e00`; on `main`, pushed) | ✅ Done, accepted by the human 2026-11-30 without a click-through. pnpm 12.16.1 is the only package manager and `pnpm-lock.yaml` the only lock file; every install and CI job uses pnpm, and a stray `npm install` is refused. Gates on the card: clean install `pnpm install --frozen-lockfile`, `composer test`, `npx vp test`, `npm run check`, `npm run types:check` (0 errors), `npm run build`, `composer ci:check`. CI proof (`ci`, `pgsql`) comes with the next push; `golden path` should be green now that INV-19 is fixed (2026-11-30) |
 | **Colour × size variants** | INV-19 the orders golden path runs against today's New order page (tech, S) | 2026-11-30 (`704a2d1`; on `main`) | ✅ Done, accepted by the human 2026-11-30 without a click-through. The rewritten browser test records an order through the client's phone, Search products and both colour × size grids, then checks the order page's tracker and the first Orders row; test-only, no app change. Gates: `composer test` 3,395 (3,289 passed, 106 skipped, 30,533 assertions), Vitest 1,675, `npm run check`, `npm run types:check` 0 errors, `npm run build`, `composer test:browser` 8/8 (224 assertions); PostgreSQL not run (no database change). Focused command printed passed but hung on teardown; the full CI command was clean. CI proof comes with the next push |
+| **Colour × size variants** | INV-32 order status with the thirteen labels (M, 8 steps a–h + fix round) | 2026-11-30 (a `d73039a`, b `a1611ec`, c `8b404fc`, d `7c637b0`, e `a6f3ba9`, f `54593a2`, g `d188af6`, h `9b4c910`, fix `988c166`; docs `e7ca536`; on `main`, not pushed) | ✅ Done, accepted by the human 2026-12-01 after the click-through; no click-through defects. Gates: `composer test` 3,441 (3,335 passed, 106 skipped), Vitest 1,698, `npm run check` 426/419, `types:check` 0 errors, build, `composer test:browser` 8/8 (233 assertions), PostgreSQL parity last at e 3,440/3,440 (no DB change after). The acceptance fix round closed S1–S4. The 375 px sheet, dark mode and 320 px were checked in the click-through; the client page's Delivery filter label remains **Status** for a later copy pass. Next: INV-38 |
 
 All phase branches (`phase/1-materials`, `phase/2-ui-first-preview`, `phase/3-performance-spa-data`, `fix/rl-02-product-show-loading`,
 `worktree-fix-hover-prefetch-bug`) are fully merged into `main`. They and the worktree under `.claude/worktrees/` can be deleted (human decision D-6).
@@ -592,7 +613,10 @@ All phase branches (`phase/1-materials`, `phase/2-ui-first-preview`, `phase/3-pe
    (2026-11-14, `88ad89a` … `eb40a9f`, accepted after a click-through); **INV-17 (per-unit QR codes) is `Done`** (2026-11-16,
    `7faa6bb`, `aff6d03`, accepted after a click-through); **INV-34 (fast scanning on by default) is `Done`** (2026-11-20, `335c49f`,
    docs `03058c3`); **INV-20 (one package manager and one lock file) is `Done`** (2026-11-30, `300f08f`, `43e3e00`, accepted without
-   a click-through); **INV-19 (the orders golden path) is `Done`** (2026-11-30, `704a2d1`, accepted without a click-through); next (D-41) is INV-32 (Order status; development card `Ready`, UI card `Approved`), then INV-38 (The wider Orders grid; development card `Ready`, the same UI card), then INV-27 (live production screen; UI card `Approved` 2026-11-12,
+   a click-through); **INV-19 (the orders golden path) is `Done`** (2026-11-30, `704a2d1`, accepted without a click-through); **INV-32
+   (order status) is `Done`** (2026-12-01, a `d73039a`, b `a1611ec`, c `8b404fc`, d `7c637b0`, e `a6f3ba9`, f `54593a2`, g `d188af6`,
+   h `9b4c910`, fix `988c166`, docs `e7ca536`, accepted after the click-through); next (D-41) is INV-38 (The wider Orders grid;
+   development card `Ready`, UI card `Approved`), then INV-27 (live production screen; UI card `Approved` 2026-11-12,
    development card `Draft`), then INV-9 (card `Ready`), then INV-7. `composer test:pgsql` is now green and `php artisan migrate`
    has run on `laravel`, closing the items that were owed for INV-21 and INV-31 as well.
 5. Product-owner, at the next grooming: INV-7 (bigger tap targets on the Settings pages, a Could) gets its card when you ask.
