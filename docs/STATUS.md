@@ -72,8 +72,8 @@ from it. **INV-32 "Order status with the thirteen labels" is `Done`** (accepted 
 defects; code a `d73039a`, b `a1611ec`, c `8b404fc`, d `7c637b0`, e `a6f3ba9`, f `54593a2`, g `d188af6`, h `9b4c910`, fix
 `988c166`; docs `e7ca536`; on `main`, not pushed): every order has one of the thirteen fixed French labels (Confirmé by default), the
 neutral pill on the Orders list saves at once, the **Delivery** and **Order status** filters work together, Edit order and New order
-have the field, and the order and client pages show it read-only; it is a label only. **Next (D-41):** INV-38 "The wider Orders grid"
-(development card `Ready`, UI card `Approved`), then INV-27 "Live production screen" (UI card `Approved` 2026-11-12, development card
+have the field, and the order and client pages show it read-only; it is a label only. **Next (D-41, split 2026-12-01):** INV-39 "Order delivery and prices" (development card `Draft`), then INV-38 "The wider Orders grid"
+(development card `Draft`, trimmed), then INV-27 "Live production screen" (UI card `Approved` 2026-11-12, development card
 `Draft`), then INV-9 "Print barcode labels" (card `Ready`), then INV-7.
 **Phase 5: Customer orders** (started 2026-10-15, D-12; on hold since 2026-10-24). **Done:** S-48 (accepted 2026-10-15), and **F-41, S-49
 and S-53** (accepted 2026-10-21 after your one click-through; built in one build and landed on `main` together, `e99615e` … `8ab9df8`,
@@ -110,8 +110,8 @@ change, no block on Edit/Delete/Mark delivered/Cancel units; any member; no hist
 S1–S4 (filter wrap, visible labels, accent type-ahead, dialog role). Gates: `composer test` 3,441 (3,335 passed, 106 skipped); Vitest
 1,698; `npm run check` 426/419; `npm run types:check` 0 errors; `npm run build`; `composer test:browser` 8/8, 233 assertions;
 PostgreSQL parity last at step e, 3,440/3,440, no database change after. **Residual notes:** the 375 px sheet, dark mode and 320 px
-were checked in the click-through; the client page's Delivery filter is still labelled **Status** (later copy pass). Next: `INV-38`,
-then `INV-27`, `INV-9`, `INV-7`.
+were checked in the click-through; the client page's Delivery filter is still labelled **Status** (later copy pass). Next: `INV-39`,
+then `INV-38`, `INV-27`, `INV-9`, `INV-7`.
 
 **Done on 2026-11-30: INV-19 "The orders golden path runs against today's New order page" accepted.** You accepted it without a
 click-through (a test-only technical item, no screen changes). It landed as one commit on `main`: `704a2d1` (test(orders): the golden
@@ -615,8 +615,8 @@ All phase branches (`phase/1-materials`, `phase/2-ui-first-preview`, `phase/3-pe
    docs `03058c3`); **INV-20 (one package manager and one lock file) is `Done`** (2026-11-30, `300f08f`, `43e3e00`, accepted without
    a click-through); **INV-19 (the orders golden path) is `Done`** (2026-11-30, `704a2d1`, accepted without a click-through); **INV-32
    (order status) is `Done`** (2026-12-01, a `d73039a`, b `a1611ec`, c `8b404fc`, d `7c637b0`, e `a6f3ba9`, f `54593a2`, g `d188af6`,
-   h `9b4c910`, fix `988c166`, docs `e7ca536`, accepted after the click-through); next (D-41) is INV-38 (The wider Orders grid;
-   development card `Ready`, UI card `Approved`), then INV-27 (live production screen; UI card `Approved` 2026-11-12,
+   h `9b4c910`, fix `988c166`, docs `e7ca536`, accepted after the click-through); next (D-41) is INV-39 (Order delivery and prices;
+   development card `Draft`), then INV-38 (The wider Orders grid; development card `Draft`, trimmed), then INV-27 (live production screen; UI card `Approved` 2026-11-12,
    development card `Draft`), then INV-9 (card `Ready`), then INV-7. `composer test:pgsql` is now green and `php artisan migrate`
    has run on `laravel`, closing the items that were owed for INV-21 and INV-31 as well.
 5. Product-owner, at the next grooming: INV-7 (bigger tap targets on the Settings pages, a Could) gets its card when you ask.
