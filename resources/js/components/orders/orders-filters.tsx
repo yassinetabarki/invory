@@ -19,38 +19,55 @@ import {
     SheetTrigger,
 } from '@/components/ui/sheet';
 import { useIsMobile } from '@/hooks/use-mobile';
-import type { ClientRef, Option, OrderStatusFilter } from '@/types/domain';
+import type {
+    ClientRef,
+    Option,
+    OrderStatus,
+    OrderStatusFilter,
+} from '@/types/domain';
 
 type OrdersFiltersProps = {
     /** The text in the search box (controlled; the page debounces it). */
     search: string;
+    /** The Delivery filter (the old Status filter, S-50). */
     status: OrderStatusFilter;
     /** "Open orders", "Delivered", "Cancelled", "All orders", from the server. */
     statuses: Option<OrderStatusFilter>[];
+    /** INV-32: the hand-set Order status filter; "all" for "All statuses". */
+    orderStatus: OrderStatus | 'all';
+    /** "All statuses", then the thirteen words, from the server. */
+    orderStatusFilters: Option<OrderStatus | 'all'>[];
     onSearchChange: (text: string) => void;
     onStatusChange: (status: OrderStatusFilter) => void;
+    onOrderStatusChange: (status: OrderStatus | 'all') => void;
     /** INV-4, AC-7: one client's orders; null for "All clients". */
     client: ClientRef | null;
     onClientChange: (client: ClientRef | null) => void;
 };
 
 /**
- * The search box, the Status select and the Client filter above the orders list. On a phone (INV-14, AC-5) the search stays and
- * **Filters** ("Filters · 1" when one is set) opens a full-height panel with Status and Client.
+ * The search box, the Delivery and Order status filters (INV-32, AC-5) and the Client filter above the orders list. On a phone
+ * (INV-14, AC-5) the search stays and **Filters** ("Filters · 2" when two are set) opens a full-height panel with all three.
  */
 export function OrdersFilters({
     search,
     status,
     statuses,
+    orderStatus,
+    orderStatusFilters,
     onSearchChange,
     onStatusChange,
+    onOrderStatusChange,
     client,
     onClientChange,
 }: OrdersFiltersProps) {
     const mobile = useIsMobile();
-    const set = (status === 'open' ? 0 : 1) + (client === null ? 0 : 1);
+    const set =
+        (status === 'open' ? 0 : 1) +
+        (orderStatus === 'all' ? 0 : 1) +
+        (client === null ? 0 : 1);
 
-    const statusSelect = (
+    const deliverySelect = (
         <Select
             value={status}
             onValueChange={(value) =>
@@ -62,6 +79,28 @@ export function OrdersFilters({
             </SelectTrigger>
             <SelectContent>
                 {statuses.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                    </SelectItem>
+                ))}
+            </SelectContent>
+        </Select>
+    );
+    const orderStatusSelect = (
+        <Select
+            value={orderStatus}
+            onValueChange={(value) =>
+                onOrderStatusChange(value as OrderStatus | 'all')
+            }
+        >
+            <SelectTrigger
+                id="orders-order-status"
+                className="w-full max-md:h-11"
+            >
+                <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+                {orderStatusFilters.map((option) => (
                     <SelectItem key={option.value} value={option.value}>
                         {option.label}
                     </SelectItem>
@@ -120,12 +159,19 @@ export function OrdersFilters({
                         <SheetHeader className="p-0">
                             <SheetTitle>Filters</SheetTitle>
                             <SheetDescription className="sr-only">
-                                Status and client of the orders shown.
+                                Delivery, order status and client of the orders
+                                shown.
                             </SheetDescription>
                         </SheetHeader>
                         <div className="flex flex-col gap-2">
-                            <Label htmlFor="orders-status">Status</Label>
-                            {statusSelect}
+                            <Label htmlFor="orders-status">Delivery</Label>
+                            {deliverySelect}
+                        </div>
+                        <div className="flex flex-col gap-2">
+                            <Label htmlFor="orders-order-status">
+                                Order status
+                            </Label>
+                            {orderStatusSelect}
                         </div>
                         <div className="flex flex-col gap-2">
                             <p
@@ -140,11 +186,21 @@ export function OrdersFilters({
                 </Sheet>
             ) : (
                 <>
-                    <div className="md:w-48">
+                    <div className="md:w-44">
                         <Label htmlFor="orders-status" className="sr-only">
-                            Status
+                            Delivery
                         </Label>
-                        {statusSelect}
+                        {deliverySelect}
+                    </div>
+
+                    <div className="md:w-52">
+                        <Label
+                            htmlFor="orders-order-status"
+                            className="sr-only"
+                        >
+                            Order status
+                        </Label>
+                        {orderStatusSelect}
                     </div>
 
                     <div className="md:w-56">

@@ -15,6 +15,7 @@ import { create, destroy, index } from '@/routes/orders';
 import type {
     ClientRef,
     Order,
+    OrderStatus,
     OrderStatusFilter,
     OrdersIndexProps,
 } from '@/types/domain';
@@ -37,6 +38,8 @@ export default function OrdersIndex({
     orders,
     filters: serverFilters,
     statuses,
+    order_statuses: orderStatuses,
+    order_status_filters: orderStatusFilters,
     totals,
     has_orders: hasOrders,
     client_filter: clientFilter,
@@ -49,6 +52,11 @@ export default function OrdersIndex({
     const [seenSearch, setSeenSearch] = useState(serverFilters.search);
     const [status, setStatus] = useState(serverFilters.status);
     const [seenStatus, setSeenStatus] = useState(serverFilters.status);
+    // INV-32: the hand-set Order status filter, "all" by default.
+    const [orderStatus, setOrderStatus] = useState(serverFilters.order_status);
+    const [seenOrderStatus, setSeenOrderStatus] = useState(
+        serverFilters.order_status,
+    );
     // INV-4: the chosen client, as the server sent it (so the filter shows her name).
     const [client, setClient] = useState<ClientRef | null>(clientFilter);
     const [seenClient, setSeenClient] = useState(serverFilters.client);
@@ -74,6 +82,12 @@ export default function OrdersIndex({
         setStatus(serverFilters.status);
     }
 
+    // An order status we did not ask for (back / forward button) is adopted.
+    if (serverFilters.order_status !== seenOrderStatus) {
+        setSeenOrderStatus(serverFilters.order_status);
+        setOrderStatus(serverFilters.order_status);
+    }
+
     // A client we did not ask for (back / forward button) is adopted.
     if (serverFilters.client !== seenClient) {
         setSeenClient(serverFilters.client);
@@ -83,13 +97,18 @@ export default function OrdersIndex({
     function visit(
         search: string | null,
         nextStatus: OrderStatusFilter,
+        nextOrderStatus: OrderStatus | 'all',
         nextClient: ClientRef | null = client,
     ) {
-        // `page` is never sent, so a new search or status returns to page 1;
-        // `status` is left out while it is the default, "open".
+        // `page` is never sent, so a new search or filter returns to page 1;
+        // `status` is left out while it is the default, "open", and
+        // `order_status` while it is "all".
         const query = {
             ...(search === null ? {} : { search }),
             ...(nextStatus === 'open' ? {} : { status: nextStatus }),
+            ...(nextOrderStatus === 'all'
+                ? {}
+                : { order_status: nextOrderStatus }),
             ...(nextClient === null ? {} : { client: nextClient.id }),
         };
 
@@ -108,7 +127,7 @@ export default function OrdersIndex({
 
         if (search !== emitted) {
             setEmitted(search);
-            visit(search, status);
+            visit(search, status, orderStatus);
         }
     });
 
@@ -118,20 +137,26 @@ export default function OrdersIndex({
 
     function chooseStatus(next: OrderStatusFilter) {
         setStatus(next);
-        visit(emitted, next);
+        visit(emitted, next, orderStatus);
+    }
+
+    function chooseOrderStatus(next: OrderStatus | 'all') {
+        setOrderStatus(next);
+        visit(emitted, status, next);
     }
 
     function chooseClient(next: ClientRef | null) {
         setClient(next);
-        visit(emitted, status, next);
+        visit(emitted, status, orderStatus, next);
     }
 
     function clearFilters() {
         setText('');
         setEmitted(null);
         setStatus('open');
+        setOrderStatus('all');
         setClient(null);
-        visit(null, 'open', null);
+        visit(null, 'open', 'all', null);
     }
 
     function askToDelete(order: Order) {
@@ -162,6 +187,7 @@ export default function OrdersIndex({
     const noOrderOpen =
         serverFilters.search === null &&
         serverFilters.status === 'open' &&
+        serverFilters.order_status === 'all' &&
         serverFilters.client === null;
 
     return (
@@ -187,8 +213,11 @@ export default function OrdersIndex({
                             search={text}
                             status={status}
                             statuses={statuses}
+                            orderStatus={orderStatus}
+                            orderStatusFilters={orderStatusFilters}
                             onSearchChange={setText}
                             onStatusChange={chooseStatus}
+                            onOrderStatusChange={chooseOrderStatus}
                             client={client}
                             onClientChange={chooseClient}
                         />
@@ -222,7 +251,7 @@ export default function OrdersIndex({
                                 <EmptyState
                                     icon={SearchX}
                                     title="No orders match your filters"
-                                    description="Try a different client, product or note, or clear the filters to see your open orders."
+                                    description="Try a different client, delivery, order status, product or note, or clear the filters."
                                     action={
                                         <Button
                                             type="button"
@@ -240,6 +269,7 @@ export default function OrdersIndex({
                             <OrdersTable
                                 orders={orders.data}
                                 onDelete={askToDelete}
+                                orderStatuses={orderStatuses}
                             />
                             {orders.meta.last_page > 1 && (
                                 <div className="border-t px-4 py-3">

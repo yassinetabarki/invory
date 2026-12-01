@@ -2,7 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import OrdersIndex from '@/pages/orders/index';
-import { paginate, withOneSize } from '@/test/fixtures';
+import { orderStatusOptions, paginate, withOneSize } from '@/test/fixtures';
 import { act } from '@testing-library/react';
 import { amira, ref } from '@/test/fixtures/clients';
 import { inertiaMock, resetInertiaMock, setPageProps } from '@/test/inertia';
@@ -11,6 +11,7 @@ import type {
     Order,
     OrderLine,
     OrderProduct,
+    OrderStatus,
     OrderStatusFilter,
     OrdersIndexProps,
 } from '@/types/domain';
@@ -83,6 +84,7 @@ const zeroTotals: OpenOrderTotals = {
 type Options = {
     search?: string | null;
     status?: OrderStatusFilter;
+    orderStatus?: OrderStatus | 'all';
     hasOrders?: boolean;
 };
 
@@ -91,17 +93,23 @@ function withOrders(
     {
         search = null,
         status = 'open',
+        orderStatus = 'all',
         hasOrders = orders.length > 0,
     }: Options = {},
 ): OrdersIndexProps {
     return {
         orders: paginate(orders, { path: '/orders' }),
-        filters: { search, status, client: null },
+        filters: { search, status, order_status: orderStatus, client: null },
         statuses: [
             { value: 'open', label: 'Open orders' },
             { value: 'delivered', label: 'Delivered' },
             { value: 'cancelled', label: 'Cancelled' },
             { value: 'all', label: 'All orders' },
+        ],
+        order_statuses: orderStatusOptions,
+        order_status_filters: [
+            { value: 'all', label: 'All statuses' },
+            ...orderStatusOptions,
         ],
         totals: zeroTotals,
         has_orders: hasOrders,
@@ -159,10 +167,10 @@ describe('orders/index page', () => {
         ).toBeVisible();
     });
 
-    it('offers the three statuses and reloads only the list with the chosen one, keeping the search', async () => {
+    it('offers the four Delivery choices and reloads only the list with the chosen one, keeping the search (AC-5)', async () => {
         const { user } = renderPage(withOrders([lina], { search: 'lina' }));
 
-        const status = screen.getByRole('combobox', { name: 'Status' });
+        const status = screen.getByRole('combobox', { name: 'Delivery' });
 
         expect(status).toHaveTextContent('Open orders');
 
@@ -181,13 +189,66 @@ describe('orders/index page', () => {
         );
     });
 
+    it('filters by Order status with Delivery and the search, leaving it out for All statuses (AC-5)', async () => {
+        const { user } = renderPage(
+            withOrders([lina], { search: 'lina', status: 'delivered' }),
+        );
+        const filter = screen.getByRole('combobox', { name: 'Order status' });
+
+        expect(filter).toHaveTextContent('All statuses');
+
+        await user.click(filter);
+
+        expect(
+            screen.getAllByRole('option').map((option) => option.textContent),
+        ).toEqual([
+            'All statuses',
+            ...orderStatusOptions.map((option) => option.label),
+        ]);
+
+        await user.click(screen.getByRole('option', { name: 'Réalisation' }));
+
+        expect(inertiaMock.router.get).toHaveBeenLastCalledWith(
+            '/orders',
+            {
+                search: 'lina',
+                status: 'delivered',
+                order_status: 'realisation',
+            },
+            LIST_VISIT_OPTIONS,
+        );
+        expect(
+            screen.getByRole('combobox', { name: 'Order status' }),
+        ).toHaveTextContent('Réalisation');
+
+        await user.click(
+            screen.getByRole('combobox', { name: 'Order status' }),
+        );
+        await user.click(screen.getByRole('option', { name: 'All statuses' }));
+
+        expect(inertiaMock.router.get).toHaveBeenLastCalledWith(
+            '/orders',
+            { search: 'lina', status: 'delivered' },
+            LIST_VISIT_OPTIONS,
+        );
+    });
+
     it.each([
         {
             name: 'nothing matches',
             options: { search: 'zzz', hasOrders: true },
             title: 'No orders match your filters',
             description:
-                'Try a different client, product or note, or clear the filters to see your open orders.',
+                'Try a different client, delivery, order status, product or note, or clear the filters.',
+            button: 'Clear filters',
+            query: {},
+        },
+        {
+            name: 'the Order status filter matches nothing',
+            options: { orderStatus: 'realisation' as const, hasOrders: true },
+            title: 'No orders match your filters',
+            description:
+                'Try a different client, delivery, order status, product or note, or clear the filters.',
             button: 'Clear filters',
             query: {},
         },
@@ -218,6 +279,35 @@ describe('orders/index page', () => {
         },
     );
 
+    it('clears Delivery and Order status together (AC-5)', async () => {
+        const { user } = renderPage(
+            withOrders([], {
+                search: 'zzz',
+                status: 'delivered',
+                orderStatus: 'realisation',
+                hasOrders: true,
+            }),
+        );
+
+        expect(screen.getByText('No orders match your filters')).toBeVisible();
+        expect(screen.queryByText('No open orders')).not.toBeInTheDocument();
+
+        await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+
+        expect(inertiaMock.router.get).toHaveBeenCalledExactlyOnceWith(
+            '/orders',
+            {},
+            LIST_VISIT_OPTIONS,
+        );
+        expect(screen.getByRole('searchbox')).toHaveValue('');
+        expect(
+            screen.getByRole('combobox', { name: 'Delivery' }),
+        ).toHaveTextContent('Open orders');
+        expect(
+            screen.getByRole('combobox', { name: 'Order status' }),
+        ).toHaveTextContent('All statuses');
+    });
+
     it('invites the first order when there are none, with the totals at zero', () => {
         renderPage(withOrders([]));
 
@@ -232,7 +322,10 @@ describe('orders/index page', () => {
         );
         expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
         expect(
-            screen.queryByRole('combobox', { name: 'Status' }),
+            screen.queryByRole('combobox', { name: 'Delivery' }),
+        ).not.toBeInTheDocument();
+        expect(
+            screen.queryByRole('combobox', { name: 'Order status' }),
         ).not.toBeInTheDocument();
 
         expect(
@@ -273,22 +366,28 @@ describe('orders/index page', () => {
         ).toBeInTheDocument();
     });
 
-    it('puts Status and Client behind Filters on a phone, "Filters · 1" when one is set (INV-14 AC-5)', async () => {
+    it('puts Delivery, Order status and Client behind Filters on a phone, counting both filters (AC-5, AC-7)', async () => {
         device.mobile = true;
         const { user } = renderPage(
-            withOrders([lina], { status: 'delivered' }),
+            withOrders([lina], {
+                status: 'delivered',
+                orderStatus: 'realisation',
+            }),
         );
 
         expect(
             screen.queryByRole('combobox', { name: /Client/ }),
         ).not.toBeInTheDocument();
-        await user.click(screen.getByRole('button', { name: 'Filters · 1' }));
+        await user.click(screen.getByRole('button', { name: 'Filters · 2' }));
 
         const panel = within(screen.getByRole('dialog', { name: 'Filters' }));
 
         expect(
-            panel.getByRole('combobox', { name: 'Status' }),
+            panel.getByRole('combobox', { name: 'Delivery' }),
         ).toHaveTextContent('Delivered');
+        expect(
+            panel.getByRole('combobox', { name: 'Order status' }),
+        ).toHaveTextContent('Réalisation');
         expect(
             panel.getByRole('combobox', { name: 'Client All clients' }),
         ).toBeInTheDocument();

@@ -134,6 +134,11 @@
  * (`ignoreHttpAbort()` turns that off).
  * `status` is `'pending' | 'resolved' | 'rejected' | 'cancelled'`. Of the
  * request options only `onSuccess` and `onFinish` are called.
+ *
+ * `useHttp` keeps its hook data like the real one: pass it as the last argument
+ * (`useHttp({ order_status: 'confirme' })`) and call `setData` (a key, an
+ * object or an updater, as `useForm`'s) before a write. Each request records the
+ * body it was sent with on `data`; a `get` still puts its query in the URL.
  */
 import { act } from '@testing-library/react';
 import { useRef, useState, useSyncExternalStore } from 'react';
@@ -205,6 +210,8 @@ export type MockHttpRequest = {
     path: string;
     /** The query: `key[]` parameters are arrays. */
     params: Record<string, string | string[]>;
+    /** The body sent: the hook's `data` when the request was made. */
+    data: Record<string, unknown>;
     status: 'pending' | 'resolved' | 'rejected' | 'cancelled';
     /** Answer the request (ignored once it has been answered or cancelled). */
     resolve: (data: unknown) => void;
@@ -925,13 +932,47 @@ function parseHttpSubmitArgs(args: unknown[]): {
  * A stand-in for Inertia's `useHttp`: no network. Requests are recorded in
  * `inertiaMock.http.requests` and answered by `respondToHttp` or by the test.
  */
-export function useHttpMock() {
+export function useHttpMock(...args: unknown[]) {
+    const [config] = useState(() => parseUseFormArgs(args));
+    const [data, setDataState] = useState<Fields>(config.initial);
     const [processing, setProcessing] = useState(false);
     const [response, setResponse] = useState<unknown>(null);
+    // The body the next request sends; setData updates it synchronously, like the real hook.
+    const dataRef = useRef<Fields>(data);
     // Created once, so the functions keep their identity across renders like the real ones.
     const [api] = useState(() => {
         // The pending requests of this hook, each with the way to cancel it.
         const pending = new Map<MockHttpRequest, () => void>();
+
+        function commit(next: Fields) {
+            dataRef.current = next;
+            setDataState(next);
+        }
+
+        /** `setData('key', value)`, `setData({ … })` or `setData((current) => …)`. */
+        function setData(...params: unknown[]) {
+            const [first, second] = params;
+
+            if (typeof first === 'string') {
+                const updated = setIn(
+                    dataRef.current,
+                    first.split('.'),
+                    second,
+                );
+
+                if (isRecord(updated)) {
+                    commit(updated);
+                }
+            } else if (isFunction(first)) {
+                const updated = first(dataRef.current);
+
+                if (isRecord(updated)) {
+                    commit(updated);
+                }
+            } else if (isRecord(first)) {
+                commit(first);
+            }
+        }
 
         function submit(...args: unknown[]): Promise<unknown> {
             const { method, url, options } = parseHttpSubmitArgs(args);
@@ -960,6 +1001,7 @@ export function useHttpMock() {
                     url,
                     path: new URL(url, 'http://localhost').pathname,
                     params: queryParams(url),
+                    data: { ...dataRef.current },
                     status: 'pending',
                     resolve: (data) =>
                         settle('resolved', () => {
@@ -1009,6 +1051,7 @@ export function useHttpMock() {
             put: shortcut('put'),
             patch: shortcut('patch'),
             delete: shortcut('delete'),
+            setData,
             cancel: () => {
                 if (!inertiaMock.http.abortWorks) {
                     return;
@@ -1021,12 +1064,13 @@ export function useHttpMock() {
         };
     });
 
-    return { ...api, processing, response, data: {}, errors: {} };
+    return { ...api, data, processing, response, errors: {} };
 }
 
 /**
  * Factory for `vi.mock('@inertiajs/react', …)`: keeps the real exports and
- * stubs `router`, `usePage`, `Head`, `Link`, `Form`, `Deferred` and `useForm`.
+ * stubs `router`, `usePage`, `Head`, `Link`, `Form`, `Deferred`, `useForm` and
+ * `useHttp`.
  */
 export function createInertiaModule<T extends object>(original: T) {
     return {

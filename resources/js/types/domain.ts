@@ -514,7 +514,8 @@ export type OrderStatusFilter = 'open' | 'delivered' | 'cancelled' | 'all';
 
 export type OrderFilters = {
     search: string | null; // client, note, or a line's product name or SKU
-    status: OrderStatusFilter; // 'open' when the URL has none
+    status: OrderStatusFilter; // the Delivery filter ('open' when the URL has none)
+    order_status: OrderStatus | 'all'; // INV-32: the hand-set Order status filter; 'all' when the URL has none
     client: number | null; // INV-4: one client's orders; null for "All clients" (an id that isn't a client of the workshop too)
 };
 
@@ -624,9 +625,16 @@ export type OrdersIndexProps = {
     orders: Paginated<Order>;
     filters: OrderFilters;
     statuses: Option<OrderStatusFilter>[]; // "Open orders", "Delivered", "Cancelled", "All orders", from the server
+    order_statuses: Option<OrderStatus>[]; // INV-32: the thirteen words, in order, for the list's pill
+    order_status_filters: Option<OrderStatus | 'all'>[]; // INV-32: "All statuses", then the thirteen, for the Order status filter
     totals: OpenOrderTotals;
     has_orders: boolean; // any order at all in the workshop, whatever its status
     client_filter: ClientRef | null; // INV-4: the client chosen in the Client filter
+};
+/** The answer of `PATCH orders/{order}/status` (INV-32-d): the saved key and its word. */
+export type OrderStatusChange = {
+    order_status: OrderStatus;
+    order_status_label: string;
 };
 /** A product as the order forms' search and quantity grid show it (INV-13): its sizes and its shelf stock per colour and size. */
 export type OrderStockProduct = {

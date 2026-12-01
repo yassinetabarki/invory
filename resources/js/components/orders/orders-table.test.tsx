@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { OrdersTable } from '@/components/orders/orders-table';
 import {
+    orderStatusOptions,
     sizedJacketLine,
     sizeIds,
     withOneSize,
@@ -11,7 +12,7 @@ import {
     white,
 } from '@/test/fixtures';
 import { resetInertiaMock } from '@/test/inertia';
-import type { Order, OrderLine, OrderProgress } from '@/types/domain';
+import type { Order, OrderLine, OrderStatus } from '@/types/domain';
 
 vi.mock('@inertiajs/react', async (importOriginal) => {
     const { createInertiaModule } = await import('@/test/inertia');
@@ -102,11 +103,28 @@ const fiveProducts: Order = {
     units: 150,
 };
 
-function renderTable(orders: Order[]) {
+function renderTable(
+    orders: Order[],
+    {
+        orderStatuses = orderStatusOptions,
+        withoutClient = false,
+    }: {
+        /** null leaves the Order statuses out: the read-only client table. */
+        orderStatuses?: { value: OrderStatus; label: string }[] | null;
+        withoutClient?: boolean;
+    } = {},
+) {
     const user = userEvent.setup();
     const onDelete = vi.fn();
 
-    render(<OrdersTable orders={orders} onDelete={onDelete} />);
+    render(
+        <OrdersTable
+            orders={orders}
+            onDelete={onDelete}
+            {...(orderStatuses === null ? {} : { orderStatuses })}
+            withoutClient={withoutClient}
+        />,
+    );
 
     return { user, onDelete };
 }
@@ -165,7 +183,13 @@ describe('<OrdersTable>', () => {
         expect(within(cells[2]).getByText('5 cancelled')).toHaveClass(
             'text-muted-foreground',
         );
-        expect(cells[5]).toHaveTextContent('In progress');
+        expect(cells[5]).toHaveTextContent('Confirmé');
+        expect(
+            within(cells[5]).getByRole('combobox', {
+                name: "Order status of Boutique Lina's order of 15 Oct 2026",
+            }),
+        ).toBeInTheDocument();
+        expect(screen.queryByText('In progress')).not.toBeInTheDocument();
         expect(
             within(cells[6]).getByRole('link', {
                 name: 'Edit order of Boutique Lina on 15 Oct 2026',
@@ -181,27 +205,61 @@ describe('<OrdersTable>', () => {
         ).not.toBeInTheDocument();
     });
 
-    it.each<[OrderProgress, string]>([
-        ['not_started', 'Not started'],
-        ['in_progress', 'In progress'],
-        ['delivered', 'Delivered'],
-        ['cancelled', 'Cancelled'],
-    ])(
-        'shows the %s status as a word with an icon hidden from screen readers',
-        (status, label) => {
-            renderTable([{ ...lina, status, status_label: label }]);
+    it('shows the order status pill, not the automatic Delivery badge (AC-2, AC-5)', () => {
+        renderTable([
+            { ...lina, status: 'delivered', status_label: 'Delivered' },
+        ]);
 
-            const badge = within(
-                table().getByRole('row', { name: /Boutique Lina/ }),
-            ).getByText(label, { selector: '[data-status]' });
+        const cell = within(
+            table().getByRole('row', { name: /Boutique Lina/ }),
+        ).getAllByRole('cell')[5];
 
-            expect(badge).toHaveAttribute('data-status', status);
-            expect(badge.querySelector('svg')).toHaveAttribute(
-                'aria-hidden',
-                'true',
-            );
-        },
-    );
+        expect(cell).toHaveTextContent('Confirmé');
+        expect(cell.querySelector('[data-status]')).toBeNull();
+        expect(
+            screen
+                .getByRole('table', { name: 'Orders' })
+                .querySelector('[data-status]'),
+        ).toBeNull();
+        expect(
+            screen
+                .getByRole('list', { name: 'Orders' })
+                .querySelector('[data-status]'),
+        ).toBeNull();
+    });
+
+    it('keeps the Status header and shows the pill read-only on the client table (AC-4)', () => {
+        renderTable([lina], {
+            orderStatuses: null,
+            withoutClient: true,
+        });
+
+        expect(
+            table()
+                .getAllByRole('columnheader')
+                .map((header) => header.textContent),
+        ).toEqual([
+            'Order date',
+            'Products',
+            'Ordered',
+            'To deliver',
+            'Delivered',
+            'Status',
+            'Actions',
+        ]);
+
+        const cell = table().getByText('Confirmé').closest('td');
+
+        expect(cell).not.toBeNull();
+        expect(cell?.querySelector('svg')).toBeNull();
+        expect(
+            within(cell as HTMLElement).queryByRole('combobox'),
+        ).not.toBeInTheDocument();
+        expect(
+            within(cell as HTMLElement).queryByRole('button'),
+        ).not.toBeInTheDocument();
+        expect(table().queryByText('In progress')).not.toBeInTheDocument();
+    });
 
     it('shows the first three products of an order and "+ 2 more"', () => {
         renderTable([fiveProducts]);
@@ -321,7 +379,7 @@ describe('<OrdersTable>', () => {
         ).not.toBeInTheDocument();
     });
 
-    it('shows each order as a card with its status, date, "5 cancelled", counts, note and labelled actions (AC-5)', async () => {
+    it('shows each order as a card with its status pill, date, "5 cancelled", counts, note and labelled actions (AC-2, AC-5)', async () => {
         const { user, onDelete } = renderTable([lina]);
 
         const card = within(screen.getByRole('list', { name: 'Orders' }));
@@ -329,7 +387,12 @@ describe('<OrdersTable>', () => {
             .getByRole('link', { name: 'Boutique Lina' })
             .closest('div');
 
-        expect(top).toContainElement(card.getByText('In progress'));
+        expect(top).toContainElement(card.getByText('Confirmé'));
+        expect(top).toContainElement(
+            card.getByRole('combobox', {
+                name: "Order status of Boutique Lina's order of 15 Oct 2026",
+            }),
+        );
         expect(
             card.getAllByRole('listitem').map((item) => item.textContent),
         ).toEqual(

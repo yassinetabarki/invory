@@ -1,5 +1,6 @@
 import { Link } from '@inertiajs/react';
 import { Pencil, Trash2 } from 'lucide-react';
+import { OrderStatusPill } from '@/components/orders/order-status-pill';
 import { Button } from '@/components/ui/button';
 import {
     Table,
@@ -11,12 +12,11 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { useAppSettings } from '@/hooks/use-app-settings';
-import { ProgressStatus } from '@/components/orders/progress-status';
 import { formatCount, formatDate } from '@/lib/format';
 import { formatOrderLineCells } from '@/lib/sizes';
 import { edit, show as showOrder } from '@/routes/orders';
 import { show } from '@/routes/products';
-import type { Order } from '@/types/domain';
+import type { Option, Order, OrderStatus } from '@/types/domain';
 
 /** An order lists this many products; the rest collapse into "+ N more". */
 const VISIBLE_LINES = 3;
@@ -74,6 +74,8 @@ type OrdersTableProps = {
     onDelete?: (order: Order) => void;
     /** A client's own page (INV-4, AC-4): no Client column, and the order date opens the order. */
     withoutClient?: boolean;
+    /** INV-32: the thirteen words, on the Orders list only. Without them the status pill is read-only (the client page). */
+    orderStatuses?: Option<OrderStatus>[];
 };
 
 type RowActionsProps = {
@@ -203,6 +205,7 @@ export function OrdersTable({
     orders,
     onDelete,
     withoutClient = false,
+    orderStatuses,
 }: OrdersTableProps) {
     const { locale } = useAppSettings();
 
@@ -291,9 +294,10 @@ export function OrdersTable({
                                         </TableCell>
                                     ))}
                                     <TableCell className="align-top">
-                                        <ProgressStatus
-                                            status={order.status}
-                                            label={order.status_label}
+                                        <OrderStatusPill
+                                            order={order}
+                                            orderStatuses={orderStatuses}
+                                            orderLabel={`${order.client}'s order of ${date}`}
                                         />
                                     </TableCell>
                                     {onDelete && (
@@ -332,9 +336,10 @@ export function OrdersTable({
                                         <ClientLink order={order} />
                                     )}
                                 </p>
-                                <ProgressStatus
-                                    status={order.status}
-                                    label={order.status_label}
+                                <OrderStatusPill
+                                    order={order}
+                                    orderStatuses={orderStatuses}
+                                    orderLabel={`${order.client}'s order of ${date}`}
                                     className="shrink-0"
                                 />
                             </div>
