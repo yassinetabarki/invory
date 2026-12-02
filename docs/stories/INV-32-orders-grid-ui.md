@@ -347,5 +347,5 @@ the design spec). Below 1024 px the grid is not shown: the same compact card is 
 > [!note] No open question
 > The human answered the twelve product questions and validated this card on 2026-11-30. The line-price/**No price**, partial-note,
 > City/limits and form-price additions were approved on 2026-12-01. The Edit City hint change (Edit: **Where this order is delivered.**;
-> New: **Where this order is delivered. Starts with the client's city.**) was made on 2026-12-02 and needs the human's yes; the card
+> New: **Where this order is delivered. Starts with the client's city.**) was approved and committed on 2026-12-02 (`3d170f6`); the card
 > stays `Approved`.
