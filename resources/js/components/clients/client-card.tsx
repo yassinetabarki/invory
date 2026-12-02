@@ -1,5 +1,5 @@
 import { Check, Info, TriangleAlert, UserPlus } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useId, useRef, useState } from 'react';
 import { ClientFieldsBlock } from '@/components/clients/client-fields';
 import { ClientPicker } from '@/components/clients/client-picker';
 import { SourceLabel } from '@/components/clients/source-label';
@@ -25,6 +25,10 @@ type ClientCardProps = {
     sources: Option<ClientSource>[];
     /** From a client page: her, shown as Existing client from the start. */
     preset: ClientSummary | null;
+    /** INV-39: tells the order form whose city to start with, only when the found client changes. */
+    onClientFound?: (client: ClientSummary) => void;
+    /** INV-39: a new client's own City, typed in this card, starts the order's City until the owner edits it. */
+    onClientCityChange?: (city: string) => void;
 };
 
 /** "3 orders · 1 open · last order 28 Oct 2026" */
@@ -77,6 +81,8 @@ export function ClientCard({
     cities,
     sources,
     preset,
+    onClientFound,
+    onClientCityChange,
 }: ClientCardProps) {
     const uid = useId();
     const { locale } = useAppSettings();
@@ -95,6 +101,28 @@ export function ClientCard({
             : null);
     const errorCount = Object.values(errors).filter(Boolean).length;
 
+    // INV-39: only the found client's id/city matters; a cleared or unknown phone never tells the order to blank its City.
+    const notified = useRef<{ id: number; city: string } | null>(null);
+    const notifyFound = useEffectEvent((client: ClientSummary) => {
+        onClientFound?.(client);
+    });
+
+    useEffect(() => {
+        if (!found) {
+            return;
+        }
+
+        if (
+            notified.current?.id === found.id &&
+            notified.current.city === found.city
+        ) {
+            return;
+        }
+
+        notified.current = { id: found.id, city: found.city };
+        notifyFound(found);
+    }, [found]);
+
     useEffect(() => {
         if (refocus) {
             phoneRef.current
@@ -109,6 +137,11 @@ export function ClientCard({
         value: ClientFields[K],
     ) {
         onChange({ ...values, [field]: value });
+
+        // INV-39: only a new client's City, typed by the owner, follows into the order's City.
+        if (field === 'city' && !found) {
+            onClientCityChange?.(value as string);
+        }
     }
 
     function choose(client: ClientRef | ClientSummary) {

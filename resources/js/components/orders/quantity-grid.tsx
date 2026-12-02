@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAppSettings } from '@/hooks/use-app-settings';
 import { useIsMobile } from '@/hooks/use-mobile';
-import { formatCount } from '@/lib/format';
+import { formatCount, formatMoney } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { Colour, OrderStockProduct, Size } from '@/types/domain';
 
@@ -82,6 +82,8 @@ function shelf(
 
 type QuantityGridProps = {
     product: OrderStockProduct;
+    /** INV-39: the server's price for this line: the product's current selling price on New, the saved unit price on Edit; null = No price. */
+    unitPrice: string | null;
     /** Colours the saved line holds (Edit order), so one taken off the product since still shows. */
     heldColours?: readonly Colour[];
     values: CellValues;
@@ -107,6 +109,7 @@ type QuantityGridProps = {
  */
 export function QuantityGrid({
     product,
+    unitPrice,
     heldColours = [],
     values,
     onChange,
@@ -116,11 +119,15 @@ export function QuantityGrid({
     lineError,
     cellErrors = {},
 }: QuantityGridProps) {
-    const { locale } = useAppSettings();
+    const { currency, locale } = useAppSettings();
     const mobile = useIsMobile();
     const name = product.product.name;
     const colours = gridColours(product, heldColours);
     const total = lineTotal(colours, product.sizes, values);
+    const price =
+        unitPrice === null
+            ? 'No price'
+            : formatMoney(unitPrice, { currency, locale });
     const caption = `Quantity per colour and size · ${name}`;
     const removeHintId = `order-p${product.product.id}-remove-hint`;
     const lineErrorId = `order-p${product.product.id}-error`;
@@ -338,6 +345,7 @@ export function QuantityGrid({
                     <p className="font-mono text-sm text-muted-foreground">
                         {product.product.sku}
                     </p>
+                    <p className="text-sm font-medium tabular-nums">{price}</p>
                 </div>
                 <Button
                     type="button"

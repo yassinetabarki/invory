@@ -21,6 +21,8 @@ export const MAX_ORDER_LINES = 50;
 export type OrderLineEntry = {
     uid: string;
     product: OrderStockProduct;
+    /** INV-39: the server's price for this line (the product's current price on New, the saved unit price on Edit); null = No price. */
+    unitPrice: string | null;
     /** Colour id → size id → as typed. */
     units: Record<number, Record<number, string>>;
     /** Edit order: colours the saved line holds, units started per cell and on the whole line. */
@@ -38,7 +40,13 @@ export function newOrderLine(
 ): OrderLineEntry {
     lineCounter += 1;
 
-    return { uid: `line-${lineCounter}`, product, units: {}, ...fields };
+    return {
+        uid: `line-${lineCounter}`,
+        product,
+        unitPrice: product.product.selling_price,
+        units: {},
+        ...fields,
+    };
 }
 
 /** "22 units · 2 products". */
@@ -210,6 +218,7 @@ export function OrderLinesEditor({
                             <QuantityGrid
                                 key={entry.uid}
                                 product={entry.product}
+                                unitPrice={entry.unitPrice}
                                 heldColours={entry.heldColours}
                                 values={entry.units}
                                 floors={entry.floors}
@@ -240,10 +249,15 @@ export function OrderLinesEditor({
                             />
                         );
                     })}
-                    <p className="rounded-lg bg-muted px-4 py-3 text-sm font-medium">
-                        Total on this order ·{' '}
-                        {orderSummary(units, entries.length, locale)}
-                    </p>
+                    <div className="flex flex-col gap-1 rounded-lg bg-muted px-4 py-3 text-sm">
+                        <p className="font-medium">
+                            Total on this order ·{' '}
+                            {orderSummary(units, entries.length, locale)}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                            Prices are saved with the order.
+                        </p>
+                    </div>
                 </div>
             )}
         </section>

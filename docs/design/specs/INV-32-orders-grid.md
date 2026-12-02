@@ -1,11 +1,11 @@
-# INV-32 / INV-38 · Order status and the wider Orders grid — design spec
-Status: proposal · revised 2026-11-30 after the human's decisions (binding) · Boards: the [Invory App UI canvas][canvas] could not be
-reached from this session, so the boards are drawn in §Boards as ASCII wireframes.
+# INV-32 / INV-39 / INV-38 · Order status, order delivery and the wider Orders grid — design spec
+Status: proposal · refreshed 2026-12-02 against the approved UI card after INV-32 and INV-39 were delivered · Boards: the [Invory App
+UI canvas][canvas] could not be reached from this session, so the boards are drawn in §Boards as ASCII wireframes.
 
 [canvas]: https://claude.ai/artifact/RJenVL3s6DDEg75AmdZ4zc
 
-One UI card covers both development cards: **INV-32 Order status** ships first, then **INV-38 Wider Orders grid**. Every section
-and acceptance criterion below is tagged with its card.
+One UI card covers three development cards: **INV-32 Order status** and **INV-39 Order delivery and prices**, both delivered, then
+**INV-38 Wider Orders grid**. Every section and acceptance criterion below is tagged with its card.
 
 **Two words, kept apart.** **Order status** is the new hand-set field: the thirteen fixed French labels. **Delivery status** is
 today's automatic state (Not started, In progress, Delivered, Cancelled) and its counts. Both are labels only: neither moves stock,
@@ -28,13 +28,14 @@ neither blocks Mark delivered or Cancel units, and Delivered or Cancelled units 
 8. One row per order; the Product cell lists products with their variants; Quantity is the order's total units.
 9. All eleven columns on desktop, in the requested order, horizontally scrollable; **no column chooser**; search + Client filter
    stay; sorting by **Date and Status** (the Order status) only (not Full name, Total price or Quantity).
-10. The status picker is the badge in the grid, saving at once with a toast; Edit order has a Status field in Details; the order
+10. The status picker is the badge in the grid, saving at once with a toast; Edit order has an Order status field in Details; the order
     page header shows the Order status; **two filters** — today's **Delivery** filter stays, plus an **Order status** select
     (All statuses + the thirteen), not one combined list.
 11. The phone card is compact: name, Order status, date, Total price, first product + N more; the status is editable there; the
     rest is on the order page.
 12. No status history in this feature.
-13. One UI card; two development cards: **INV-32 Order status**, then **INV-38 Wider Orders grid**.
+13. One UI card; two development cards: **INV-32 Order status**, then **INV-38 Wider Orders grid**. (On 2026-12-01 the build split
+    into three: **INV-39 Order delivery and prices** runs before INV-38.)
 
 ## Problem and user
 
@@ -77,7 +78,7 @@ product-owner may flatten all thirteen to neutral; the word always carries the s
    livraison**; the pill and its tone change at once, focus returns to it, and the toast reads **Order status changed to En cours
    de livraison.**
 3. If it fails, the old word returns and the toast reads **Couldn't change the order status. Try again.**
-4. **Edit order** shows the same thirteen in **Status**; **Save order** applies it with the rest.
+4. **Edit order** shows the same thirteen in **Order status**; **Save order** applies it with the rest.
 5. The **order page** shows the Order status read-only; the **Order tracker** keeps the Delivery status badge.
 6. On a phone the compact card (INV-38) shows name, Order status, date, price and the first product; the order page has the rest.
 
@@ -101,7 +102,7 @@ product-owner may flatten all thirteen to neutral; the word always carries the s
 - **The Delivery status sits beside it as a label** in the Orders list and grid: under the pill, muted **Delivery: In progress**
   (or Not started / Delivered / Cancelled). The counts are not repeated in the wide grid (decision 8); the page totals and the order
   page carry them.
-- **Edit order**: a labelled **Status** field in **Details**, the same thirteen, preselected Confirmé on New order; required; errors
+- **Edit order**: a labelled **Order status** field in **Details**, the same thirteen, preselected Confirmé on New order; required; errors
   under the field. Nothing saves until **Save order**.
 - **The order page**: a line under the page description — grey **Order status**, then the pill, read-only.
 - **The client page's compact orders table** shows the same pill read-only in its Status cell (its counts columns stay), so no list
@@ -170,24 +171,32 @@ Boards: `Inv38GridDefault`, `Inv38GridScrolled`
 
 ### Edit order and New order
 
-Board: `Inv38Edit`
+Board: `Inv39Edit`
 
-- **Details**, in this order: **Status** (INV-32; thirteen, required, Confirmé preselected on New order), **Order date**,
-  **Client** (Edit order only), **City** (INV-38; optional, prefilled with the selected client's city, help "Starts as the
-  client's city."), **Address 1** (INV-38; optional, one line, help "Street and number."), **Note (optional)**. Two to a row where
-  they fit; City, Address 1 and Note as the layout allows.
-- **No Total price field** (decision 6). The Products card shows each product's selling price, or **No price**; its footer band
-  gains the price: **Total on this order · 80 units · 2 products · TND 6,520.000** (or **No price**, or the amount plus muted
-  **1 product has no price**), with the small line **Prices are saved with the order.** The band is INV-38.
+- **Details, Edit order**: **Client** and **Order date** on the first row (two columns, Client wider); then **Order status** and
+  **Total price**; then **City** and **Address 1**; **Note (optional)** across the card. On **New order** there is no Client field
+  in Details (the Client card above holds the client) and no Total price, so **Order date** and **Order status** share the first row.
+- **Order status** (INV-32): the thirteen labels, required, **Confirmé** preselected on New order.
+- **Total price** (INV-39, Edit order only): read-only, the saved total (`TND 6,520.000`) or **No price**; hint **From the products'
+  selling prices when the order was saved.** It is never typed; New order has no total field until the order is saved.
+- **City** (INV-39; optional, up to 60 characters): on **New order** it starts with the client's city and follows the City typed in
+  the Client card until the owner edits the order's City; on **Edit order** it keeps the saved City even when the client changes, and
+  only the owner changes it. Hint on Edit **Where this order is delivered.**; on New **Where this order is delivered. Starts with the
+  client's city.**
+- **Address 1** (INV-39; optional, one line, up to 200 characters, hint **Street and number.**).
+- **Products**: each line shows the product's current selling price on New, or its saved unit price on Edit, or **No price**. The
+  footer band reads **Total on this order · 80 units · 2 products** with the small line **Prices are saved with the order.**; it never
+  repeats the saved amount, and the form shows no partial-order note.
 - **Save order** applies everything; the toast stays "Order updated."; the saved snapshot is what the grid and the order page show.
-- On a phone: one field per row, 44 px.
+- On a phone: one field per row, 44 px (Order date included).
 
 ### The order page
 
 - **INV-32**: under the page description, grey **Order status** and the pill, read-only. The **Order tracker** is unchanged: its
   badge is the **Delivery status**, its counts and bar as today.
-- **INV-38**: the description ends with the saved price — "Ordered 15 Oct 2026 · 2 products · 80 units · **TND 6,520.000**" (or
-  **No price**), with a muted **1 product has no price** under it when partial. When Address 1 is set, the client line is followed
+- **INV-39**: the description ends with the saved price — "Ordered 15 Oct 2026 · 2 products · 80 units · **TND 6,520.000**" (or
+  **No price**), with a muted **1 product has no price** under it when partial. Each product card shows its line's **Unit price** —
+  `TND 89.000`, or **No price** — with the words **Unit price** for screen readers. When Address 1 is set, the client line is followed
   by the muted **Delivers to 12 Rue de Marseille, La Marsa** (the order's address and city). The client line itself (source, the
   client's city, phone) is unchanged.
 
@@ -226,7 +235,7 @@ All tokens; the five tones flip through their dark pairs; the pinned divider, fa
 | Order status · failed | Old word back; toast **Couldn't change the order status. Try again.**; focus on the pill. |
 | Order status · order gone | Toast **This order was deleted. Refresh the list.**; the row stays until the next load. |
 | Prices | **No price** for an order with no priced product; `TND 4,450.000` plus muted **1 product has no price** for a partial one; `No price` on the product line in New/Edit order. |
-| Edit order | The Details fields above; the Products band with the total; **Save order** keeps its label and spins; errors under their field. |
+| Edit order | The Details above (Client + Order date, Order status + read-only **Total price**, City + Address 1, Note); the Products band **Total on this order · 80 units · 2 products** and **Prices are saved with the order.**; **Save order** keeps its label and spins; errors under their field. |
 | Compact card | As the board; **No price** where needed; `+ 1 more product`. |
 | Long content | A 100-character name cuts with `…` in one line (link name full); an address cuts with `…`; a note stops at two lines; 12 products make `+ 9 more products`; 7-digit quantities fit; money never cuts or wraps. |
 | Dark mode | Every tone, the muted delivery and second lines, the header and the pinned dividers meet 4.5:1 / 3:1. |
@@ -252,29 +261,30 @@ All tokens; the five tones flip through their dark pairs; the pinned divider, fa
   (including 200 % zoom) the cards replace it; at 320 px nothing scrolls sideways.
 - **Timing (2.2.1).** Only a deliberate choice writes a status.
 
-## Split into the two development cards
+## Split into the three development cards
 
-| Part | INV-32 Order status | INV-38 Wider Orders grid |
-|---|---|---|
-| The field: thirteen fixed labels, Confirmé for every order, any member, no history | **builds** | uses |
-| Pill + picker in the Orders list and on the phone card | **builds** (today's list/card) | reuses in the wide grid/compact card |
-| Edit order's **Status** field, order page's Order status line | **builds** | keeps |
-| **Order status** filter (All statuses + 13); Delivery filter relabelled; Delivery status label under the pill | **builds** | keeps |
-| Client page's status cell shows the pill read-only | **builds** | keeps |
-| Eleven-column grid, one row per order, pinned + horizontal scroll | — | **builds** |
-| Total price snapshot, **No price**, the Total price column and band | — | **builds** |
-| Per-order Address 1 and City, prefilled; grid columns; order page delivery line | — | **builds** |
-| Sorting Date + Order status; phone Sort | — | **builds** |
-| Compact phone card | — | **builds** |
-| Search, Client filter, totals, 25/page, delete dialog, tracker | unchanged | unchanged |
+| Part | INV-32 Order status | INV-39 Order delivery and prices | INV-38 Wider Orders grid |
+|---|---|---|---|
+| The field: thirteen fixed labels, Confirmé for every order, any member, no history | **builds** | uses | uses |
+| Pill + picker in the Orders list and on the phone card | **builds** (today's list/card) | keeps | reuses in the wide grid/compact card |
+| Edit order's **Order status** field, order page's Order status line | **builds** | keeps | keeps |
+| **Order status** filter (All statuses + 13); Delivery filter relabelled; Delivery status label under the pill | **builds** | keeps | keeps |
+| Client page's status cell shows the pill read-only | **builds** | keeps | keeps |
+| Eleven-column grid, one row per order, pinned + horizontal scroll | — | — | **builds** |
+| Total price snapshot, **No price**, the Total price column and band | — | **builds** the snapshot, **No price**, the read-only form total and the band | adds the Total price column |
+| Per-order Address 1 and City, prefilled; grid columns; order page delivery line | — | **builds** the fields, the client-city follow and the order page line | adds the City and Address 1 columns |
+| Sorting Date + Order status; phone Sort | — | — | **builds** |
+| Compact phone card | — | — | **builds** |
+| Search, Client filter, totals, 25/page, delete dialog, tracker | unchanged | unchanged | unchanged |
 
 ## What changes and what stays
 
 **Changes.** INV-32: the status word means the new Order status; today's automatic state is called Delivery status and is shown as
 a muted label beside the pill; the Orders list's Status column becomes Order status; the filter bar gains Order status and the old
 filter is labelled Delivery; the order page gains the Order status line; the client page's status cell becomes the read-only pill.
-INV-38: the wide eleven-column grid replaces the old columns; Address 1, City and the price snapshot arrive; sorting is Date/Order
-status only; the phone card becomes compact; the order page shows the price and delivery line.
+INV-39: Address 1, City and the price snapshot arrive; the form gains the read-only total and the band, each product card its unit
+price, and the order page its price and delivery line. INV-38: the wide eleven-column grid replaces the old columns; sorting is
+Date/Order status only; the phone card becomes compact.
 
 **Stays.** The page header and New order; the two totals; search, Client filter, 25 a page, newest first; the delete dialog; the
 empty/no-open/no-match/error words where unaffected; the order page and tracker; the client page's counts; the tokens and dark mode;
@@ -282,18 +292,19 @@ no stock, unit, sale or note changes when a status changes; no status history.
 
 ## Boards
 
-The canvas boards, in the skill's naming. INV-32 reuses today's Orders frame; INV-38 the same frame with the wide grid. Nothing new
-is invented except the pinned grid, the status pill and the two-status cell.
+The canvas boards, in the skill's naming. INV-32 reuses today's Orders frame; INV-39 adds the delivery fields and prices to the Edit
+order and order page frames; INV-38 draws the same Orders frame with the wide grid. Nothing new is invented except the pinned grid,
+the status pill and the two-status cell.
 
 - `INV-32 · Orders list · Order status pill, Delivery label, Order status filter · desktop`
 - `INV-32 · Order status list · open, saving, saved, failed · desktop`
-- `INV-32 · Edit order · Status field · desktop`
+- `INV-32 · Edit order · Order status field · desktop`
 - `INV-32 · Order page · Order status line · desktop`
 - `INV-32 · Orders cards · Order status pill · 375`
 - `INV-38 · Orders grid · default, all columns · desktop`
 - `INV-38 · Orders grid · scrolled right, pinned columns · desktop`
 - `INV-38 · Orders grid · sorting, two filters, states · desktop`
-- `INV-38 · Edit order · Address 1, City, prices · desktop`
+- `INV-39 · Edit order · City, Address 1, prices · desktop`
 - `INV-38 · Orders cards · compact · 375`
 - `INV-38 · Orders grid · dark · desktop`
 
@@ -339,21 +350,31 @@ INV-32 · Order status list (the pill)              INV-38 · Orders grid, left 
 ```
 
 ```
-INV-38 · Edit order · Details + Products band        INV-38 · compact card · 375
+INV-39 · Edit order · City, Address 1, prices · desktop
 
-┌ Details ─────────────────────────────────────┐    ┌──────────────────────────────────────┐
-│ Status       [ ● Réalisation ▾ ]             │    │ Boutique Lina ↗      (● Réalisation) │
-│ Order date   [ 2026-10-15 ]                  │    │ 15 Oct 2026 ·        TND 6,520.000   │
-│ Client       [ Boutique Lina ▾ ]             │    │ 50 × Denim Jacket (Indigo S 10 · M …)│
-│ City         [ Tunis ]                       │    │ + 1 more product                     │
-│   Starts as the client's city.               │    └──────────────────────────────────────┘
-│ Address 1    [ 12 Rue de Marseille ]         │     44 px pill; name is the link;
-│   Street and number.                         │     nothing else on the card.
-│ Note (optional) [ Deliver before 5 Nov… ]    │
-└──────────────────────────────────────────────┘
+┌ Details ─────────────────────────────────────────────────────────────────────┐
+│ Client [ Boutique Lina ▾ ]    Order date [ 2026-10-15 ]                      │
+│ Order status [ ● Réalisation ▾ ]  Total price [ TND 6,520.000 ] (read-only)  │
+│ City [ Tunis ]                Address 1 [ 12 Rue de Marseille ]              │
+│   Where this order is delivered.  Street and number.                         │
+│ Note (optional) [ Deliver before 5 Nov, call before. ]                       │
+└──────────────────────────────────────────────────────────────────────────────┘
 Products card footer:
-  Total on this order · 80 units · 2 products · TND 6,520.000
+  Total on this order · 80 units · 2 products
   Prices are saved with the order.
+```
+
+```
+INV-38 · compact card · 375
+
+┌──────────────────────────────────────┐
+│ Boutique Lina ↗      (● Réalisation) │
+│ 15 Oct 2026 ·        TND 6,520.000   │
+│ 50 × Denim Jacket (Indigo S 10 · M …)│
+│ + 1 more product                     │
+└──────────────────────────────────────┘
+ 44 px pill; name is the link;
+ nothing else on the card.
 ```
 
 ## Options and recommendation
@@ -374,7 +395,7 @@ Products card footer:
   - AC-2 · From the Orders list, pressing the pill opens the thirteen with the current one checked; choosing saves at once, the pill
     changes, focus returns, the toast reads **Order status changed to Réalisation.**; a failure restores the old word and reads
     **Couldn't change the order status. Try again.**
-  - AC-3 · Edit order shows **Status** in Details; **Save order** keeps it; the order page shows the grey **Order status** and the
+  - AC-3 · Edit order shows **Order status** in Details; **Save order** keeps it; the order page shows the grey **Order status** and the
     pill read-only; the tracker still shows the Delivery status; Delivered or Cancelled units keep their Order status.
   - AC-4 · The list's status cell is the Order status pill with the muted **Delivery: …** under it; the filter bar has
     **Delivery** (today's options) and **Order status** (All statuses + thirteen); search, Client, totals and paging unchanged.
@@ -387,17 +408,19 @@ Products card footer:
   - AC-8 · Total price is the saved snapshot; a product with no selling price shows **No price** and is left out; an order with no
     priced product reads **No price**; a partial one shows the amount and **1 product has no price**. Later product price changes
     never rewrite a saved order.
-  - AC-9 · New order and Edit order hold optional **Address 1** and **City** (City prefilled with the client's); the grid and the
-    order page show the order's values; the order page adds the delivery line when Address 1 is set.
+  - AC-9 · New order and Edit order hold optional **Address 1** and **City**; New order's City starts with the client's city and
+    follows the City typed in the Client card until edited, while Edit order keeps the saved City; the grid and the order page show
+    the order's values; the order page adds the delivery line when Address 1 is set.
   - AC-10 · Sorting is Date and Order status only; the phone/tablet Sort offers Newest first, Oldest first, By order status.
   - AC-11 · The phone card is compact: name, Order status pill, date, price, first product + N more; the name opens the order; the
     status is editable; nothing else.
   - AC-12 · The states and words above, dark mode, long content and 320 px hold.
-- **Exact microcopy:** **Order status** · **Status** (the Edit order field) · **Delivery** · **All statuses** · the thirteen labels ·
+- **Exact microcopy:** **Order status** (the field, its filter and the sheet) · **Delivery** · **All statuses** · the thirteen labels ·
   **Delivery: In progress** ·
   **Order status changed to Réalisation.** · **Couldn't change the order status. Try again.** · **This order was deleted. Refresh
-  the list.** · **No price** · **1 product has no price** · **Address 1** · **City** · **Starts as the client's city.** ·
-  **Street and number.** · **Total on this order · 80 units · 2 products · TND 6,520.000** · **Prices are saved with the order.** ·
+  the list.** · **No price** · **1 product has no price** · **Unit price** · **Address 1** · **City** ·
+  **Where this order is delivered.** · **Where this order is delivered. Starts with the client's city.** ·
+  **Street and number.** · **Total on this order · 80 units · 2 products** · **Prices are saved with the order.** ·
   **Sort** · **Newest first · Oldest first · By order status** · **Scroll sideways for more columns.** ·
   **+ 2 more products** · **Delivers to 12 Rue de Marseille, La Marsa** · **No orders match your filters** · "Try a different
   client, delivery status, order status, product or note, or clear the filters."
@@ -413,24 +436,22 @@ Products card footer:
   a version check — say which. The Delivery status keeps today's computation and words, renamed in the interface; the pill and the
   delivery label share the status cell; the client page's pill is read-only. The Order status filter (`order_status`) beside today's
   `status`; the filter bar gains a second select. No new shadcn component (Select, Toast, Badge exist). No history table.
-- **INV-38.** The eleven columns: the client's phone, the order's address/city and source label in the list payload; the saved
-  price snapshot (line prices and the order total as decimal strings, never computed in the UI); **No price** and the partial
-  flag; the Address 1/City fields with the client-city prefill and the migration/backfill for existing orders (the client's city,
-  no address); the pinned + scrolling grid (the costly part: test 1024/1280/1440/1920, 25 rows, long text, the largest money, light
-  and dark; the Select portals above sticky cells; the region has a name, a tab stop and a visible focus); sort `date|status` with
-  the fixed list order; the compact phone card; the order page price and delivery line. Keep the snapshot rule out of the UI.
-- **Both.** The totals, paging, delete dialog and search stay; no stock, unit or sale write from a status; the price snapshot never
-  rewrites existing orders when a product's selling price changes.
+- **INV-39.** The price snapshot: each line's unit price at save, the stored order total and the `prices_saved_at` marker as decimal
+  strings, never computed in the UI; **No price** and the partial flag; the Address 1/City fields with the client-city follow on New
+  (until edited) and no re-prefill on Edit, plus the migration/backfill for existing orders (the client's city, no address); the
+  read-only form total, the band and the order page unit price and delivery line. Keep the snapshot rule out of the UI.
+- **INV-38.** The eleven columns: the client's phone, the order's address/city and source label in the list payload; the pinned +
+  scrolling grid (the costly part: test 1024/1280/1440/1920, 25 rows, long text, the largest money, light and dark; the Select portals
+  above sticky cells; the region has a name, a tab stop and a visible focus); sort `date|status` with the fixed list order; the
+  compact phone card.
+- **All three.** The totals, paging, delete dialog and search stay; no stock, unit or sale write from a status; the price snapshot
+  never rewrites existing orders when a product's selling price changes.
 
-## Remaining design questions for the product-owner / human
+## Design questions settled after the proposal
 
-1. **Does saving an edit that does not touch the products re-take the price snapshot?** (a) Only when products or quantities change
-   **recommended** (editing a note or the address never moves the money) · (b) every Save order re-takes it (literal "at save";
-   a note edit can change an old total). Default: (a).
-2. **Changing the client on Edit order**: does the order's City re-prefill? (a) Yes, only while the city still equals the previous
-   client's city (an untouched prefill) **recommended** · (b) never after creation · (c) always overwrite with the new client's
-   city. Default: (a).
-3. **A partly priced order in the grid**: (a) the amount plus muted **1 product has no price** **recommended** (the total is not
-   read as complete) · (b) the amount only · (c) **No price** for any partial order. Default: (a).
-
-
+1. **Does saving an edit that does not touch the products re-take the price snapshot?** No. Each line keeps the unit price it saved;
+   a line added later takes its price when the order is saved again; a removed line no longer contributes; the total is the sum of the
+   lines still on the order.
+2. **Changing the client on Edit order**: settled 2026-12-02 — the order's City never re-prefills; Edit keeps the saved City and only
+   the owner changes it. On New, the City follows the client's typed City until the owner edits it.
+3. **A partly priced order in the grid**: the amount plus muted **1 product has no price** (the total is not read as complete).

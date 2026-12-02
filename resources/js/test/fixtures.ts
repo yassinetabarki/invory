@@ -100,6 +100,7 @@ export function stockProduct(
     sku: string,
     stock: [Colour, number[]][],
     oneSize = false,
+    sellingPrice: string | null = null,
 ): OrderStockProduct {
     const sizes = oneSize ? sizeLists.one_size.sizes : sizeLists.s_to_xl.sizes;
     const colours = stock.map(([colour, units]) => ({
@@ -119,6 +120,7 @@ export function stockProduct(
             status: 'active',
             deleted: false,
             photo_url: null,
+            selling_price: sellingPrice,
         },
         sizes,
         one_size: oneSize,
@@ -171,11 +173,13 @@ export function formProduct(
     return { ...product, size_list_code };
 }
 
-type LineFigures = Omit<OrderLine, 'size_mode' | 'sizes'>;
+type LineFigures = Omit<OrderLine, 'size_mode' | 'sizes' | 'unit_price'> & {
+    unit_price?: string | null;
+};
 
 /**
  * Completes an order line with its sizes. Any mode but 'by_size' gets one "One size" row equal to the line, so a
- * line built before sizes keeps its meaning.
+ * line built before sizes keeps its meaning. INV-39: a line without a price reads null (No price).
  */
 export function withOneSize(
     line: LineFigures,
@@ -183,6 +187,7 @@ export function withOneSize(
 ): OrderLine {
     return {
         ...line,
+        unit_price: line.unit_price ?? null,
         size_mode,
         sizes: [
             {
@@ -228,6 +233,7 @@ export const sizedJacketLine: OrderLine = {
         deleted: false,
     },
     quantity: 50,
+    unit_price: null,
     to_deliver: 50,
     delivered: 0,
     cancelled: 0,

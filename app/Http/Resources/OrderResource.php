@@ -14,6 +14,8 @@ use Illuminate\Http\Resources\Json\JsonResource;
  * `lines_sum_quantity` aggregate: see {@see OrderBook}. The units are a whole number: PostgreSQL returns the SQL
  * sum as a string, so it is cast here. The stage totals and the status are worked out from the loaded lines (no extra query).
  * `order_status` and `order_status_label` are the hand-set label (INV-32), not the automatic delivery state of `status`.
+ * INV-39: the delivery fields, the saved total and `unpriced_lines` (the loaded lines with no saved price) come straight from the order;
+ * `prices_saved_at` is server-only and never sent.
  *
  * @mixin Order
  */
@@ -29,7 +31,13 @@ final class OrderResource extends JsonResource
             'client' => $this->client,
             'ordered_on' => $this->ordered_on->toDateString(),
             'note' => $this->note,
+            // INV-39: the order's own delivery fields and the saved total (scale 4; null = No price).
+            'delivery_city' => $this->delivery_city,
+            'delivery_address' => $this->delivery_address,
+            'total_price' => $this->total_price,
             'lines' => OrderLineResource::collection($this->lines),
+            // INV-39: the loaded lines with no saved price (the order page's partial note); counted, never queried.
+            'unpriced_lines' => $this->lines->whereNull('unit_price')->count(),
             'units' => (int) $this->lines_sum_quantity,
             // INV-14: the three counts add up to `units`; worked out from the loaded lines, never by the screen.
             'to_deliver' => $this->unitsToDeliver(),

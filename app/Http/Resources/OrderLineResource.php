@@ -13,6 +13,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
  * `OrderLine` in resources/js/types/domain.ts. The line must carry its `product` (soft-deleted ones included) and its `sizes` (each with
  * its `size_label`), and the `is_one_size` count on its product so that `OrderLineSizing` costs no query: see `OrderBook`.
  * `delivered` and `cancelled` are columns; `to_deliver` is worked out from them by the model (INV-14), never by the screen.
+ * INV-39: `unit_price` is the product's selling price at save, scale 4 (null = No price).
  *
  * @mixin OrderLine
  */
@@ -29,6 +30,7 @@ final class OrderLineResource extends JsonResource
             'id' => $this->id,
             'product' => new OrderProductResource($this->product),
             'quantity' => $this->quantity,
+            'unit_price' => $this->unit_price,
             'to_deliver' => $this->to_deliver,
             'delivered' => $this->delivered,
             'cancelled' => $this->cancelled,

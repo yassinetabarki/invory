@@ -48,11 +48,22 @@ it('sends Edit order each line\'s product with its sizes and shelf stock, in lin
         ->and(pageProp($response, 'line_products.0.one_size'))->toBeTrue()
         ->and(pageProp($response, 'line_products.0.sizes.*.label'))->toBe(['One size'])
         ->and(pageProp($response, 'line_products.0.product'))->toHaveKey('photo_url')
+        ->and(pageProp($response, 'line_products.*.product.selling_price'))->toBe(['89.0000', '79.0000'])
         ->and(pageProp($response, 'line_products.1.stock.units'))->toBe(7)
         ->and(pageProp($response, 'line_products.1.stock.colours.*.colour.name'))->toBe(['White', 'Indigo'])
         ->and(pageProp($response, 'order'))->toMatchArray(['id' => $order->id, 'client' => 'Boutique Lina', 'ordered_on' => '2026-10-15', 'units' => 80])
         ->and(pageProp($response, 'order.lines.*.quantity'))->toBe([50, 30])
         ->and(pageProp($response, 'order.lines.*.product.name'))->toBe(['Denim Jacket', 'Denim Jeans 5-pocket']);
+});
+
+it('sends each Edit order line product\'s selling price, null when it has none (INV-39 AC-4)', function () {
+    $order = bookOrder();
+    demoProduct('PRD-JNS-005')->forceFill(['selling_price' => null])->save();
+
+    $response = actingAs($this->user)->get(route('orders.edit', $order))->assertOk();
+
+    expect(pageProp($response, 'line_products.*.product.selling_price'))->toBe(['89.0000', null])
+        ->and(pageProp($response, 'line_products.0.product'))->toHaveKey('selling_price');
 });
 
 it('sends a line counted by size its product\'s own sizes on Edit order (INV-13 AC-4)', function () {

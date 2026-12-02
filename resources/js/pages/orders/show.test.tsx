@@ -69,8 +69,12 @@ const props: OrderShowProps = {
         client: 'Boutique Lina',
         ordered_on: '2026-10-15',
         note: 'Deliver before 30 Oct, in 2 boxes',
+        delivery_city: null,
+        delivery_address: null,
+        total_price: null,
         lines: [line(70, jacket, 50, 5), line(71, jeans, 30, 0, 5)],
         units: 80,
+        unpriced_lines: 0,
         to_deliver: 70,
         delivered: 5,
         cancelled: 5,
@@ -87,7 +91,10 @@ const props: OrderShowProps = {
 /** Renders the page with the tracker landed (or not, or rescued), as the mocked `<Deferred>` reads the page props. */
 function renderShow(showProps: OrderShowProps = props, rescued: string[] = []) {
     setPageProps(
-        { ...showProps },
+        {
+            ...showProps,
+            app: { currency: 'TND', locale: 'en', today: '2026-10-08' },
+        },
         { url: '/orders/7', component: 'orders/show', rescuedProps: rescued },
     );
 
@@ -495,7 +502,7 @@ describe('orders/show page (INV-14)', () => {
         expect(inertiaMock.router.delete).toHaveBeenCalled();
     });
 
-    it('shows who the client is under the summary: source, city, a call link and all her orders (INV-4 AC-7)', () => {
+    it('shows who the client is under the summary: source, a call link and all her orders, without her city (INV-4 AC-7, INV-39 AC-5)', () => {
         renderShow({
             ...props,
             order: { ...props.order, client_details: ref(boutiqueLina) },
@@ -510,9 +517,10 @@ describe('orders/show page (INV-14)', () => {
         expect(
             screen.getByRole('link', { name: 'All orders of Boutique Lina' }),
         ).toHaveAttribute('href', '/clients/2');
+        expect(screen.queryByText('Tunis')).not.toBeInTheDocument();
     });
 
-    it('starts the client line with the city when the client has no source (INV-4 AC-7)', () => {
+    it('starts the client line with the phone when the client has no source, without her city (INV-4 AC-7, INV-39 AC-5)', () => {
         renderShow({
             ...props,
             order: {
@@ -526,8 +534,158 @@ describe('orders/show page (INV-14)', () => {
             name: 'All orders of Ines Mrad',
         }).parentElement;
 
-        expect(line).toHaveTextContent(
-            /^Monastir·20 456 789·All orders of Ines Mrad$/,
+        expect(line).toHaveTextContent(/^20 456 789·All orders of Ines Mrad$/);
+        expect(line).not.toHaveTextContent('Monastir');
+    });
+
+    it('ends the description with the saved total and no partial note when every line is priced (INV-39 AC-5)', () => {
+        renderShow({
+            ...props,
+            order: {
+                ...props.order,
+                total_price: '6520.0000',
+                unpriced_lines: 0,
+                lines: props.order.lines.map((line, index) => ({
+                    ...line,
+                    unit_price: index === 0 ? '89.0000' : '69.0000',
+                })),
+            },
+        });
+
+        expect(screen.getByText(/^Ordered 15 Oct 2026/)).toHaveTextContent(
+            /TND\s6,520\.000$/,
         );
+        expect(
+            screen.queryByText(/product has no price/),
+        ).not.toBeInTheDocument();
+    });
+
+    it.each([1, 2] as const)(
+        'shows the muted partial note for %i unpriced line(s) (INV-39 AC-5)',
+        (unpriced) => {
+            renderShow({
+                ...props,
+                order: {
+                    ...props.order,
+                    total_price: '6520.0000',
+                    unpriced_lines: unpriced,
+                    lines: props.order.lines.map((line, index) => ({
+                        ...line,
+                        unit_price:
+                            unpriced === 2 || index === 1 ? null : '89.0000',
+                    })),
+                },
+            });
+
+            const note = screen.getByText(
+                unpriced === 1
+                    ? '1 product has no price.'
+                    : '2 products have no price.',
+            );
+
+            expect(note).toHaveClass('text-muted-foreground');
+            expect(screen.getByText(/^Ordered 15 Oct 2026/)).toHaveTextContent(
+                /TND\s6,520\.000$/,
+            );
+        },
+    );
+
+    it('shows No price for an all-unpriced order, with no partial note (INV-39 AC-5)', () => {
+        renderShow({
+            ...props,
+            order: {
+                ...props.order,
+                total_price: null,
+                unpriced_lines: 2,
+                lines: props.order.lines.map((line) => ({
+                    ...line,
+                    unit_price: null,
+                })),
+            },
+        });
+
+        expect(screen.getByText(/^Ordered 15 Oct 2026/)).toHaveTextContent(
+            /No price$/,
+        );
+        expect(
+            screen.queryByText(/product has no price/),
+        ).not.toBeInTheDocument();
+        const amount = card('Denim Jacket').getByText('No price');
+
+        expect(amount).toBeVisible();
+        expect(amount.parentElement).toHaveTextContent('Unit price No price');
+    });
+
+    it('shows each saved line price in its product card header (INV-39 AC-5)', () => {
+        renderShow({
+            ...props,
+            order: {
+                ...props.order,
+                total_price: '6520.0000',
+                lines: props.order.lines.map((line, index) => ({
+                    ...line,
+                    unit_price: index === 0 ? '89.0000' : '69.0000',
+                })),
+            },
+        });
+
+        const jacketPrice = card('Denim Jacket').getByText('TND 89.000');
+        const jeansPrice = card('Denim Jeans 5-pocket').getByText('TND 69.000');
+
+        expect(jacketPrice).toBeVisible();
+        expect(jacketPrice.parentElement).toHaveTextContent(
+            'Unit price TND 89.000',
+        );
+        expect(jeansPrice).toBeVisible();
+        expect(jeansPrice.parentElement).toHaveTextContent(
+            'Unit price TND 69.000',
+        );
+        expect(
+            screen.getByRole('heading', { level: 2, name: 'Order tracker' }),
+        ).toBeInTheDocument();
+    });
+
+    it.each([
+        [
+            'both',
+            'Tunis',
+            '12 Rue de Marseille',
+            'Deliver to Tunis · 12 Rue de Marseille',
+            true,
+        ],
+        ['city only', 'Tunis', null, 'Deliver to Tunis', false],
+        [
+            'address only',
+            null,
+            '12 Rue de Marseille',
+            'Deliver to 12 Rue de Marseille',
+            false,
+        ],
+    ] as const)(
+        'shows Deliver to %s from the order, with no dangling dot (INV-39 AC-5)',
+        (_case, city, address, expected, both) => {
+            renderShow({
+                ...props,
+                order: {
+                    ...props.order,
+                    delivery_city: city,
+                    delivery_address: address,
+                },
+            });
+
+            const line = screen.getByText('Deliver to').closest('p');
+
+            expect(line).toHaveTextContent(expected);
+
+            if (!both) {
+                expect(line).not.toHaveTextContent('·');
+            }
+        },
+    );
+
+    it('omits Deliver to when the order has neither city nor address (INV-39 AC-5)', () => {
+        renderShow();
+
+        expect(screen.queryByText('Deliver to')).not.toBeInTheDocument();
     });
 });

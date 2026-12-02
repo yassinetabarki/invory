@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useAppSettings } from '@/hooks/use-app-settings';
 import { useIsMobile } from '@/hooks/use-mobile';
-import { formatCount } from '@/lib/format';
+import { formatCount, formatMoney } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { show } from '@/routes/products';
 import type { TrackerCounts, TrackerLine, TrackerRow } from '@/types/domain';
@@ -42,6 +42,8 @@ export function deliverableUnits(line: TrackerLine): number {
 
 type OrderProductCardProps = {
     line: TrackerLine;
+    /** INV-39: the saved unit price of this line; null = No price. Without it (a card outside the order page), no price shows. */
+    unitPrice?: string | null;
     onOpen: (line: TrackerLine, mode: UnitsMode) => void;
 };
 
@@ -50,8 +52,12 @@ type OrderProductCardProps = {
  * To deliver, Delivered, Cancelled, Total and On the shelf now, and the buttons Mark delivered, Cancel units and "⋯". A button that can't
  * be pressed stays reachable and says why beside it. Every number is the server's; the screen only formats.
  */
-export function OrderProductCard({ line, onOpen }: OrderProductCardProps) {
-    const { locale } = useAppSettings();
+export function OrderProductCard({
+    line,
+    unitPrice,
+    onOpen,
+}: OrderProductCardProps) {
+    const { currency, locale } = useAppSettings();
     const mobile = useIsMobile();
     const id = useId();
     const name = line.product.name;
@@ -288,6 +294,16 @@ export function OrderProductCard({ line, onOpen }: OrderProductCardProps) {
                 <span className="text-sm text-muted-foreground">
                     {formatUnits(line.total, locale)}
                 </span>
+                {unitPrice !== undefined && (
+                    <span className="text-sm font-medium tabular-nums">
+                        <span className="sr-only">Unit price </span>
+                        <span>
+                            {unitPrice === null
+                                ? 'No price'
+                                : formatMoney(unitPrice, { currency, locale })}
+                        </span>
+                    </span>
+                )}
                 <ProgressStatus
                     status={line.status}
                     label={line.status_label}

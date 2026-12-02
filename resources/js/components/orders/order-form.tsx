@@ -26,6 +26,7 @@ import {
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
 import { useAppSettings } from '@/hooks/use-app-settings';
+import { formatMoney } from '@/lib/format';
 import type {
     ClientSource,
     ClientSummary,
@@ -72,6 +73,9 @@ function toFormState(
             ordered_on: today,
             // INV-32: a new order starts "Confirmé"; the field has no empty item, so it can never be cleared.
             order_status: 'confirme',
+            // INV-39: the order starts with the client's city; Address 1 is empty.
+            delivery_city: preset?.city ?? '',
+            delivery_address: '',
             note: '',
             lines: [],
         };
@@ -82,6 +86,8 @@ function toFormState(
         client_id: order.client_id ?? '',
         ordered_on: order.ordered_on,
         order_status: order.order_status,
+        delivery_city: order.delivery_city ?? '',
+        delivery_address: order.delivery_address ?? '',
         note: order.note ?? '',
         lines: order.lines.flatMap((line) => {
             const product = lineProducts.find(
@@ -112,6 +118,7 @@ function toFormState(
 
             return [
                 newOrderLine(product, {
+                    unitPrice: line.unit_price,
                     units,
                     floors,
                     heldColours: [...held.values()],
@@ -141,13 +148,15 @@ export function OrderForm({
     const uid = useId();
     const { today } = usePage().props.app;
     const formRef = useRef<HTMLFormElement>(null);
-    const { locale } = useAppSettings();
+    const { currency, locale } = useAppSettings();
     // Only seeds the form; computed once so the lines keep their keys.
     const [initial] = useState(() =>
         toFormState(order, today, clientPreset, lineProducts),
     );
     const form = useForm<OrderFormState>(initial);
     const [saveFailed, setSaveFailed] = useState(false);
+    // INV-39: New follows the client's city until the owner edits City; Edit never re-prefills it.
+    const [cityTouched, setCityTouched] = useState(order !== undefined);
     const { errors, processing } = form;
     const client = form.data.client;
     const clientErrors = {
@@ -223,6 +232,184 @@ export function OrderForm({
         });
     }
 
+    // INV-39: the client found by phone or by name starts the City, until the owner edits it.
+    function handleClientFound(found: ClientSummary) {
+        if (order || cityTouched) {
+            return;
+        }
+
+        form.setData('delivery_city', found.city);
+    }
+
+    // INV-39: a new client's own City, typed in the Client card, starts the order's City until the owner edits it.
+    function handleClientCityChange(city: string) {
+        if (order || cityTouched) {
+            return;
+        }
+
+        form.setData('delivery_city', city);
+    }
+
+    const orderDateField = (
+        <FormField
+            id={`${uid}-ordered-on`}
+            label="Order date"
+            error={errors.ordered_on}
+        >
+            {(control) => (
+                <Input
+                    {...control}
+                    type="date"
+                    max={today}
+                    value={form.data.ordered_on}
+                    className="max-md:h-11"
+                    onChange={(event) =>
+                        form.setData('ordered_on', event.target.value)
+                    }
+                />
+            )}
+        </FormField>
+    );
+
+    const orderStatusField = (
+        <FormField
+            id={`${uid}-order-status`}
+            label="Order status"
+            error={errors.order_status}
+        >
+            {(control) => (
+                <Select
+                    value={form.data.order_status}
+                    onValueChange={(value) =>
+                        form.setData('order_status', value as OrderStatus)
+                    }
+                >
+                    <SelectTrigger
+                        {...control}
+                        aria-required="true"
+                        className="w-full max-md:h-11"
+                    >
+                        <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                        {orderStatuses.map((option) => (
+                            <SelectItem key={option.value} value={option.value}>
+                                {option.label}
+                            </SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
+            )}
+        </FormField>
+    );
+
+    const totalPriceField = order ? (
+        <FormField
+            id={`${uid}-total-price`}
+            label="Total price"
+            hint="From the products' selling prices when the order was saved."
+        >
+            {(control) => (
+                <Input
+                    {...control}
+                    readOnly
+                    aria-readonly="true"
+                    value={
+                        order.total_price === null
+                            ? 'No price'
+                            : formatMoney(order.total_price, {
+                                  currency,
+                                  locale,
+                              })
+                    }
+                    className="bg-muted tabular-nums max-md:h-11"
+                />
+            )}
+        </FormField>
+    ) : null;
+
+    const cityListId = `${uid}-delivery-cities`;
+    const cityField = (
+        <FormField
+            id={`${uid}-delivery-city`}
+            label="City"
+            optional
+            hint={
+                order
+                    ? 'Where this order is delivered.'
+                    : "Where this order is delivered. Starts with the client's city."
+            }
+            error={errors.delivery_city}
+        >
+            {(control) => (
+                <>
+                    <Input
+                        {...control}
+                        type="text"
+                        maxLength={60}
+                        autoComplete="off"
+                        list={
+                            cities && cities.length > 0 ? cityListId : undefined
+                        }
+                        value={form.data.delivery_city}
+                        className="max-md:h-11"
+                        onChange={(event) => {
+                            setCityTouched(true);
+                            form.setData('delivery_city', event.target.value);
+                        }}
+                    />
+                    {cities && cities.length > 0 && (
+                        <datalist id={cityListId}>
+                            {cities.map((city) => (
+                                <option key={city} value={city} />
+                            ))}
+                        </datalist>
+                    )}
+                </>
+            )}
+        </FormField>
+    );
+
+    const addressField = (
+        <FormField
+            id={`${uid}-delivery-address`}
+            label="Address 1"
+            optional
+            hint="Street and number."
+            error={errors.delivery_address}
+        >
+            {(control) => (
+                <Input
+                    {...control}
+                    type="text"
+                    maxLength={200}
+                    autoComplete="off"
+                    value={form.data.delivery_address}
+                    className="max-md:h-11"
+                    onChange={(event) =>
+                        form.setData('delivery_address', event.target.value)
+                    }
+                />
+            )}
+        </FormField>
+    );
+
+    const noteField = (
+        <FormField id={`${uid}-note`} label="Note" optional error={errors.note}>
+            {(control) => (
+                <Textarea
+                    {...control}
+                    rows={3}
+                    value={form.data.note}
+                    placeholder="Delivery date, packing, anything the client asked for"
+                    onChange={(event) =>
+                        form.setData('note', event.target.value)
+                    }
+                />
+            )}
+        </FormField>
+    );
+
     const details = (
         <section
             aria-labelledby={`${uid}-details`}
@@ -231,91 +418,37 @@ export function OrderForm({
             <h2 id={`${uid}-details`} className="text-base font-bold">
                 Details
             </h2>
-            <div className="grid gap-4 sm:grid-cols-[2fr_1fr]">
-                {!client && order && (
-                    <EditClientField
-                        id={`${uid}-client`}
-                        clientId={form.data.client_id ?? ''}
-                        clientName={order.client}
-                        onChange={(chosen) =>
-                            form.setData('client_id', chosen.id)
-                        }
-                        error={errors.client_id}
-                        cities={cities ? [...cities] : undefined}
-                        sources={clientSources}
-                    />
+            <div className="flex flex-col gap-4">
+                <div className="grid gap-4 sm:grid-cols-[2fr_1fr]">
+                    {!client && order && (
+                        <div className="min-w-0">
+                            <EditClientField
+                                id={`${uid}-client`}
+                                clientId={form.data.client_id ?? ''}
+                                clientName={order.client}
+                                onChange={(chosen) =>
+                                    form.setData('client_id', chosen.id)
+                                }
+                                error={errors.client_id}
+                                cities={cities ? [...cities] : undefined}
+                                sources={clientSources}
+                            />
+                        </div>
+                    )}
+                    {orderDateField}
+                    {!order && orderStatusField}
+                </div>
+                {order && (
+                    <div className="grid gap-4 sm:grid-cols-2">
+                        {orderStatusField}
+                        {totalPriceField}
+                    </div>
                 )}
-                <FormField
-                    id={`${uid}-ordered-on`}
-                    label="Order date"
-                    error={errors.ordered_on}
-                >
-                    {(control) => (
-                        <Input
-                            {...control}
-                            type="date"
-                            max={today}
-                            value={form.data.ordered_on}
-                            onChange={(event) =>
-                                form.setData('ordered_on', event.target.value)
-                            }
-                        />
-                    )}
-                </FormField>
-                <FormField
-                    id={`${uid}-order-status`}
-                    label="Order status"
-                    error={errors.order_status}
-                >
-                    {(control) => (
-                        <Select
-                            value={form.data.order_status}
-                            onValueChange={(value) =>
-                                form.setData(
-                                    'order_status',
-                                    value as OrderStatus,
-                                )
-                            }
-                        >
-                            <SelectTrigger
-                                {...control}
-                                aria-required="true"
-                                className="w-full max-md:h-11"
-                            >
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {orderStatuses.map((option) => (
-                                    <SelectItem
-                                        key={option.value}
-                                        value={option.value}
-                                    >
-                                        {option.label}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                    )}
-                </FormField>
-                <FormField
-                    id={`${uid}-note`}
-                    label="Note"
-                    optional
-                    error={errors.note}
-                    className="sm:col-span-2"
-                >
-                    {(control) => (
-                        <Textarea
-                            {...control}
-                            rows={3}
-                            value={form.data.note}
-                            placeholder="Delivery date, packing, anything the client asked for"
-                            onChange={(event) =>
-                                form.setData('note', event.target.value)
-                            }
-                        />
-                    )}
-                </FormField>
+                <div className="grid gap-4 sm:grid-cols-2">
+                    {cityField}
+                    {addressField}
+                </div>
+                {noteField}
             </div>
         </section>
     );
@@ -347,6 +480,8 @@ export function OrderForm({
                         cities={cities ?? []}
                         sources={clientSources}
                         preset={clientPreset}
+                        onClientFound={handleClientFound}
+                        onClientCityChange={handleClientCityChange}
                     />
                     {lines}
                     {details}

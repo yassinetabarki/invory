@@ -2,8 +2,13 @@
 
 declare(strict_types=1);
 
+use App\Actions\Products\SyncProductColours;
+use App\Models\Colour;
 use App\Models\Order;
+use App\Models\Product;
+use App\Models\ProductSizeStock;
 use App\Models\User;
+use App\Services\Workshops\CurrentWorkshop;
 use Database\Seeders\DemoCatalogSeeder;
 use Illuminate\Support\Facades\DB;
 use Tests\Browser\Support\GoldenPathStep;
@@ -109,6 +114,19 @@ it('records an order through Search products and the colour grid, then finds it 
     $this->seed(DemoCatalogSeeder::class);
     $user = User::factory()->create();
 
+    // INV-39: the card's example, set on the demo products only; the seeder stays untouched. The finished-stock rows of
+    // the old colour go before its product-colour link, so the product has one colour (Indigo) and no orphan stock.
+    CurrentWorkshop::run($user->workshop_id, function (): void {
+        $indigo = Colour::query()->where('name', 'Indigo')->firstOrFail();
+
+        foreach (['PRD-JKT-001' => '89.0000', 'PRD-JNS-005' => '69.0000'] as $sku => $price) {
+            $product = Product::query()->where('sku', $sku)->firstOrFail();
+            $product->update(['selling_price' => $price]);
+            ProductSizeStock::query()->where('product_id', $product->id)->delete();
+            app(SyncProductColours::class)->handle($product, [$indigo->id]);
+        }
+    });
+
     $page = visit('/login');
     $browser = $page->page();
 
@@ -141,6 +159,10 @@ it('records an order through Search products and the colour grid, then finds it 
         $page->assertSee("New client. 71 234 567 isn't one of your clients yet.");
         $browser->getByLabel('Name', true)->fill('Boutique Lina');
         $browser->getByLabel('City', true)->fill('Tunis');
+        // INV-39: the client's source is the card example's Instagram.
+        $browser->getByRole('region', ['name' => 'Client', 'exact' => true])
+            ->getByRole('button', ['name' => 'Instagram', 'exact' => true])
+            ->click();
 
         $page->assertSee('No products on this order yet');
     }, $page);
@@ -153,14 +175,14 @@ it('records an order through Search products and the colour grid, then finds it 
 
         $page->assertSee('On this order · 1 product');
 
-        // INV-13, AC-2: a field per colour and size, the demo shelf empty, White S 10 · M 20 · L 15 · XL 5.
+        // INV-13, AC-2: a field per colour and size, the demo shelf empty, Indigo S 10 · M 20 · L 15 · XL 5.
         $grid = $browser->getByRole('table', ['name' => 'Quantity per colour and size · Denim Jacket', 'exact' => true]);
         expect($grid->getByRole('columnheader')->allTextContents())->toBe(['Colour', 'XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL', 'Total']);
-        expect($grid->getByRole('rowheader', ['name' => 'White', 'exact' => true])->isVisible())->toBeTrue();
+        expect($grid->getByRole('rowheader', ['name' => 'Indigo', 'exact' => true])->isVisible())->toBeTrue();
         expect($grid->getByText('Out of stock', true)->count())->toBe(7);
 
         foreach (['S' => '10', 'M' => '20', 'L' => '15', 'XL' => '5'] as $size => $units) {
-            $grid->getByLabel("White {$size}", true)->fill($units);
+            $grid->getByLabel("Indigo {$size}", true)->fill($units);
         }
 
         $page->assertSee('Total 50 units');
@@ -174,7 +196,7 @@ it('records an order through Search products and the colour grid, then finds it 
         $grid = $browser->getByRole('table', ['name' => 'Quantity per colour and size · Denim Jeans 5-pocket', 'exact' => true]);
 
         foreach (['S' => '5', 'M' => '10', 'L' => '10', 'XL' => '5'] as $size => $units) {
-            $grid->getByLabel("White {$size}", true)->fill($units);
+            $grid->getByLabel("Indigo {$size}", true)->fill($units);
         }
 
         $page->assertSee('Total 30 units')
@@ -182,7 +204,11 @@ it('records an order through Search products and the colour grid, then finds it 
             ->assertSee('Total on this order · 80 units · 2 products');
     }, $page);
 
-    GoldenPathStep::run('new order: the note, then Save order', function () use ($page, $browser) {
+    GoldenPathStep::run('new order: the delivery fields, the note, then Save order', function () use ($page, $browser) {
+        // INV-39: City and Address 1 live in Details; the client's own City is the Client card's exact "City" field.
+        $details = $browser->getByRole('region', ['name' => 'Details', 'exact' => true]);
+        $details->getByLabel('City (optional)', true)->fill('Tunis');
+        $details->getByLabel('Address 1 (optional)', true)->fill('12 Rue de Marseille');
         $browser->getByLabel('Note (optional)', true)->fill('Deliver before 30 Oct, in 2 boxes');
         $browser->getByRole('button', ['name' => 'Save order', 'exact' => true])->click();
 
@@ -192,8 +218,11 @@ it('records an order through Search products and the colour grid, then finds it 
 
     GoldenPathStep::run('order page: the tracker and the two product cards at nothing delivered', function () use ($page) {
         // INV-14, AC-1: the deferred tracker lands at 0 of 80; its four tiles and the two cards hold the server's figures.
+        // INV-39: the description ends with the saved total, and the order's own delivery line follows the client line.
         $page->assertSee('Ordered ')
             ->assertSee('2 products · 80 units')
+            ->assertSee("TND\u{00A0}6,520.000")
+            ->assertSee('Deliver to Tunis · 12 Rue de Marseille')
             ->assertSee('0 of 80 units delivered');
 
         // The tiles are read as one innerText each: their label and figure are two elements with no whitespace between them in the DOM.
@@ -204,7 +233,26 @@ it('records an order through Search products and the colour grid, then finds it 
         JS, 'To deliver 80 units | Delivered 0 units | Cancelled 0 units | Total 80 units ordered');
 
         $page->assertSee('0 of 50 delivered')
-            ->assertSee('0 of 30 delivered');
+            ->assertSee('0 of 30 delivered')
+            ->assertSee("TND\u{00A0}89.000")
+            ->assertSee("TND\u{00A0}69.000");
+
+        // INV-39, AC-5: the client line keeps the source and the phone but not the client's own city; the order's own
+        // Tunis is in the separate Deliver to line, so this check is scoped to the client line.
+        $page->assertScript(<<<'JS'
+        (() => {
+            const link = Array.from(document.querySelectorAll('a'))
+                .find((a) => a.textContent.trim() === 'All orders of Boutique Lina');
+            const line = link?.parentElement;
+            if (!line) {
+                return 'no client line';
+            }
+
+            const text = line.innerText.replace(/\s+/g, ' ').trim();
+
+            return !text.includes('Tunis') && text.includes('Instagram') && text.includes('71 234 567') ? 'ok' : text;
+        })()
+        JS, 'ok');
     }, $page);
 
     GoldenPathStep::run('orders list: the new order is the first row', function () use ($page) {
@@ -228,7 +276,7 @@ it('records an order through Search products and the colour grid, then finds it 
 
             return `${name} || ${note} || ${figures.join(' | ')}`;
         })()
-        JS, 'Boutique Lina || Deliver before 30 Oct, in 2 boxes || 50 × Denim Jacket (White S 10 · M 20 · L 15 · XL 5) 30 × Denim Jeans 5-pocket (White S 5 · M 10 · L 10 · XL 5) | 80 | 80 | 0 | Confirmé');
+        JS, 'Boutique Lina || Deliver before 30 Oct, in 2 boxes || 50 × Denim Jacket (Indigo S 10 · M 20 · L 15 · XL 5) 30 × Denim Jeans 5-pocket (Indigo S 5 · M 10 · L 10 · XL 5) | 80 | 80 | 0 | Confirmé');
     }, $page);
 
     GoldenPathStep::run('orders list: the filter bar at 1024 px, two rows', function () use ($page) {

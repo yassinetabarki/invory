@@ -30,6 +30,10 @@ export default function OrdersShow({ order, tracker }: OrderShowProps) {
     const openedLine = opened
         ? tracker?.lines.find((line) => line.id === opened.lineId)
         : undefined;
+    // INV-39: the tracker's line carries the units; the order's line carries its saved unit price.
+    const unitPrices = new Map(
+        order.lines.map((line) => [line.id, line.unit_price]),
+    );
 
     function rememberTrigger() {
         triggerRef.current =
@@ -99,6 +103,9 @@ export default function OrdersShow({ order, tracker }: OrderShowProps) {
                                     <OrderProductCard
                                         key={line.id}
                                         line={line}
+                                        unitPrice={
+                                            unitPrices.get(line.id) ?? null
+                                        }
                                         onOpen={openUnits}
                                     />
                                 ))}

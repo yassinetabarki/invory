@@ -5,6 +5,30 @@
 > **Phases & Goals:** [ROADMAP.md](ROADMAP.md) · **Progress:** [STATUS.md](STATUS.md)
 
 > [!history] Last Cleaned: 2026-11-09
+> - **INV-39 Done** (accepted by the human 2026-12-02 after the click-through; code a `3fd791b`, b `5bc2087`, c `78746e8`,
+>   d `69e95b6`, e `e093725`, fix `7288f51`; UI card `3d170f6`; all on `main`, not pushed). The order holds its own **City** and
+>   **Address 1** (New follows the client's City until edited; Edit keeps the saved one) and the price snapshot (each line's unit price at
+>   save, the stored total, `prices_saved_at`, the old-order and saved-null rules). The form shows the saved/current prices and the
+>   read-only **Total price**; the order page shows the total or **No price**, the partial **1 product has no price.** / **N products have
+>   no price.**, each card's **Unit price** and **Deliver to**. The b step's stale-marker race was fixed under the lock with a regression
+>   test; the seven UX findings were closed in `7288f51`. It changes no stock, unit, sale, note or tracker. Gates green: `composer test`
+>   3,486 (3,377 passed, 109 skipped, 31,494 assertions), Vitest 1,720, `npm run check` 426/419, `npm run types:check` 0, build,
+>   `composer test:browser` 8/8 (238 assertions), PostgreSQL 3,446/3,446 at a and 3,486/3,486 final. It left the open list.
+>   **Next: `INV-38`, then `INV-27`, `INV-9`, `INV-7`.** Next free ID is **INV-40**.
+> - **INV-38 split and approved** (2026-12-01, human): the old card is split into **`INV-39` · Order delivery and prices** (new,
+>   `Ready`, M) first, then **`INV-38` · The wider Orders grid** (trimmed, `Ready`, M). The order is **INV-39 → INV-38 → INV-27 →
+>   INV-9 → INV-7**; next free ID is **INV-40**. The human approved both cards and the length errors **City must be 60 characters or
+>   fewer.** / **Address 1 must be 200 characters or fewer.** on 2026-12-01. The browser/price tests set the card's example (Indigo,
+>   TND 89/69, TND 6,520, Instagram) and the demo catalogue is untouched. The UI card amendments (line prices, **No price**, **1 product
+>   has no price.**, **N products have no price.**, **Prices are saved with the order.**, City 60/Address 200) are approved 2026-12-01.
+> - **INV-32 Done** (accepted by the human 2026-12-01 after the click-through; no click-through defects reported; code a `d73039a`,
+>   b `a1611ec`, c `8b404fc`, d `7c637b0`, e `a6f3ba9`, f `54593a2`, g `d188af6`, h `9b4c910`, fix `988c166`; docs `e7ca536`; all on
+>   `main`, not pushed). The thirteen fixed French labels are the hand-set **Order status** (Confirmé by default); the Orders list has
+>   the neutral pill/picker and the **Delivery** + **Order status** filters; Edit order and New order have the field; the order and
+>   client pages show it read-only. It is a label only: no stock, unit, sale or tracker write, no block on Edit/Delete/Mark
+>   delivered/Cancel units; any member; no history. The acceptance fix round closed the designer's S1–S4 (filter wrap, visible labels,
+>   accent type-ahead, dialog role). The 375 px sheet, dark mode and 320 px were checked in the click-through. **The client page's
+>   Delivery filter label stays for a later copy pass.** It left the open list. **Next: `INV-39`, then `INV-38`, `INV-27`, `INV-9`, `INV-7`.**
 > - **INV-32 and INV-38 approved** (2026-11-30): the human approved both development cards and the old-order price rule — orders
 >   recorded before INV-38 show **No price** until saved again; that save takes the products' prices at that moment. Both cards are
 >   `Ready`, on the approved [UI card](stories/INV-32-orders-grid-ui.md); the order stays **INV-32 → INV-38 → INV-27 → INV-9 →
@@ -13,12 +37,12 @@
 >   today's New order page: the client's phone first (new-client note), Search products, both colour × size grids (50 + 30 = 80 units),
 >   save, the order page's tracker at 0 of 80, and the first Orders row (80 to deliver, 0 delivered, Not started). Test-only: one file,
 >   no app, copy, seed or CI change. The old cutting half is not recreated (INV-14 removed it; Start batch is covered on Progress). It
->   left the open list. **Next: `INV-32`, then `INV-27`, `INV-9`, `INV-7`.**
+>   left the open list. **Next: `INV-39`, then `INV-38`, `INV-27`, `INV-9`, `INV-7`.**
 > - **INV-20 Done** (accepted by the human 2026-11-30 without a click-through; code `300f08f`, docs `43e3e00`; both on `main` and
 >   pushed). pnpm 12.16.1 is the only package manager and `pnpm-lock.yaml` the only lock file (`package-lock.json` deleted); every
 >   install (`composer setup`, `composer ci:check`, the CI jobs, the README, `docs/SETUP.md`) uses `pnpm install --frozen-lockfile`,
 >   and a stray `npm install` is refused. ADR-0033 records it; TECH-DEBT shows it done and INV-33 part (c) closed. CI proof comes with
->   the next push. It left the open list. **Next: `INV-32`, then `INV-27`, `INV-9`, `INV-7`.**
+>   the next push. It left the open list. **Next: `INV-39`, then `INV-38`, `INV-27`, `INV-9`, `INV-7`.**
 > - **D-41 (2026-11-21, human):** order change. The tech-lead's tech items go first: **`INV-20`** (one package manager, pnpm only; card
 >   [INV-20](stories/INV-20-one-package-manager-one-lock-file.md), Technical work approved 2026-11-21, `Planned`; done 2026-11-30, see
 >   the note above), then **`INV-19`**
@@ -179,13 +203,14 @@
 - **Size:** `S` ($\le 1$ day agent work) · `M` · `L` *(needs split)*
 - **Card:** Full story cards (story, AC with examples, visual scope, out of scope, questions) live in `docs/stories/<id>-<slug>.md`. This backlog displays the short version.
 - **IDs & History:**
-  - Everything new since **2026-10-24 (D-20, D-21)** is numbered **INV-n** (including technical items without UI cards). Next free ID: **INV-39** (`INV-33` and `INV-36` are confirmed, see below).
+  - Everything new since **2026-10-24 (D-20, D-21)** is numbered **INV-n** (including technical items without UI cards). Next free ID: **INV-40** (`INV-33` and `INV-36` are confirmed, see below).
   - `INV-37`: Scan page polish from the INV-34 reviews (see Item Details). Added 2026-11-20 (D-39); `Idea`.
   - `INV-36`: tech-debt item proposed by the tech-lead with the INV-34 delivery (2026-11-20), confirmed by the product-owner and the human (D-39): a move posted while a page's deferred read is still loading can lose the flash that carries its result card or toast. See [TECH-DEBT.md](TECH-DEBT.md).
   - `INV-35`: More detail in the Scan page's scan log / history. Asked for by the human on 2026-11-17 as a separate card after `INV-34`; `Idea`, no card yet.
   - `INV-34`: Fast scanning on by default (the Scan page's switch **Move units as soon as I scan** starts On and also covers tickets and camera links). Added 2026-11-17; development card `Ready` 2026-11-19 (D-38); Technical work approved 2026-11-19; **`Done` 2026-11-20 (`335c49f`, docs `03058c3`)**, after two fix rounds (D-39, D-40).
-  - `INV-38`: Wider Orders grid, split from `INV-32` on 2026-11-30: the eleven columns, the per-order City and Address 1, the snapshotted Total price, the client's phone and source, Product and variant, Quantity and the compact phone card. Shares [INV-32's UI card](stories/INV-32-orders-grid-ui.md) (`Approved`, 2026-11-30); development card `Ready` ([INV-38-wider-orders-grid.md](stories/INV-38-wider-orders-grid.md)); `Ready`; built after `INV-32`.
-  - `INV-32`: Order status (the 13 labels, default Confirmé, grid/Edit order/header/filter) and the shared Orders-grid UI; the wider grid is `INV-38`. Added 2026-11-15; UI card `Approved` 2026-11-30 ([INV-32-orders-grid-ui.md](stories/INV-32-orders-grid-ui.md)); development card `Ready` ([INV-32-order-status.md](stories/INV-32-order-status.md)); `Ready`.
+  - `INV-39`: Order delivery and prices, the first half of the old `INV-38` (split 2026-12-01): the per-order City/Address, the price snapshot, the form prices and the order page price/**Deliver to**. Shares [INV-32's UI card](stories/INV-32-orders-grid-ui.md) (`Approved`, amended 2026-12-02); development card `Done` ([INV-39-order-delivery-and-prices.md](stories/INV-39-order-delivery-and-prices.md)); **`Done` 2026-12-02 (a `3fd791b`, b `5bc2087`, c `78746e8`, d `69e95b6`, e `e093725`, fix `7288f51`; UI card `3d170f6`; accepted after the click-through; the b stale-marker race and the seven UX findings closed)**; it left the open list.
+  - `INV-38`: Wider Orders grid, the second half (trimmed 2026-12-01): the eleven columns, pinned scroll, Date/Status sorting, phone card, states and browser; the City/Address/Total price data from `INV-39` and the status pill/filters from `INV-32`. Shares [INV-32's UI card](stories/INV-32-orders-grid-ui.md) (`Approved`, amended 2026-12-02); development card `Ready` ([INV-38-wider-orders-grid.md](stories/INV-38-wider-orders-grid.md)); `Ready`; built after `INV-39` (done 2026-12-02).
+  - `INV-32`: Order status (the 13 labels, default Confirmé, grid/Edit order/header/filter) and the shared Orders-grid UI; the wider grid is `INV-38`. Added 2026-11-15; UI card `Approved` 2026-11-30 ([INV-32-orders-grid-ui.md](stories/INV-32-orders-grid-ui.md)); **`Done` 2026-12-01 (a `d73039a`, b `a1611ec`, c `8b404fc`, d `7c637b0`, e `a6f3ba9`, f `54593a2`, g `d188af6`, h `9b4c910`, fix `988c166`; docs `e7ca536`)**; it left the open list.
   - `INV-33`: minor tech-debt clean-up proposed by the tech-lead with the INV-17 delivery (2026-11-15): the fast-scan post repeats
     the confirm's post because the confirm's post has no flash callback or `recent` error kind; a fast-mode confirm's extra line is
     appended to `note` instead of its own prop; two lock files both had to change for one package (INV-20). Confirmed by the
@@ -239,7 +264,7 @@
 13. **INV-31** (Every move joins its start's batch) — `#done` *(Accepted 2026-11-14, `88ad89a` · `0cc198a` · `2a7da95` · `eb40a9f`; PostgreSQL parity run and dev-database migration still owed)*
 14. **INV-17** (Per-unit QR codes) — `#done` *(Accepted 2026-11-16, `7faa6bb` · `aff6d03`; PostgreSQL parity run green, dev-database migrated)*
 15. **INV-34** (Fast scanning on by default) — `#done` *(Accepted 2026-11-20, `335c49f`, docs `03058c3`; the red `types:check` was fixed by INV-20, 2026-11-30)*
-16. **Next Sequence (D-41, split 2026-11-30):** `INV-32` *(Order status; development card Ready)* ➔ `INV-38` *(The wider Orders grid; development card Ready, same UI card)* ➔ `INV-27` *(Live production screen)* ➔ `INV-9` ➔ `INV-7`
+16. **Next Sequence (D-41, split 2026-12-01):** `INV-38` *(The wider Orders grid; Ready, trimmed)* ➔ `INV-27` *(Live production screen)* ➔ `INV-9` ➔ `INV-7` (`INV-39` done 2026-12-02)
 8. **Card Structure:** Each feature receives a UI card first (`INV-n-<slug>-ui.md`), followed by a development card (`INV-n-<slug>.md`).
 9. **Shared UI Cards:** `INV-2`, `INV-8`, and `INV-9` share the same UI card but are accepted individually; so do `INV-5` and `INV-15`.
 10. **Phase 7 Tech Allowance:** `F-43` · `F-46` · `F-52` · `F-53`
@@ -248,8 +273,7 @@
 
 | ID         | What it brings                                               | Type    | Status                        | Priority / Size    |
 | ---------- | ------------------------------------------------------------ | ------- | ----------------------------- | ------------------ |
-| **INV-32** | Order status (13 labels); the wider grid is INV-38           | Feature | `Ready` 2026-11-30            | Should / M–L       |
-| **INV-38** | Wider Orders grid: 11 columns, address, price, phone         | Feature | `Ready` 2026-11-30            | Should / M–L       |
+| **INV-38** | Wider Orders grid: 11 columns, sorting, phone card           | Feature | `Ready` 2026-12-01            | Should / M         |
 | **INV-37** | Scan page polish from the INV-34 reviews (place proposed)    | Feature | `Idea`                        | Could / S          |
 | **INV-27** | Live production screen: a TV board of batches and new orders | Feature | `UI approved` 2026-11-12      | Should / M–L       |
 | **INV-9**  | Print barcode labels                                         | Feature | `Ready`                       | Must / M           |
@@ -266,7 +290,7 @@
 ### Item Details
 
 #### `INV-37` · Scan page polish from the INV-34 reviews
-- **Type:** Feature | **Priority:** Could | **Size:** S | **Status:** `Idea` (D-39: to be written now that `INV-34` is accepted; proposed place after `INV-32` and `INV-38`, the human places it; it changes a screen, so it needs a UI card first)
+- **Type:** Feature | **Priority:** Could | **Size:** S | **Status:** `Idea` (D-39: to be written now that `INV-34` is accepted; proposed place after `INV-38`, the human places it; it changes a screen, so it needs a UI card first)
 - **Items collected from the reviews of 2026-11-20:**
   - The toast and the result card on a small phone: if the bottom toast covers "Wrong batch?" on a real phone, show this page's toast at the top (only if the human's phone check finds it).
   - The amber "just moved" warning of the confirm is read by screen readers: make it part of the dialog's description.
@@ -372,22 +396,30 @@
 
 #### `INV-32` · Order status (the wider grid is `INV-38`)
 
-- **Type:** Feature | **Priority:** Should (the human's own request) | **Size:** M–L; the human split the build: `INV-32` is the order status, `INV-38` the wider grid | **Status:** `Ready` (approved by the human 2026-11-30; the UI card [INV-32-orders-grid-ui.md](stories/INV-32-orders-grid-ui.md) is `Approved` 2026-11-30; the development card [INV-32-order-status.md](stories/INV-32-order-status.md) is `Ready`; waits for the tech-lead's Technical work)
-- **Place in the order (D-41, split 2026-11-30):** **`INV-32` → `INV-38` → `INV-27` → `INV-9` → `INV-7`.** Build the status first, then the wider grid; both point at the same UI card.
-- **Cards:** [UI card](stories/INV-32-orders-grid-ui.md) (`Approved`, 2026-11-30) · [development card](stories/INV-32-order-status.md) (`Ready`) · design [INV-32-orders-grid](design/specs/INV-32-orders-grid.md) (eight ASCII boards; the canvas was unavailable).
+- **Type:** Feature | **Priority:** Should (the human's own request) | **Size:** M; the human split the build: `INV-32` is the order status, then `INV-39` (delivery and prices) and `INV-38` (the wider grid) on 2026-12-01 | **Status:** `Done` (accepted by the human 2026-12-01 after the click-through; no click-through defects; the acceptance fix round `988c166` closed S1–S4; code a `d73039a`, b `a1611ec`, c `8b404fc`, d `7c637b0`, e `a6f3ba9`, f `54593a2`, g `d188af6`, h `9b4c910`; docs `e7ca536`)
+- **Place in the order (D-41, split 2026-11-30):** Done 2026-12-01. **`INV-39` → `INV-38` → `INV-27` → `INV-9` → `INV-7`** now follows.
+- **Cards:** [UI card](stories/INV-32-orders-grid-ui.md) (`Approved`, amended 2026-12-02) · [development card](stories/INV-32-order-status.md) (`Done`) · design [INV-32-orders-grid](design/specs/INV-32-orders-grid.md) (eight ASCII boards; the canvas was unavailable).
 - **The request, from the human (2026-11-15):** "let's create a card improve the order i want the order data grid to show this information: Date / Full Name / Phone / statut / City / Address 1 / Product title + Variant / Total Price / Note / source / Quantity. and i want to be able to change the status from data grid and from edit with theses status: Confirmé, Nrp, Réalisation, Pickup, En cours de livraison, Annuler, Échange, En attente, Numéro incorrecte, Reportée, Achat tissu, Disponible en stock, Remboursement"
 - **What `INV-32` brings:** the manual **Order status** — the thirteen labels the human typed, fixed and in her order, French, default **Confirmé** for existing and new orders, label only, any member; changed from the grid pill, from **Order status** in Edit order, shown on the order page header, and filtered by a second **Order status** select beside today's **Delivery** filter. It never moves stock, marks delivered, cancels or blocks an action. No history, no Settings list, no meaning inferred ("Nrp" stays as typed).
-- **What `INV-38` brings:** the wider grid — the eleven columns in the human's order, per-order **City** and **Address 1**, the snapshotted **Total price**, the client's phone and source, Product and variant, Quantity, the compact phone card. It shares this UI card and is built after `INV-32`.
-- **Decided by the human (2026-11-30, all twelve questions on the product-owner's recommended option):** the 13 labels stay exactly as typed (French, fixed, no translation, no expansion of "Nrp"); two statuses, label only (manual Order status beside the automatic Delivery status); any member; existing and new orders start **Confirmé**; per-order optional City and Address 1, prefilled from the client's city; **Total price snapshotted** from the products' selling prices, no price left out; the client's source on every order; one row per order; all 11 columns, no column chooser; Date and Status sorting only; badge picker + Edit order field + order page header + second filter; compact phone card; one UI card, two development cards (`INV-32`, `INV-38`).
+- **What the split brings:** `INV-39` first — the delivery City/Address and the price snapshot; then `INV-38` — the wider grid. Both share this UI card and are built after `INV-32`.
+- **Decided by the human (2026-11-30, all twelve questions on the product-owner's recommended option):** the 13 labels stay exactly as typed (French, fixed, no translation, no expansion of "Nrp"); two statuses, label only (manual Order status beside the automatic Delivery status); any member; existing and new orders start **Confirmé**; per-order optional City and Address 1, prefilled from the client's city; **Total price snapshotted** from the products' selling prices, no price left out; the client's source on every order; one row per order; all 11 columns, no column chooser; Date and Status sorting only; badge picker + Edit order field + order page header + second filter; compact phone card; one UI card. The build was split on 2026-12-01 into `INV-39` and `INV-38`.
 - **What exists today:** an order's state is worked out from its units (Not started, In progress, Delivered, Cancelled; INV-14) and filtered Open orders / Delivered / Cancelled / All orders. Orders carry a client, a date, a note and lines (product, colour, size, quantity); they carry no price and no address. Clients carry name, phone, city and source.
 - **Open questions:** none. The twelve answers are above; the remaining design points are in the UI card.
 
+#### `INV-39` · Order delivery and prices
+
+- **Type:** Feature | **Priority:** Should | **Size:** M | **Status:** `Done` (accepted by the human 2026-12-02 after the click-through; a `3fd791b`, b `5bc2087`, c `78746e8`, d `69e95b6`, e `e093725`, fix `7288f51`; UI card `3d170f6`; the b stale-marker race and the seven UX findings were closed)
+- **Cards:** shares [INV-32's UI card](stories/INV-32-orders-grid-ui.md) (`Approved`, amended 2026-12-02) · [development card](stories/INV-39-order-delivery-and-prices.md) (`Done`) · design [INV-32-orders-grid](design/specs/INV-32-orders-grid.md).
+- **What it brings:** the per-order **City** and **Address 1** (form and order page **Deliver to**), the price snapshot (line unit price, stored total, `prices_saved_at` marker, old-order rule, removed-line sum), the read-only form prices, and the order page price/partial **No price** copy.
+- **Place in the order:** Done 2026-12-02. **`INV-38` → `INV-27` → `INV-9` → `INV-7`** now follows.
+
 #### `INV-38` · Wider Orders grid
 
-- **Type:** Feature | **Priority:** Should (the human's own request) | **Size:** M–L (the tech-lead sizes it) | **Status:** `Ready` (approved by the human 2026-11-30, with the old-order price rule; the shared [INV-32 UI card](stories/INV-32-orders-grid-ui.md) is `Approved` 2026-11-30; the [development card](stories/INV-38-wider-orders-grid.md) is `Ready`; waits for the tech-lead's Technical work; built after `INV-32`)
-- **Cards:** shares [INV-32's UI card](stories/INV-32-orders-grid-ui.md) (`Approved`, 2026-11-30) · [development card](stories/INV-38-wider-orders-grid.md) (`Ready`) · design [INV-32-orders-grid](design/specs/INV-32-orders-grid.md).
-- **What it brings:** the Orders page as the wide grid: one row per order with **Date · Full name · Phone · Status · City · Address 1 · Product and variant · Total price · Note · Source · Quantity**; the per-order optional **City** and **Address 1**; the snapshotted **Total price**; the client's phone and source; the thirteen-label status pill built in `INV-32`; all columns always shown; Date and Status sorting; the compact phone card. It changes no stock, units or sales.
-- **Place in the order:** after `INV-32`, before `INV-27`: `INV-32` → `INV-38` → `INV-27` → `INV-9` → `INV-7`.
+- **Type:** Feature | **Priority:** Should (the human's own request) | **Size:** M (the trim; the tech-lead sizes it) | **Status:** `Ready` (grid-only trim approved by the human 2026-12-01; the delivery/price half is `INV-39`; waits for the tech-lead's Technical work)
+- **Cards:** shares [INV-32's UI card](stories/INV-32-orders-grid-ui.md) (`Approved`, amended 2026-12-02) · [development card](stories/INV-38-wider-orders-grid.md) (`Ready`, trimmed) · design [INV-32-orders-grid](design/specs/INV-32-orders-grid.md).
+- **What it brings:** the Orders page as the wide grid: the eleven columns, pinned Date/Full name/actions and the labelled sideways scroll, Date/Status sorting, the compact phone card, the states and the browser path. The City/Address/Total price values are `INV-39`'s data; the status pill and filters are `INV-32`'s. It does not add price, address, form or order-page work.
+- **Place in the order:** first now, after `INV-39` (done 2026-12-02), before `INV-27`: `INV-38` → `INV-27` → `INV-9` → `INV-7`.
+- **Technical work:** the existing `## Technical work` section is the tech-lead's earlier whole-card plan; it is out of scope; the tech-lead will remove or replace it.
 
 #### `INV-27` · Live production screen
 - **Type:** Feature | **Priority:** Should | **Size:** M–L (the tech-lead sizes it) | **Status:** `UI approved` (validated by the human 2026-11-12); development card written 2026-11-12 (`Draft`, waits for the human's approval).

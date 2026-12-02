@@ -5,6 +5,7 @@ type: ui
 priority: Should
 status: Approved
 created: 2026-11-30
+amended: 2026-12-02
 tags:
   - ui-card
   - orders
@@ -18,8 +19,8 @@ tags:
 > the thirteen labels below; today's automatic state stays as the **Delivery status** in the order tracker and in the **Delivery** filter.
 > An order also gains its own delivery **City** and **Address 1**, and a **Total price** taken from the products' selling prices when the
 > order is saved.
-> This UI card covers the two development cards: **INV-32 · Order status** first, then **INV-38 · Wider Orders grid**. Nothing in the
-> app changes until they are built.
+> This UI card covers the three development cards: **INV-32 · Order status** (done), then **INV-39 · Order delivery and prices**, then
+> **INV-38 · Wider Orders grid**. Nothing in the app changes until the last two are built.
 
 > [!info] Design spec
 > [INV-32 orders grid — design spec](../design/specs/INV-32-orders-grid.md). Its eight boards are drawn there as ASCII because the
@@ -165,21 +166,28 @@ The **Details** card gains, above **Note**:
    every order has one; it cannot be cleared.
 2. **Total price** — read-only, the order's saved total or **No price**; help **From the products' selling prices when the order was
    saved.** It is calculated, not typed.
-3. **City** — optional; it starts with the client's city and can be changed for this order; help **Where this order is delivered.
-   Starts with the client's city.**
-4. **Address 1** — optional, one line; help **Street and number.**
+3. **City** — optional; **New order** starts with the client's city and follows it until the owner edits the City; **Edit order** keeps
+   the saved City when the client changes, and only the owner changes it. Help **Where this order is delivered.** On New, the help adds
+   **Starts with the client's city.** Up to 60 characters.
+4. **Address 1** — optional, one line; up to 200 characters; help **Street and number.**
 
 The client's **City** in the **Client** card stays the client's own city. The order's **City** is its delivery city; once the order is
-saved, the two are independent.
+saved, the two are independent. On Edit, changing the client does not re-prefill the order's City; the owner changes it.
 
-- **New order:** **Order status** is **Confirmé**; **City** is prefilled from the client's city; **Address 1** is empty. The total price
-  appears on the order page after the order is saved; there is no total field to fill.
-- **Edit order:** the saved status, city and address; the total price read-only. **Save order** applies them with the rest of the form
-  and keeps today's toast **Order updated.** There is no separate save for the status.
+- **New order:** **Order status** is **Confirmé**; **City** is prefilled from the client's city; **Address 1** is empty. Each product
+  line shows the product's current selling price or **No price**; the Products band reads **Prices are saved with the order.** There is
+  no total until the order is saved.
+- **Edit order:** the saved status, city and address; each product line shows its saved unit price or **No price**; the **Total price**
+  is read-only. **Save order** applies them with the rest of the form and keeps today's toast **Order updated.** There is no separate
+  save for the status.
 - **Desktop layout:** Client and Order date on one row; Order status and Total price on the next; City and Address 1 on the next;
   Note across the row. **Phone:** one field per row, 44 px.
 - **Errors:** none for the status (it is always set) or the total (read-only). Address 1 and City are optional, so they have no required
-  error; the existing form errors are unchanged.
+  error; a City over 60 or an Address 1 over 200 shows **City must be 60 characters or fewer.** or **Address 1 must be 200 characters
+  or fewer.** under its field. The existing form errors are unchanged.
+
+The form never adds or multiplies money and never accepts a price. The **Prices are saved with the order.** band sits under the
+product lines.
 
 #### How the total price is worked out
 
@@ -187,9 +195,14 @@ saved, the two are independent.
   the sum of those saved line prices as its **Total price**. The screen shows the server's money, never its own maths.
 - A product with **no selling price** records no price: its line is left out. If no line has a price, the order reads **No price**; a
   price of **0** is a real price (`TND 0.000`), not "No price". An order with some priced and some unpriced lines shows the sum of the
-  priced lines; the unpriced line reads **No price** on the order page.
-- Editing an order keeps the prices it already saved; a product added later takes its price when the order is saved again. Orders
-  recorded before this card read **No price** until they are saved again; that save takes the products' prices at that moment.
+  priced lines; the unpriced line reads **No price** on the order page. When some lines are priced and some are not, a muted line under
+  the page description reads **1 product has no price.** or **N products have no price.**; each unpriced line's product card reads
+  **No price** in its price row.
+- Editing an order keeps the prices it already saved; a product added later takes its price when the order is saved again. A line
+  removed from the order no longer contributes; the total is the sum of the lines still on it.
+- Once an order has been saved under this card, a line with no price stays **No price** even if the product later gets a price. Orders
+  recorded before this card read **No price** until they are saved again; that save takes the products' prices at that moment and sets
+  the marker that says the snapshot has happened.
 - Later price changes on a product never rewrite an order. There is no typed price, no discount, no deposit and no delivery fee in this
   card.
 
@@ -197,6 +210,9 @@ saved, the two are independent.
 
 - Under the page description, a grey **Order status** label and the pill, read-only. A new order reads **Confirmé**.
 - The description reads **Ordered 15 Oct 2026 · 2 products · 80 units · TND 6,520.000**; with no price it ends **· No price**.
+  When some lines are priced and some are not, a muted line under the description reads **1 product has no price.** or
+  **N products have no price.**
+- Each product card shows its line's unit price, e.g. **TND 89.000**, or **No price** in its price row.
 - The client line keeps the client's **source label**, her **phone** as a call link, and **All orders of Boutique Lina**. The client's
   own city stays on her page. Under the line, a **Deliver to** line shows the order's **City** and **Address 1** when set, e.g.
   `Tunis · 12 Rue de Marseille`; with neither, the line is absent.
@@ -218,11 +234,16 @@ saved, the two are independent.
 - **Status · save failed** — the old word back; toast **Couldn't change the status. Try again.**; focus on the pill.
 - **Status · order deleted** — toast **This order was deleted. Refresh the list.**; the row stays until the list is loaded again.
 - **Edit order · default** — **Order status** (Confirmé or the saved word), **Total price** (read-only, **No price** when none),
-  **City**, **Address 1**, **Order date**, **Note (optional)**, **Save order**, **Cancel**.
-- **New order · default** — **Order status** Confirmé; **City** prefilled from the client's city; **Address 1** empty; no total field;
-  the rest as today.
+  **City**, **Address 1**, **Order date**, **Note (optional)**, **Save order**, **Cancel**; each product line shows its saved price
+  or **No price**, and the band reads **Prices are saved with the order.**
+- **Edit order · too long** — a City over 60 or an Address 1 over 200 shows **City must be 60 characters or fewer.** or
+  **Address 1 must be 200 characters or fewer.** under its field; the rest stays.
+- **New order · default** — **Order status** Confirmé; **City** prefilled from the client's city; **Address 1** empty; each product
+  line shows the product's current price or **No price**; no total field until the order is saved; the rest as today.
 - **Edit order · saving** — **Save order** keeps its label and shows a spinner; the status list is closed.
-- **Order page · read-only** — grey **Order status** + pill (no chevron); **Deliver to** line when set; tracker unchanged.
+- **Order page · read-only** — grey **Order status** + pill (no chevron); the description total or **No price**, with the muted
+  **1 product has no price.** / **N products have no price.** when partial; each product card's line price or **No price**;
+  **Deliver to** line when set; tracker unchanged.
 - **Long content** — a long name cuts with `…` in one line (the link's name is full); a long address cuts with `…`; a note stops at two
   lines; 8 products read three then **+ 5 more products**; a 7-digit quantity fits; money never cuts or wraps, the column widens and the
   grid scrolls.
@@ -242,15 +263,18 @@ existing confirm window and words.
   **All statuses** · **Search client, product or note**.
 - **Sorting:** **Sort** · **Newest first** · **Oldest first** · **Order status**; the Date header's name is **Sort by date**, the Status
   header's **Sort by status**.
-- **Cells:** **No price** · **Not set** · **—** · **+ 2 more products** · **80 units** · **70 to deliver · 5 delivered · 5 cancelled**.
+- **Cells:** **No price** · **Not set** · **—** · **+ 2 more products** · **80 units** · **70 to deliver · 5 delivered · 5 cancelled** ·
+  **Prices are saved with the order.** · **1 product has no price.** · **N products have no price.**
 - **The grid's sideways scroll:** **Scroll sideways for more columns.**
 - **Status messages:** **Status changed to En cours de livraison.** (with the chosen word) · **Couldn't change the status. Try again.** ·
   **This order was deleted. Refresh the list.**
 - **Edit order and New order:** **Order status** · **Total price** · **City** · **Address 1** · **From the products' selling prices when
-  the order was saved.** · **Where this order is delivered. Starts with the client's city.** · **Street and number.** · **No price** ·
+  the order was saved.** · **Where this order is delivered.** (Edit) · **Where this order is delivered. Starts with the client's city.**
+  (New) · **Street and number.** · **No price** ·
+  **Prices are saved with the order.** · **City must be 60 characters or fewer.** · **Address 1 must be 200 characters or fewer.** ·
   **Note (optional)** · **Save order** · **Cancel** · **Order updated.**
-- **Order page:** **Order status** · **Deliver to** · **No price**; the description **Ordered … · 2 products · 80 units · TND 6,520.000**;
-  the tracker's words and counts unchanged.
+- **Order page:** **Order status** · **Deliver to** · **No price** · **1 product has no price.** · **N products have no price.**; the
+  description **Ordered … · 2 products · 80 units · TND 6,520.000**; the tracker's words and counts unchanged.
 - **Empty, error and loading words:** **No orders yet** · "Record a client's order to keep track of what you've promised to make." ·
   **No open orders** · "Every order has been delivered or cancelled." · **Show all orders** · **No orders match your filters** · "Try a
   different client, delivery, order status, product or note, or clear the filters." · **Clear filters** · **Couldn't load the orders.** ·
@@ -299,7 +323,9 @@ the design spec). Below 1024 px the grid is not shown: the same compact card is 
 ### Edit order (375 px)
 
 - The four fields are one per row, 44 px: **Order status**, **Total price** (read-only), **City**, **Address 1**, then **Note**, with
-  **Save order** in the bottom bar. The status field opens the same thirteen-word list.
+  **Save order** in the bottom bar. The status field opens the same thirteen-word list. Each product line shows its price or **No price**;
+  the band reads **Prices are saved with the order.** **New order** has no total until saved. A City over 60 or an Address 1 over 200
+  shows its field error under the field.
 
 ## Out of scope
 
@@ -315,8 +341,11 @@ the design spec). Below 1024 px the grid is not shown: the same compact card is 
   and no link to sales.
 - **No status on the Live production board:** INV-27 will reuse the same pill later, in its own card.
 - **No redesign of the client page:** its compact table keeps its columns and gets the read-only Order status pill.
-- **No development cards here:** the build is **INV-32 · Order status** first, then **INV-38 · Wider Orders grid**, both on this card.
+- **No development cards here:** the build is **INV-39 · Order delivery and prices** first, then **INV-38 · Wider Orders grid**, both on
+  this card; **INV-32 · Order status** is done.
 
 > [!note] No open question
-> The human answered the twelve product questions and validated this card on 2026-11-30; the remaining design points are decided in
-> this card. It is `Approved`.
+> The human answered the twelve product questions and validated this card on 2026-11-30. The line-price/**No price**, partial-note,
+> City/limits and form-price additions were approved on 2026-12-01. The Edit City hint change (Edit: **Where this order is delivered.**;
+> New: **Where this order is delivered. Starts with the client's city.**) was approved and committed on 2026-12-02 (`3d170f6`); the card
+> stays `Approved`.

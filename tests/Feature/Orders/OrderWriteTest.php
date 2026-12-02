@@ -2,6 +2,7 @@
 
 use App\Enums\OrderStatus;
 use App\Enums\ProductStatus;
+use App\Models\Client;
 use App\Models\Order;
 use App\Models\OrderLine;
 use App\Models\Product;
@@ -176,6 +177,8 @@ it('refuses a mistake with the card\'s message under its field and saves nothing
     'another source of 41 characters' => [['client' => ['phone' => '71 234 567', 'name' => 'Boutique Lina', 'city' => 'Tunis', 'source' => 'other', 'source_other' => str_repeat('a', 41)]], 'client.source_other', 'Keep it to 40 characters or fewer.'],
     'order date empty' => [['ordered_on' => ''], 'ordered_on', 'The order date field is required.'],
     'order date tomorrow' => [['ordered_on' => '2026-10-16'], 'ordered_on', 'The order date can\'t be in the future.'],
+    'a delivery City of 61 characters' => [['delivery_city' => str_repeat('a', 61)], 'delivery_city', 'City must be 60 characters or fewer.'],
+    'a delivery Address 1 of 201 characters' => [['delivery_address' => str_repeat('b', 201)], 'delivery_address', 'Address 1 must be 200 characters or fewer.'],
     'an unknown order status' => [['order_status' => 'inconnu'], 'order_status', 'The selected order status is invalid.'],
     'note of 1001 characters' => [['note' => str_repeat('a', 1001)], 'note', 'The note field must not be greater than 1000 characters.'],
     'no lines' => [['lines' => []], 'lines', 'Add at least one product to this order.'],
@@ -194,6 +197,63 @@ it('refuses a mistake with the card\'s message under its field and saves nothing
     'a product nobody has' => [['lines' => [['product' => 'missing', 'quantity' => '5']]], 'lines.0.product_id', 'The selected product is invalid.'],
     'another workshop\'s product, like a product nobody has' => [['lines' => [['product' => 'foreign', 'quantity' => '5']]], 'lines.0.product_id', 'The selected product is invalid.'],
 ]);
+
+it('stores the delivery City and Address 1, or null when empty (AC-1)', function (array $delivery, array $stored) {
+    actingAs($this->user)->post(route('orders.store'), orderBody($delivery))->assertSessionHasNoErrors();
+
+    expect(Order::query()->firstOrFail()->only(['delivery_city', 'delivery_address']))->toBe($stored);
+})->with([
+    'Tunis and 12 Rue de Marseille' => [
+        ['delivery_city' => 'Tunis', 'delivery_address' => '12 Rue de Marseille'],
+        ['delivery_city' => 'Tunis', 'delivery_address' => '12 Rue de Marseille'],
+    ],
+    'empty' => [
+        ['delivery_city' => '', 'delivery_address' => ''],
+        ['delivery_city' => null, 'delivery_address' => null],
+    ],
+]);
+
+it('accepts a City of 60 characters and an Address 1 of 200 (AC-1)', function () {
+    $city = str_repeat('a', 60);
+    $address = str_repeat('b', 200);
+
+    actingAs($this->user)->post(route('orders.store'), orderBody(['delivery_city' => $city, 'delivery_address' => $address]))
+        ->assertSessionHasNoErrors();
+
+    expect(Order::query()->firstOrFail()->only(['delivery_city', 'delivery_address']))
+        ->toBe(['delivery_city' => $city, 'delivery_address' => $address]);
+});
+
+it('keeps the saved City when the client changes on Edit (AC-1)', function () {
+    actingAs($this->user)->post(route('orders.store'), orderBody(['delivery_city' => 'Tunis', 'delivery_address' => '12 Rue de Marseille']))
+        ->assertSessionHasNoErrors();
+    $order = Order::query()->firstOrFail();
+    $other = Client::factory()->create(['city' => 'Sousse']);
+
+    actingAs($this->user)->put(route('orders.update', $order), orderBody(['client_id' => $other->id]))->assertSessionHasNoErrors();
+
+    $order->refresh();
+
+    expect($order->client_id)->toBe($other->id)
+        ->and($order->only(['delivery_city', 'delivery_address']))
+        ->toBe(['delivery_city' => 'Tunis', 'delivery_address' => '12 Rue de Marseille']);
+});
+
+it('ignores price fields in the payload and keeps the snapshot (AC-2, AC-3)', function () {
+    demoProduct('PRD-JNS-005')->update(['selling_price' => '69']);
+
+    $body = orderBody(['total_price' => '1.0000', 'prices_saved_at' => '2020-01-01 00:00:00']);
+    $body['lines'][0]['unit_price'] = '1.0000';
+    $body['lines'][1]['unit_price'] = '2.0000';
+
+    actingAs($this->user)->post(route('orders.store'), $body)->assertSessionHasNoErrors();
+    $order = Order::query()->firstOrFail();
+
+    expect($order->lines()->get()->pluck('unit_price', 'product_id')->all())
+        ->toBe([pid(1) => '89.0000', pid(5) => '69.0000'])
+        ->and($order->total_price)->toBe('6520.0000')
+        ->and($order->prices_saved_at?->equalTo(now()))->toBeTrue();
+});
 
 it('changes Denim Jeans to 40, adds 20 T-shirts, keeps the Jeans line and lands on the order\'s page (AC-6, S-49 AC-1)', function () {
     $order = bookOrder();
