@@ -77,6 +77,9 @@ class StoreOrderRequest extends FormRequest
             ...ClientFieldRules::rules('client.', newClient: ! $this->phoneIsKnown()),
             'ordered_on' => ['bail', 'required', 'date_format:Y-m-d', 'before_or_equal:today'],
             'note' => ['nullable', 'string', 'max:1000'],
+            // INV-39-b: the order's own delivery fields, optional and never a price.
+            'delivery_city' => ['nullable', 'string', 'max:60'],
+            'delivery_address' => ['nullable', 'string', 'max:200'],
             // INV-32-c: the hand-set word. Required after the default below; an unknown key is a 422, never a fallback.
             'order_status' => ['required', Rule::enum(OrderStatus::class)],
             'lines' => ['bail', 'required', 'array', 'min:1', 'max:'.self::MAX_LINES],
@@ -102,6 +105,8 @@ class StoreOrderRequest extends FormRequest
             'client.array' => __("Enter the client's phone."),
             ...ClientFieldRules::messages('client.'),
             'ordered_on.before_or_equal' => __("The order date can't be in the future."),
+            'delivery_city.max' => __('City must be 60 characters or fewer.'),
+            'delivery_address.max' => __('Address 1 must be 200 characters or fewer.'),
             'lines.required' => OrderMessages::noProduct(),
             'lines.min' => OrderMessages::noProduct(),
             'lines.max' => __('An order can hold up to :max products.', ['max' => self::MAX_LINES]),
