@@ -8,7 +8,7 @@ import {
 } from '@/components/orders/quantity-grid';
 import { formatUnits } from '@/components/orders/stage-figure';
 import { useAppSettings } from '@/hooks/use-app-settings';
-import { formatCount } from '@/lib/format';
+import { formatCount, formatMoney } from '@/lib/format';
 import type { Colour, OrderStockProduct } from '@/types/domain';
 
 /** An order holds up to this many products (the server enforces it too). */
@@ -21,6 +21,8 @@ export const MAX_ORDER_LINES = 50;
 export type OrderLineEntry = {
     uid: string;
     product: OrderStockProduct;
+    /** INV-39: the server's price for this line (the product's current price on New, the saved unit price on Edit); null = No price. */
+    unitPrice: string | null;
     /** Colour id → size id → as typed. */
     units: Record<number, Record<number, string>>;
     /** Edit order: colours the saved line holds, units started per cell and on the whole line. */
@@ -38,7 +40,13 @@ export function newOrderLine(
 ): OrderLineEntry {
     lineCounter += 1;
 
-    return { uid: `line-${lineCounter}`, product, units: {}, ...fields };
+    return {
+        uid: `line-${lineCounter}`,
+        product,
+        unitPrice: product.product.selling_price,
+        units: {},
+        ...fields,
+    };
 }
 
 /** "22 units · 2 products". */
@@ -88,6 +96,10 @@ type OrderLinesEditorProps = {
     /** The form's errors: `lines`, `lines.N.product_id`, `lines.N.units`, `lines.N.units.<colour id>.<size id>`. */
     errors: Record<string, string | undefined>;
     onChange: (entries: OrderLineEntry[]) => void;
+    /** INV-39: Edit order shows the saved total and the partial note; New order appends no total. */
+    editing: boolean;
+    totalPrice?: string | null;
+    unpricedLines?: number;
 };
 
 /**
@@ -100,8 +112,11 @@ export function OrderLinesEditor({
     entries,
     errors,
     onChange,
+    editing,
+    totalPrice = null,
+    unpricedLines = 0,
 }: OrderLinesEditorProps) {
-    const { locale } = useAppSettings();
+    const { currency, locale } = useAppSettings();
     const id = useId();
     const containerRef = useRef<HTMLElement>(null);
     // Where focus goes after the next render (an added or removed product moves it).
@@ -210,6 +225,7 @@ export function OrderLinesEditor({
                             <QuantityGrid
                                 key={entry.uid}
                                 product={entry.product}
+                                unitPrice={entry.unitPrice}
                                 heldColours={entry.heldColours}
                                 values={entry.units}
                                 floors={entry.floors}
@@ -240,10 +256,33 @@ export function OrderLinesEditor({
                             />
                         );
                     })}
-                    <p className="rounded-lg bg-muted px-4 py-3 text-sm font-medium">
-                        Total on this order ·{' '}
-                        {orderSummary(units, entries.length, locale)}
-                    </p>
+                    <div className="flex flex-col gap-1 rounded-lg bg-muted px-4 py-3 text-sm">
+                        <p className="font-medium">
+                            Total on this order ·{' '}
+                            {orderSummary(units, entries.length, locale)}
+                            {editing &&
+                                ` · ${
+                                    totalPrice === null
+                                        ? 'No price'
+                                        : formatMoney(totalPrice, {
+                                              currency,
+                                              locale,
+                                          })
+                                }`}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                            Prices are saved with the order.
+                        </p>
+                        {editing &&
+                            totalPrice !== null &&
+                            unpricedLines > 0 && (
+                                <p className="text-xs text-muted-foreground">
+                                    {unpricedLines === 1
+                                        ? '1 product has no price.'
+                                        : `${formatCount(unpricedLines, locale)} products have no price.`}
+                                </p>
+                            )}
+                    </div>
                 </div>
             )}
         </section>

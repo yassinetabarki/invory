@@ -614,14 +614,16 @@ export type ClientFields = {
 };
 
 /**
- * Fields the order form submits. Errors come back as client.phone, client.name, client.city, client.source_other (New order), ordered_on, order_status, note,
- * lines, lines.N.product_id, lines.N.units (the line) and lines.N.units.<colour id>.<size id> (a cell; INV-13).
+ * Fields the order form submits. Errors come back as client.phone, client.name, client.city, client.source_other (New order), ordered_on, order_status,
+ * delivery_city, delivery_address, note, lines, lines.N.product_id, lines.N.units (the line) and lines.N.units.<colour id>.<size id> (a cell; INV-13).
  */
 export type OrderFormData = {
     client?: ClientFields; // New order only (INV-4): the server finds the client by the phone's digits, or adds her
     client_id?: number | ''; // Edit order only (INV-4): the client chosen in the picker; '' → "Choose a client."
     ordered_on: string; // 'YYYY-MM-DD'
     order_status: OrderStatus; // INV-32: always one of the thirteen, "confirme" on New order, the saved word on Edit order
+    delivery_city: string; // INV-39: the order's delivery city; '' when not set
+    delivery_address: string; // INV-39: Address 1, one line; '' when not set
     note: string;
     lines: OrderLineFormRow[];
 };

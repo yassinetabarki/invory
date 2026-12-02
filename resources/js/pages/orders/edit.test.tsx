@@ -15,7 +15,12 @@ import {
 } from '@/test/fixtures';
 import { act } from '@testing-library/react';
 import { amira, boutiqueLina, ref } from '@/test/fixtures/clients';
-import { inertiaMock, resetInertiaMock, setFormState } from '@/test/inertia';
+import {
+    inertiaMock,
+    resetInertiaMock,
+    setFormState,
+    setPageProps,
+} from '@/test/inertia';
 import type { OrderEditProps, OrderLine, OrderProduct } from '@/types/domain';
 
 vi.mock('@inertiajs/react', async (importOriginal) => {
@@ -152,7 +157,9 @@ describe('orders/edit page', () => {
         expect(jacketBlock.getByLabelText('Indigo')).toHaveValue('');
         expect(jacketBlock.getByText('Total 50 units')).toBeInTheDocument();
         expect(
-            screen.getAllByText('Total on this order · 80 units · 2 products'),
+            screen.getAllByText(
+                'Total on this order · 80 units · 2 products · No price',
+            ),
         ).toHaveLength(1);
 
         await user.clear(jacketBlock.getByLabelText('White'));
@@ -380,5 +387,70 @@ describe('orders/edit page', () => {
         expect(
             screen.getAllByRole('option').map((option) => option.textContent),
         ).toEqual(orderStatusOptions.map((option) => option.label));
+    });
+
+    it('opens with the saved City, Address 1, line prices and read-only total (INV-39 AC-1, AC-4)', () => {
+        setPageProps({
+            app: { currency: 'TND', locale: 'en', today: '2026-10-08' },
+        });
+
+        render(
+            <OrdersEdit
+                {...props}
+                order={{
+                    ...props.order,
+                    delivery_city: 'Tunis',
+                    delivery_address: '12 Rue de Marseille',
+                    total_price: '6520.0000',
+                    lines: [
+                        { ...props.order.lines[0], unit_price: '89.0000' },
+                        { ...props.order.lines[1], unit_price: '69.0000' },
+                    ],
+                }}
+                line_products={[
+                    {
+                        ...props.line_products[0],
+                        product: {
+                            ...props.line_products[0].product,
+                            // The product went up after the order was saved.
+                            selling_price: '99.0000',
+                        },
+                    },
+                    props.line_products[1],
+                ]}
+            />,
+        );
+
+        const details = within(screen.getByRole('region', { name: 'Details' }));
+
+        expect(details.getByLabelText(/^City/)).toHaveValue('Tunis');
+        expect(details.getByLabelText(/^Address 1/)).toHaveValue(
+            '12 Rue de Marseille',
+        );
+
+        const total = details.getByLabelText('Total price');
+
+        expect((total as HTMLInputElement).value).toMatch(/^TND\s6,520\.000$/);
+        expect(total).toHaveAttribute('readonly');
+
+        const jacket = within(
+            screen.getByRole('region', { name: 'Denim Jacket' }),
+        );
+
+        expect(jacket.getByText('TND 89.000')).toBeVisible();
+        expect(jacket.queryByText('TND 99.000')).not.toBeInTheDocument();
+        expect(
+            within(
+                screen.getByRole('region', { name: 'Denim Jeans 5-pocket' }),
+            ).getByText('TND 69.000'),
+        ).toBeVisible();
+        expect(
+            screen.getByText(
+                'Total on this order · 80 units · 2 products · TND 6,520.000',
+            ),
+        ).toBeVisible();
+        expect(
+            screen.getByText('Prices are saved with the order.'),
+        ).toBeVisible();
     });
 });
