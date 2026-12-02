@@ -7,7 +7,7 @@ import { formatUnits } from '@/components/orders/stage-figure';
 import { PageHeader } from '@/components/shared/page-header';
 import { Button } from '@/components/ui/button';
 import { useAppSettings } from '@/hooks/use-app-settings';
-import { formatDate } from '@/lib/format';
+import { formatCount, formatDate, formatMoney } from '@/lib/format';
 import { show as showClient } from '@/routes/clients';
 import { edit } from '@/routes/orders';
 import type { Order } from '@/types/domain';
@@ -23,17 +23,31 @@ type OrderHeaderProps = {
  * stays in the Order tracker (INV-14).
  */
 export function OrderHeader({ order, onDelete }: OrderHeaderProps) {
-    const { locale } = useAppSettings();
+    const { currency, locale } = useAppSettings();
     const products =
         order.lines.length === 1
             ? '1 product'
             : `${order.lines.length} products`;
+    const total =
+        order.total_price === null
+            ? 'No price'
+            : formatMoney(order.total_price, { currency, locale });
+    const partial =
+        order.total_price !== null && order.unpriced_lines > 0
+            ? order.unpriced_lines === 1
+                ? '1 product has no price.'
+                : `${formatCount(order.unpriced_lines, locale)} products have no price.`
+            : null;
+    const delivery = [order.delivery_city, order.delivery_address]
+        .filter((value): value is string => Boolean(value))
+        .join(' · ');
 
     return (
         <div className="flex flex-col gap-4">
             <PageHeader
                 title={order.client}
-                description={`Ordered ${formatDate(order.ordered_on, locale)} · ${products} · ${formatUnits(order.units, locale)}`}
+                description={`Ordered ${formatDate(order.ordered_on, locale)} · ${products} · ${formatUnits(order.units, locale)} · ${total}`}
+                descriptionNote={partial}
                 actions={
                     <>
                         <Button asChild variant="outline">
@@ -72,8 +86,6 @@ export function OrderHeader({ order, onDelete }: OrderHeaderProps) {
                             <span aria-hidden="true">·</span>
                         </>
                     )}
-                    <span>{order.client_details.city}</span>
-                    <span aria-hidden="true">·</span>
                     <a
                         href={telHref(order.client_details.phone)}
                         aria-label={`Call ${order.client_details.name}, ${order.client_details.phone}`}
@@ -90,6 +102,15 @@ export function OrderHeader({ order, onDelete }: OrderHeaderProps) {
                     >
                         All orders of {order.client_details.name}
                     </Link>
+                </p>
+            )}
+
+            {delivery !== '' && (
+                <p className="text-sm text-muted-foreground">
+                    <span className="font-semibold text-foreground">
+                        Deliver to
+                    </span>{' '}
+                    {delivery}
                 </p>
             )}
 
