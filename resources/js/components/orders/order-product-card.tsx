@@ -296,9 +296,12 @@ export function OrderProductCard({
                 </span>
                 {unitPrice !== undefined && (
                     <span className="text-sm font-medium tabular-nums">
-                        {unitPrice === null
-                            ? 'No price'
-                            : formatMoney(unitPrice, { currency, locale })}
+                        <span className="sr-only">Unit price </span>
+                        <span>
+                            {unitPrice === null
+                                ? 'No price'
+                                : formatMoney(unitPrice, { currency, locale })}
+                        </span>
                     </span>
                 )}
                 <ProgressStatus

@@ -27,6 +27,8 @@ type ClientCardProps = {
     preset: ClientSummary | null;
     /** INV-39: tells the order form whose city to start with, only when the found client changes. */
     onClientFound?: (client: ClientSummary) => void;
+    /** INV-39: a new client's own City, typed in this card, starts the order's City until the owner edits it. */
+    onClientCityChange?: (city: string) => void;
 };
 
 /** "3 orders · 1 open · last order 28 Oct 2026" */
@@ -80,6 +82,7 @@ export function ClientCard({
     sources,
     preset,
     onClientFound,
+    onClientCityChange,
 }: ClientCardProps) {
     const uid = useId();
     const { locale } = useAppSettings();
@@ -134,6 +137,11 @@ export function ClientCard({
         value: ClientFields[K],
     ) {
         onChange({ ...values, [field]: value });
+
+        // INV-39: only a new client's City, typed by the owner, follows into the order's City.
+        if (field === 'city' && !found) {
+            onClientCityChange?.(value as string);
+        }
     }
 
     function choose(client: ClientRef | ClientSummary) {

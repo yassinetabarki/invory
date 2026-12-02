@@ -610,7 +610,10 @@ describe('orders/show page (INV-14)', () => {
         expect(
             screen.queryByText(/product has no price/),
         ).not.toBeInTheDocument();
-        expect(card('Denim Jacket').getByText('No price')).toBeVisible();
+        const amount = card('Denim Jacket').getByText('No price');
+
+        expect(amount).toBeVisible();
+        expect(amount.parentElement).toHaveTextContent('Unit price No price');
     });
 
     it('shows each saved line price in its product card header (INV-39 AC-5)', () => {
@@ -626,10 +629,17 @@ describe('orders/show page (INV-14)', () => {
             },
         });
 
-        expect(card('Denim Jacket').getByText('TND 89.000')).toBeVisible();
-        expect(
-            card('Denim Jeans 5-pocket').getByText('TND 69.000'),
-        ).toBeVisible();
+        const jacketPrice = card('Denim Jacket').getByText('TND 89.000');
+        const jeansPrice = card('Denim Jeans 5-pocket').getByText('TND 69.000');
+
+        expect(jacketPrice).toBeVisible();
+        expect(jacketPrice.parentElement).toHaveTextContent(
+            'Unit price TND 89.000',
+        );
+        expect(jeansPrice).toBeVisible();
+        expect(jeansPrice.parentElement).toHaveTextContent(
+            'Unit price TND 69.000',
+        );
         expect(
             screen.getByRole('heading', { level: 2, name: 'Order tracker' }),
         ).toBeInTheDocument();

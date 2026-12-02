@@ -508,11 +508,6 @@ const jeansLineProduct: OrderStockProduct = stockProduct(
     true,
     '79.0000',
 );
-const toteLineProduct: OrderStockProduct = {
-    ...toteStock,
-    product: { ...toteStock.product, selling_price: '10.0000' },
-};
-
 /** A one-size saved line, with the price the order snapshot holds. */
 function savedLine(
     id: number,
@@ -547,23 +542,6 @@ const pricedEditOrder: Order = {
     ],
 };
 const pricedLineProducts = [jacketLineProduct, jeansLineProduct];
-const partialOrderOne: Order = {
-    ...pricedEditOrder,
-    total_price: '4450.0000',
-    unpriced_lines: 1,
-    lines: [
-        pricedEditOrder.lines[0],
-        { ...pricedEditOrder.lines[1], unit_price: null },
-    ],
-};
-const partialOrderTwo: Order = {
-    ...partialOrderOne,
-    units: 84,
-    to_deliver: 84,
-    unpriced_lines: 2,
-    lines: [...partialOrderOne.lines, savedLine(72, toteLineProduct, 4, null)],
-};
-const partialLineProducts = [...pricedLineProducts, toteLineProduct];
 
 describe('<OrderForm> Delivery and prices (INV-39)', () => {
     beforeEach(() => {
@@ -591,6 +569,9 @@ describe('<OrderForm> Delivery and prices (INV-39)', () => {
         const note = panel.getByLabelText(/^Note/);
 
         expect(city).toHaveValue('Tunis');
+        expect(city).toHaveAccessibleDescription(
+            "Where this order is delivered. Starts with the client's city.",
+        );
         expect((city as HTMLInputElement).labels?.[0]).toHaveTextContent(
             'City (optional)',
         );
@@ -618,6 +599,53 @@ describe('<OrderForm> Delivery and prices (INV-39)', () => {
                     ?.querySelectorAll('option') ?? [],
             ).map((option) => option.getAttribute('value')),
         ).toEqual(['Tunis', 'Sousse']);
+
+        // New keeps its two-column first row: Order date + Order status, no empty third column.
+        const date = panel.getByLabelText('Order date');
+        const dateItem = date.parentElement as HTMLElement;
+        const firstRow = dateItem.parentElement as HTMLElement;
+
+        expect(firstRow).toHaveClass('sm:grid-cols-[2fr_1fr]');
+        expect(firstRow.children).toHaveLength(2);
+        expect(firstRow.children[1]).toContainElement(
+            screen.getByRole('combobox', { name: 'Order status' }),
+        );
+    });
+
+    it('keeps Edit first row Client + Order date in two columns, 44 px, with the Edit hint (AC-1)', () => {
+        renderForm({
+            order: savedOrder,
+            title: 'Edit order',
+            action: { url: '/orders/7', method: 'put' },
+            cities: ['Tunis'],
+        });
+
+        const panel = details();
+        const date = panel.getByLabelText('Order date');
+        const dateItem = date.parentElement as HTMLElement;
+        const firstRow = dateItem.parentElement as HTMLElement;
+
+        expect(date).toHaveClass('max-md:h-11');
+        expect(firstRow).toHaveClass('sm:grid-cols-[2fr_1fr]');
+        expect(firstRow.children).toHaveLength(2);
+        expect(firstRow.children[0]).not.toHaveClass('sm:col-span-2');
+        expect(firstRow.children[0]).toContainElement(
+            screen.getByRole('combobox', { name: 'Client Boutique Lina' }),
+        );
+        expect(firstRow.children[1]).toBe(dateItem);
+
+        const status = screen.getByRole('combobox', {
+            name: 'Order status',
+        });
+        const statusRow = status.parentElement?.parentElement as HTMLElement;
+
+        expect(statusRow).toHaveClass('sm:grid-cols-2');
+        expect(statusRow).toContainElement(
+            screen.getByLabelText('Total price'),
+        );
+        expect(panel.getByLabelText(/^City/)).toHaveAccessibleDescription(
+            'Where this order is delivered.',
+        );
     });
 
     it('follows the client found by phone until the owner edits City, then never again (AC-1)', async () => {
@@ -649,6 +677,45 @@ describe('<OrderForm> Delivery and prices (INV-39)', () => {
         await waitFor(() =>
             expect(screen.getByText('Mehdi Jaziri')).toBeInTheDocument(),
         );
+        expect(city).toHaveValue('Tunis');
+    });
+
+    it("follows a new client's own City until the owner edits the order City (AC-1)", async () => {
+        const user = userEvent.setup();
+
+        renderForm();
+
+        const city = details().getByLabelText(/^City/);
+
+        await user.type(screen.getByLabelText('Phone'), '55 000 111');
+        await user.tab();
+        await act(async () => {
+            inertiaMock.http.requests.at(-1)?.resolve({ client: null });
+        });
+
+        await waitFor(() =>
+            expect(screen.getByRole('status')).toHaveTextContent(
+                "New client. 55 000 111 isn't one of your clients yet.",
+            ),
+        );
+
+        const clientCity = screen.getByLabelText('City');
+
+        await user.type(clientCity, 'Sousse');
+
+        expect(city).toHaveValue('Sousse');
+
+        await user.clear(clientCity);
+
+        expect(city).toHaveValue('');
+
+        await user.type(clientCity, 'Sousse');
+        await user.clear(city);
+        await user.type(city, 'Tunis');
+
+        await user.clear(clientCity);
+        await user.type(clientCity, 'Sfax');
+
         expect(city).toHaveValue('Tunis');
     });
 
@@ -813,9 +880,7 @@ describe('<OrderForm> Delivery and prices (INV-39)', () => {
             ),
         ).toBeVisible();
         expect(
-            screen.getByText(
-                'Total on this order · 80 units · 2 products · TND 6,520.000',
-            ),
+            screen.getByText('Total on this order · 80 units · 2 products'),
         ).toBeVisible();
         expect(
             screen.getByText('Prices are saved with the order.'),
@@ -829,13 +894,11 @@ describe('<OrderForm> Delivery and prices (INV-39)', () => {
 
         expect((total as HTMLInputElement).value).toMatch(/^TND\s6,520\.000$/);
         expect(
-            screen.getByText(
-                'Total on this order · 70 units · 2 products · TND 6,520.000',
-            ),
+            screen.getByText('Total on this order · 70 units · 2 products'),
         ).toBeVisible();
     });
 
-    it('shows No price on an all-unpriced Edit, with no partial note (AC-4)', () => {
+    it('shows No price on an all-unpriced Edit (AC-4)', () => {
         renderForm({
             order: {
                 ...pricedEditOrder,
@@ -865,40 +928,10 @@ describe('<OrderForm> Delivery and prices (INV-39)', () => {
         ).toBeVisible();
         expect(details().getByLabelText('Total price')).toHaveValue('No price');
         expect(
-            screen.getByText(
-                'Total on this order · 80 units · 2 products · No price',
-            ),
+            screen.getByText('Total on this order · 80 units · 2 products'),
         ).toBeVisible();
         expect(
             screen.queryByText(/product has no price/),
         ).not.toBeInTheDocument();
     });
-
-    it.each([
-        [1, partialOrderOne, pricedLineProducts, 80, 2],
-        [2, partialOrderTwo, partialLineProducts, 84, 3],
-    ] as const)(
-        'shows the muted partial note for %i unpriced line(s) (AC-4)',
-        (unpriced, order, lineProducts, units, products) => {
-            renderForm({
-                order,
-                title: 'Edit order',
-                action: { url: '/orders/7', method: 'put' },
-                lineProducts,
-            });
-
-            expect(
-                screen.getByText(
-                    unpriced === 1
-                        ? '1 product has no price.'
-                        : '2 products have no price.',
-                ),
-            ).toBeVisible();
-            expect(
-                screen.getByText(
-                    `Total on this order · ${units} units · ${products} products · TND 4,450.000`,
-                ),
-            ).toBeVisible();
-        },
-    );
 });

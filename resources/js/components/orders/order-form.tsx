@@ -241,6 +241,15 @@ export function OrderForm({
         form.setData('delivery_city', found.city);
     }
 
+    // INV-39: a new client's own City, typed in the Client card, starts the order's City until the owner edits it.
+    function handleClientCityChange(city: string) {
+        if (order || cityTouched) {
+            return;
+        }
+
+        form.setData('delivery_city', city);
+    }
+
     const orderDateField = (
         <FormField
             id={`${uid}-ordered-on`}
@@ -253,6 +262,7 @@ export function OrderForm({
                     type="date"
                     max={today}
                     value={form.data.ordered_on}
+                    className="max-md:h-11"
                     onChange={(event) =>
                         form.setData('ordered_on', event.target.value)
                     }
@@ -324,7 +334,11 @@ export function OrderForm({
             id={`${uid}-delivery-city`}
             label="City"
             optional
-            hint="Where this order is delivered. Starts with the client's city."
+            hint={
+                order
+                    ? 'Where this order is delivered.'
+                    : "Where this order is delivered. Starts with the client's city."
+            }
             error={errors.delivery_city}
         >
             {(control) => (
@@ -405,25 +419,21 @@ export function OrderForm({
                 Details
             </h2>
             <div className="flex flex-col gap-4">
-                <div
-                    className={
-                        order
-                            ? 'grid gap-4 sm:grid-cols-[2fr_1fr_1fr]'
-                            : 'grid gap-4 sm:grid-cols-[2fr_1fr]'
-                    }
-                >
+                <div className="grid gap-4 sm:grid-cols-[2fr_1fr]">
                     {!client && order && (
-                        <EditClientField
-                            id={`${uid}-client`}
-                            clientId={form.data.client_id ?? ''}
-                            clientName={order.client}
-                            onChange={(chosen) =>
-                                form.setData('client_id', chosen.id)
-                            }
-                            error={errors.client_id}
-                            cities={cities ? [...cities] : undefined}
-                            sources={clientSources}
-                        />
+                        <div className="min-w-0">
+                            <EditClientField
+                                id={`${uid}-client`}
+                                clientId={form.data.client_id ?? ''}
+                                clientName={order.client}
+                                onChange={(chosen) =>
+                                    form.setData('client_id', chosen.id)
+                                }
+                                error={errors.client_id}
+                                cities={cities ? [...cities] : undefined}
+                                sources={clientSources}
+                            />
+                        </div>
                     )}
                     {orderDateField}
                     {!order && orderStatusField}
@@ -448,9 +458,6 @@ export function OrderForm({
             entries={form.data.lines}
             errors={errors}
             onChange={(lines) => form.setData('lines', lines)}
-            editing={order !== undefined}
-            totalPrice={order?.total_price ?? null}
-            unpricedLines={order?.unpriced_lines ?? 0}
         />
     );
 
@@ -474,6 +481,7 @@ export function OrderForm({
                         sources={clientSources}
                         preset={clientPreset}
                         onClientFound={handleClientFound}
+                        onClientCityChange={handleClientCityChange}
                     />
                     {lines}
                     {details}

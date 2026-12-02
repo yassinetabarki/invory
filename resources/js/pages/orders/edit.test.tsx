@@ -157,9 +157,7 @@ describe('orders/edit page', () => {
         expect(jacketBlock.getByLabelText('Indigo')).toHaveValue('');
         expect(jacketBlock.getByText('Total 50 units')).toBeInTheDocument();
         expect(
-            screen.getAllByText(
-                'Total on this order · 80 units · 2 products · No price',
-            ),
+            screen.getAllByText('Total on this order · 80 units · 2 products'),
         ).toHaveLength(1);
 
         await user.clear(jacketBlock.getByLabelText('White'));
@@ -445,9 +443,7 @@ describe('orders/edit page', () => {
             ).getByText('TND 69.000'),
         ).toBeVisible();
         expect(
-            screen.getByText(
-                'Total on this order · 80 units · 2 products · TND 6,520.000',
-            ),
+            screen.getByText('Total on this order · 80 units · 2 products'),
         ).toBeVisible();
         expect(
             screen.getByText('Prices are saved with the order.'),
