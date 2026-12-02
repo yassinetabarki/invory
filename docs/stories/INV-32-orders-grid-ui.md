@@ -5,7 +5,7 @@ type: ui
 priority: Should
 status: Approved
 created: 2026-11-30
-amended: 2026-12-01
+amended: 2026-12-02
 tags:
   - ui-card
   - orders
@@ -167,8 +167,8 @@ The **Details** card gains, above **Note**:
 2. **Total price** — read-only, the order's saved total or **No price**; help **From the products' selling prices when the order was
    saved.** It is calculated, not typed.
 3. **City** — optional; **New order** starts with the client's city and follows it until the owner edits the City; **Edit order** keeps
-   the saved City when the client changes, and only the owner changes it. Help **Where this order is delivered. Starts with the
-   client's city.** Up to 60 characters.
+   the saved City when the client changes, and only the owner changes it. Help **Where this order is delivered.** On New, the help adds
+   **Starts with the client's city.** Up to 60 characters.
 4. **Address 1** — optional, one line; up to 200 characters; help **Street and number.**
 
 The client's **City** in the **Client** card stays the client's own city. The order's **City** is its delivery city; once the order is
@@ -269,7 +269,8 @@ existing confirm window and words.
 - **Status messages:** **Status changed to En cours de livraison.** (with the chosen word) · **Couldn't change the status. Try again.** ·
   **This order was deleted. Refresh the list.**
 - **Edit order and New order:** **Order status** · **Total price** · **City** · **Address 1** · **From the products' selling prices when
-  the order was saved.** · **Where this order is delivered. Starts with the client's city.** · **Street and number.** · **No price** ·
+  the order was saved.** · **Where this order is delivered.** (Edit) · **Where this order is delivered. Starts with the client's city.**
+  (New) · **Street and number.** · **No price** ·
   **Prices are saved with the order.** · **City must be 60 characters or fewer.** · **Address 1 must be 200 characters or fewer.** ·
   **Note (optional)** · **Save order** · **Cancel** · **Order updated.**
 - **Order page:** **Order status** · **Deliver to** · **No price** · **1 product has no price.** · **N products have no price.**; the
@@ -345,4 +346,6 @@ the design spec). Below 1024 px the grid is not shown: the same compact card is 
 
 > [!note] No open question
 > The human answered the twelve product questions and validated this card on 2026-11-30. The line-price/**No price**, partial-note,
-> City/limits and form-price additions were approved on 2026-12-01; the card stays `Approved`.
+> City/limits and form-price additions were approved on 2026-12-01. The Edit City hint change (Edit: **Where this order is delivered.**;
+> New: **Where this order is delivered. Starts with the client's city.**) was made on 2026-12-02 and needs the human's yes; the card
+> stays `Approved`.
