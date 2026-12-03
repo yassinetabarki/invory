@@ -100,8 +100,9 @@ product-owner may flatten all thirteen to neutral; the word always carries the s
   leaves without choosing. Nothing writes on focus alone.
 - **Any member** may change it; the pill is never disabled by roles (decision 3).
 - **The Delivery status sits beside it as a label** in the Orders list and grid: under the pill, muted **Delivery: In progress**
-  (or Not started / Delivered / Cancelled). The counts are not repeated in the wide grid (decision 8); the page totals and the order
-  page carry them.
+  (or Not started / Delivered / Cancelled). The counts stay out of the status cell: today's list keeps its Ordered / To deliver /
+  Delivered columns, and the wide grid puts them in the **Quantity** cell's muted second line; the page totals and the order page
+  carry them too.
 - **Edit order**: a labelled **Order status** field in **Details**, the same thirteen, preselected Confirmé on New order; required; errors
   under the field. Nothing saves until **Save order**.
 - **The order page**: a line under the page description — grey **Order status**, then the pill, read-only.
@@ -148,7 +149,7 @@ Boards: `Inv38GridDefault`, `Inv38GridScrolled`
 | 8 | **Total price** | `TND 6,520.000` | right, number font | 160 | — | the saved snapshot; **No price**; partial total with a muted `1 product has no price`; never cut or wrapped |
 | 9 | **Note** | `Deliver before 5 Nov, call before.` | left | 168 | — | two lines then `…` |
 | 10 | **Source** | `Instagram` / `Walk-in / shop` | left | 112 | — | the client's source (decision 7) |
-| 11 | **Quantity** | `80 units` | right, number font | 120 | — | the order's total units only (decision 8); no progress line |
+| 11 | **Quantity** | `80 units`<br>`70 to deliver · 5 delivered · 5 cancelled` | right, number font | 200 | — | the order's total units (decision 8), then its delivery counts on a muted second line; a part with zero is left out; "delivered" shows whenever any unit is delivered |
 | 12 | **Actions** (sr-only header) | Edit, Delete | right | 88 | right | today's names: "Edit order of Amira Ben Salah on 28 Oct 2026"; 44 px on touch |
 
 - **Empty cells**: Address 1, City and Note read `—` (screen reader "Empty"); Total price reads **No price**.
@@ -158,10 +159,12 @@ Boards: `Inv38GridDefault`, `Inv38GridScrolled`
 ### Sorting and filtering — INV-38
 
 - **Default: newest first** (order date, then recording).
-- **Sortable headers: Date and Order status only.** Date toggles newest/oldest. Order status groups by the thirteen in the fixed list
-  order, newest first inside a status; a second press reverses. The sorted header shows an arrow and `aria-sort`; the header is a
-  button named "Sort by order status".
-- Phone and tablet: **Sort** in the sheet/bar — **Newest first** (default) · **Oldest first** · **By order status**.
+- **Sortable headers: Date and Order status only, from 1024 px and up** (the grid's breakpoint). Date toggles newest/oldest. Order
+  status groups by the thirteen in the fixed list order, newest first inside a status; a second press reverses. The sorted header
+  shows an arrow and `aria-sort`; the header is a button named "Sort by order status".
+- **Sort is also a control** in the **768–1279 filter bar** and the phone **Filters** sheet — **Newest first** (default) ·
+  **Oldest first** · **By order status**. At 1024–1279 the headers and the bar's **Sort** are both available; at 1280 px and up the
+  headers carry it alone.
 - **Filters**: Delivery = today's four options (Open orders default, Delivered, Cancelled, All orders); Order status = **All
   statuses** (default) + the thirteen, in the fixed order. Selecting a Delivery option never changes the Order status filter and
   the reverse. All state in the page address.
@@ -205,14 +208,16 @@ Board: `Inv39Edit`
 Boards: `Inv32Phone`, `Inv38Phone`
 
 - **Below 1024 px** the list is cards; there is no column chooser. The filters are the bar's (md and up) or the **Filters**
-  sheet (phone).
+  sheet (phone), and **Sort** sits with them (bar at 768–1279, sheet on the phone). The Date and Order status headers sort from
+  1024 px up; at 1024–1279 the headers and the bar's **Sort** are both available.
 - **INV-32**: today's card, with the Order status pill (44 px) in place of the delivery badge; the bar and the To deliver/Delivered
   line stay.
 - **INV-38 compact card** (decision 11): line 1 the **full name** (a link to the order) and the **Order status pill**; line 2
   **15 Oct 2026** (left, muted) and **TND 6,520.000** or **No price** (right, number font); line 3 the first product with its
-  variants (`50 × Denim Jacket (Indigo S 10 · M 20 · L 15 · XL 5)`), then `+ 1 more product` when there are more. Nothing else: no
-  phone, city, address, note, delivery word, bar, Edit or Delete — all on the order page, one tap on the name. If the name and the
-  longest pill do not fit, the pill moves under the name.
+  variants (`50 × Denim Jacket (Indigo S 10 · M 20 · L 15 · XL 5)`), then `+ 1 more product` when there are more. **Edit** and
+  **Delete** keep their 44 px buttons under the card, with today's names. Nothing else: no phone, city, address, note, delivery
+  word or bar — all on the order page, one tap on the name. If the name and the longest pill do not fit, the pill moves under the
+  name.
 - Nothing scrolls sideways at 320 px; no status word is cut.
 
 ### Dark mode
@@ -223,8 +228,8 @@ All tokens; the five tones flip through their dark pairs; the pinned divider, fa
 
 | Screen · state | What is on screen (exact words) |
 |---|---|
-| List/grid · default | INV-32's table or INV-38's grid; three open orders; pills **Confirmé**, **En cours de livraison**, **Réalisation**; muted **Delivery: Not started / In progress / In progress**; `TND 178.000`, `TND 267.000`, `TND 6,520.000`; Quantity `80 units`. |
-| List/grid · all orders | The same with Mehdi Jaziri (**Pickup**, Delivery Delivered, `12 units`) and Nour Gharbi (**Remboursement**, Delivery Cancelled, `2 units`, **No price**). |
+| List/grid · default | INV-32's table or INV-38's grid; three open orders; pills **Confirmé**, **En cours de livraison**, **Réalisation**; muted **Delivery: Not started / In progress / In progress**; `TND 178.000`, `TND 267.000`, `TND 6,520.000`; Quantity `80 units`, then `70 to deliver · 5 delivered · 5 cancelled`. |
+| List/grid · all orders | The same with Mehdi Jaziri (**Pickup**, Delivery Delivered, `12 units`, then `12 delivered`) and Nour Gharbi (**Remboursement**, Delivery Cancelled, `2 units`, then `2 cancelled`, **No price**). |
 | Loading | Header, totals and filters at once; the column headers and five skeleton rows (bars for text, a pill for the status, short bars for numbers). No words, no spinner. |
 | Error | **Couldn't load the orders.** · **Try again**. |
 | No orders at all | **No orders yet** · "Record a client's order to keep track of what you've promised to make." · **New order**; filters hidden. |
@@ -236,7 +241,7 @@ All tokens; the five tones flip through their dark pairs; the pinned divider, fa
 | Order status · order gone | Toast **This order was deleted. Refresh the list.**; the row stays until the next load. |
 | Prices | **No price** for an order with no priced product; `TND 4,450.000` plus muted **1 product has no price** for a partial one; `No price` on the product line in New/Edit order. |
 | Edit order | The Details above (Client + Order date, Order status + read-only **Total price**, City + Address 1, Note); the Products band **Total on this order · 80 units · 2 products** and **Prices are saved with the order.**; **Save order** keeps its label and spins; errors under their field. |
-| Compact card | As the board; **No price** where needed; `+ 1 more product`. |
+| Compact card | As the board; **No price** where needed; `+ 1 more product`; **Edit** and **Delete** at 44 px under the card. |
 | Long content | A 100-character name cuts with `…` in one line (link name full); an address cuts with `…`; a note stops at two lines; 12 products make `+ 9 more products`; 7-digit quantities fit; money never cuts or wraps. |
 | Dark mode | Every tone, the muted delivery and second lines, the header and the pinned dividers meet 4.5:1 / 3:1. |
 
@@ -273,7 +278,7 @@ All tokens; the five tones flip through their dark pairs; the pinned divider, fa
 | Eleven-column grid, one row per order, pinned + horizontal scroll | — | — | **builds** |
 | Total price snapshot, **No price**, the Total price column and band | — | **builds** the snapshot, **No price**, the read-only form total and the band | adds the Total price column |
 | Per-order Address 1 and City, prefilled; grid columns; order page delivery line | — | **builds** the fields, the client-city follow and the order page line | adds the City and Address 1 columns |
-| Sorting Date + Order status; phone Sort | — | — | **builds** |
+| Sorting Date + Order status; Sort in the 768–1279 bar and the phone sheet | — | — | **builds** |
 | Compact phone card | — | — | **builds** |
 | Search, Client filter, totals, 25/page, delete dialog, tracker | unchanged | unchanged | unchanged |
 
@@ -373,8 +378,9 @@ INV-38 · compact card · 375
 │ 50 × Denim Jacket (Indigo S 10 · M …)│
 │ + 1 more product                     │
 └──────────────────────────────────────┘
+ [ ✎ Edit ]  [ 🗑 Delete ]   44 px each
  44 px pill; name is the link;
- nothing else on the card.
+ Edit and Delete sit under the card.
 ```
 
 ## Options and recommendation
@@ -404,16 +410,18 @@ INV-38 · compact card · 375
   - AC-6 · One row per order with Date, Full name, Phone, Order status, City, Address 1, Products, Total price, Note, Source,
     Quantity and the actions, all shown, horizontally scrollable at 1024 px and up, Date/Full name and actions pinned, the page not
     scrolling sideways.
-  - AC-7 · Products lists each product with its variants (up to 3, then `+ 2 more products`); Quantity is the order's total units.
+  - AC-7 · Products lists each product with its variants (up to 3, then `+ 2 more products`); Quantity is the order's total units,
+    then its delivery counts (`80 units`, then `70 to deliver · 5 delivered · 5 cancelled`), a part with zero left out.
   - AC-8 · Total price is the saved snapshot; a product with no selling price shows **No price** and is left out; an order with no
     priced product reads **No price**; a partial one shows the amount and **1 product has no price**. Later product price changes
     never rewrite a saved order.
   - AC-9 · New order and Edit order hold optional **Address 1** and **City**; New order's City starts with the client's city and
     follows the City typed in the Client card until edited, while Edit order keeps the saved City; the grid and the order page show
     the order's values; the order page adds the delivery line when Address 1 is set.
-  - AC-10 · Sorting is Date and Order status only; the phone/tablet Sort offers Newest first, Oldest first, By order status.
-  - AC-11 · The phone card is compact: name, Order status pill, date, price, first product + N more; the name opens the order; the
-    status is editable; nothing else.
+  - AC-10 · The Date and Order status headers sort from 1024 px and up; **Sort** in the 768–1279 filter bar and the phone **Filters**
+    sheet offers Newest first, Oldest first, By order status (at 1024–1279 the headers and the bar's Sort are both available).
+  - AC-11 · The phone card is compact: name, Order status pill, date, price, first product + N more, Edit and Delete at 44 px under
+    the card; the name opens the order; the status is editable; nothing else.
   - AC-12 · The states and words above, dark mode, long content and 320 px hold.
 - **Exact microcopy:** **Order status** (the field, its filter and the sheet) · **Delivery** · **All statuses** · the thirteen labels ·
   **Delivery: In progress** ·
