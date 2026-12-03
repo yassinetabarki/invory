@@ -11,6 +11,10 @@ import { boutiqueLina, ref } from '@/test/fixtures/clients';
 import { resetInertiaMock, setPageProps } from '@/test/inertia';
 import type { Order, OrderLine, OrderProduct } from '@/types/domain';
 
+const device = vi.hoisted(() => ({ mobile: false }));
+
+vi.mock('@/hooks/use-mobile', () => ({ useIsMobile: () => device.mobile }));
+
 vi.mock('@inertiajs/react', async (importOriginal) => {
     const { createInertiaModule } = await import('@/test/inertia');
 
@@ -125,6 +129,7 @@ describe('<OrdersGrid>', () => {
         });
         onSort.mockClear();
         onDelete.mockClear();
+        device.mobile = false;
     });
 
     it('shows the eleven columns and one row per order with the card example (AC-1)', async () => {
@@ -400,7 +405,7 @@ describe('<OrdersGrid>', () => {
         expect(region).toHaveAttribute('tabindex', '0');
         expect(region).toHaveClass('max-h-[70vh]', 'overflow-auto');
         expect(
-            grid().getByRole('table', { name: 'Orders, all columns' }),
+            grid().getByRole('table', { name: 'Orders' }),
         ).toBeInTheDocument();
 
         expect(headers[0]).toHaveClass('sticky', 'top-0', 'left-0');
@@ -411,6 +416,82 @@ describe('<OrdersGrid>', () => {
         expect(row[1]).toHaveClass('sticky');
         expect(row[1]).toHaveStyle({ left: '112px' });
         expect(row[11]).toHaveClass('sticky', 'right-0');
+    });
+
+    it('shows the compact card below lg with only the card fields and 44 px actions (AC-5)', async () => {
+        device.mobile = true;
+        const { user } = renderGrid();
+
+        const list = screen.getByRole('list', { name: 'Orders' });
+        const card = within(list).getAllByRole('listitem')[0];
+
+        expect(list).toHaveClass('lg:hidden');
+        expect(card).toHaveClass('bg-card', 'text-card-foreground');
+        expect(card.querySelector('table')).toBeNull();
+        expect(
+            within(card).getByRole('link', { name: 'Boutique Lina' }),
+        ).toHaveAttribute('href', '/orders/7');
+        expect(
+            within(card).getByRole('button', {
+                name: "Order status of Boutique Lina's order of 15 Oct 2026",
+            }),
+        ).toHaveTextContent('Réalisation');
+        expect(card).toHaveTextContent('15 Oct 2026');
+        expect(card).toHaveTextContent('TND 6,520.000');
+        expect(card).toHaveTextContent(
+            '50 × Denim Jacket (White S 10 · M 20 · L 15 · XL 5)',
+        );
+        expect(card).toHaveTextContent('+ 1 more product');
+
+        const edit = within(card).getByRole('link', {
+            name: 'Edit order of Boutique Lina on 15 Oct 2026',
+        });
+        const remove = within(card).getByRole('button', {
+            name: 'Delete order of Boutique Lina on 15 Oct 2026',
+        });
+
+        expect(edit).toHaveClass('h-11');
+        expect(remove).toHaveClass('h-11');
+        expect(card).not.toHaveTextContent('71 234 567');
+        expect(card).not.toHaveTextContent('Tunis');
+        expect(card).not.toHaveTextContent('12 Rue de Marseille');
+        expect(card).not.toHaveTextContent('Instagram');
+        expect(card).not.toHaveTextContent('Deliver before 5 Nov');
+        expect(card).not.toHaveTextContent('to deliver');
+        expect(card).not.toHaveTextContent('delivered');
+        expect(card).not.toHaveTextContent('cancelled');
+        expect(card).not.toHaveTextContent(/Delivery:/);
+
+        await user.click(remove);
+        expect(onDelete).toHaveBeenCalledExactlyOnceWith(lina);
+    });
+
+    it('shows five skeleton rows and five skeleton cards while loading, with no empty state (AC-2)', () => {
+        render(
+            <OrdersGrid
+                orders={[lina]}
+                orderStatuses={orderStatusOptions}
+                sort="date"
+                direction="desc"
+                onSort={onSort}
+                onDelete={onDelete}
+                loading
+            />,
+        );
+
+        const region = screen.getByRole('region', {
+            name: 'Orders, all columns',
+        });
+        const list = screen.getByRole('list', { name: 'Orders' });
+
+        expect(within(region).getAllByRole('row')).toHaveLength(6);
+        expect(within(list).getAllByRole('listitem')).toHaveLength(5);
+        expect(screen.queryByRole('status')).not.toBeInTheDocument();
+        expect(screen.queryByText('No orders yet')).not.toBeInTheDocument();
+        expect(screen.queryByText('Boutique Lina')).not.toBeInTheDocument();
+        expect(
+            screen.queryByText('Scroll sideways for more columns.'),
+        ).not.toBeInTheDocument();
     });
 
     it('shows the sideways-scroll line only while the grid overflows (AC-2)', () => {

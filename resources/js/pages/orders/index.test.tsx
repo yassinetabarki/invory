@@ -148,10 +148,27 @@ const LIST_VISIT_OPTIONS = {
     preserveState: true,
     preserveScroll: true,
     replace: true,
+    onStart: expect.any(Function),
+    onFinish: expect.any(Function),
+    onError: expect.any(Function),
+    onHttpException: expect.any(Function),
+    onNetworkError: expect.any(Function),
 };
 
 function grid() {
     return within(screen.getByRole('region', { name: 'Orders, all columns' }));
+}
+
+type ListVisitOptions = {
+    onStart: () => void;
+    onFinish: () => void;
+    onError: () => void;
+    onHttpException: () => boolean;
+    onNetworkError: () => boolean;
+};
+
+function lastListOptions(): ListVisitOptions {
+    return inertiaMock.router.get.mock.calls.at(-1)?.[2] as ListVisitOptions;
 }
 
 describe('orders/index page', () => {
@@ -201,21 +218,79 @@ describe('orders/index page', () => {
         ).toBeInTheDocument();
     });
 
-    it('renders the desktop grid and keeps the compact table as the narrow fallback (AC-1)', () => {
+    it('renders the desktop grid and the compact card below lg (AC-1, AC-5)', () => {
         renderPage(withOrders([lina]));
+
+        const cardList = screen.getByRole('list', { name: 'Orders' });
 
         expect(grid().getByText('Boutique Lina')).toBeVisible();
         expect(
-            grid().getByRole('table', { name: 'Orders, all columns' }),
+            grid().getByRole('table', { name: 'Orders' }),
         ).toBeInTheDocument();
+        expect(within(cardList).getByText('Boutique Lina')).toBeVisible();
+        expect(cardList).toHaveClass('lg:hidden');
         expect(
             screen
                 .getByRole('region', { name: 'Orders, all columns' })
                 .closest('div.hidden'),
         ).toHaveClass('lg:block');
         expect(
-            screen.getByRole('list', { name: 'Orders' }).parentElement,
-        ).toHaveClass('lg:hidden');
+            screen.queryByRole('table', { name: 'Orders, all columns' }),
+        ).not.toBeInTheDocument();
+    });
+
+    it('offers Sort in the 768–1279 bar, maps the three choices and excludes it from the count (AC-4)', async () => {
+        const { user } = renderPage(withOrders([lina]));
+
+        const sortSelect = screen.getByRole('combobox', { name: 'Sort' });
+
+        expect(sortSelect).toHaveTextContent('Newest first');
+        expect(sortSelect.parentElement).toHaveClass('xl:hidden');
+
+        await user.click(sortSelect);
+
+        expect(
+            screen.getAllByRole('option').map((option) => option.textContent),
+        ).toEqual(['Newest first', 'Oldest first', 'Order status']);
+
+        await user.click(screen.getByRole('option', { name: 'Oldest first' }));
+
+        expect(inertiaMock.router.get).toHaveBeenLastCalledWith(
+            '/orders',
+            { direction: 'asc' },
+            LIST_VISIT_OPTIONS,
+        );
+
+        await user.click(screen.getByRole('combobox', { name: 'Sort' }));
+        await user.click(screen.getByRole('option', { name: 'Order status' }));
+
+        expect(inertiaMock.router.get).toHaveBeenLastCalledWith(
+            '/orders',
+            { sort: 'status', direction: 'asc' },
+            LIST_VISIT_OPTIONS,
+        );
+    });
+
+    it('holds Sort in the phone Filters sheet without counting it (AC-4, AC-7)', async () => {
+        device.mobile = true;
+        const { user } = renderPage(
+            withOrders([lina], { sort: 'status', direction: 'asc' }),
+        );
+
+        await user.click(screen.getByRole('button', { name: 'Filters' }));
+
+        const panel = within(screen.getByRole('dialog', { name: 'Filters' }));
+
+        expect(panel.getByRole('combobox', { name: 'Sort' })).toHaveTextContent(
+            'Order status',
+        );
+        expect(
+            panel.getByRole('combobox', { name: 'Delivery' }),
+        ).toHaveTextContent('Open orders');
+        expect(
+            panel.getByRole('combobox', { name: 'Order status' }),
+        ).toHaveTextContent('All statuses');
+        device.mobile = false;
     });
 
     it('sorts Date newest-first then oldest, omitting both defaults from the address (AC-4)', async () => {
@@ -422,6 +497,79 @@ describe('orders/index page', () => {
             expect(screen.getByRole('searchbox')).toHaveValue('');
         },
     );
+
+    it('shows five skeleton rows and cards while a list visit loads, keeping the filters (AC-2)', async () => {
+        const { user } = renderPage(withOrders([lina]));
+
+        await user.click(screen.getByRole('combobox', { name: 'Delivery' }));
+        await user.click(screen.getByRole('option', { name: 'All orders' }));
+
+        const options = lastListOptions();
+
+        act(() => options.onStart());
+
+        expect(grid().getAllByRole('row')).toHaveLength(6);
+        expect(
+            within(screen.getByRole('list', { name: 'Orders' })).getAllByRole(
+                'listitem',
+            ),
+        ).toHaveLength(5);
+        expect(screen.queryByText('No orders yet')).not.toBeInTheDocument();
+        expect(screen.queryByRole('status')).not.toBeInTheDocument();
+        expect(
+            screen.getByRole('combobox', { name: 'Delivery' }),
+        ).toBeInTheDocument();
+
+        act(() => options.onFinish());
+
+        expect(grid().getAllByRole('row')).toHaveLength(2);
+    });
+
+    it('shows the load error with Try again and reruns the current filters and sort (AC-2)', async () => {
+        const { user } = renderPage(
+            withOrders([lina], {
+                search: 'lina',
+                sort: 'status',
+                direction: 'asc',
+            }),
+        );
+
+        await user.click(screen.getByRole('combobox', { name: 'Delivery' }));
+        await user.click(screen.getByRole('option', { name: 'All orders' }));
+
+        const options = lastListOptions();
+
+        act(() => {
+            options.onHttpException();
+            options.onFinish();
+        });
+
+        expect(screen.getByRole('alert')).toHaveTextContent(
+            "Couldn't load the orders.",
+        );
+        expect(
+            screen.getByRole('button', { name: 'Try again' }),
+        ).toBeInTheDocument();
+        expect(
+            screen.getByRole('combobox', { name: 'Delivery' }),
+        ).toBeInTheDocument();
+        expect(
+            screen.queryByText('No orders match your filters'),
+        ).not.toBeInTheDocument();
+
+        await user.click(screen.getByRole('button', { name: 'Try again' }));
+
+        expect(inertiaMock.router.get).toHaveBeenLastCalledWith(
+            '/orders',
+            {
+                search: 'lina',
+                status: 'all',
+                sort: 'status',
+                direction: 'asc',
+            },
+            LIST_VISIT_OPTIONS,
+        );
+    });
 
     it('clears Delivery and Order status together (AC-5)', async () => {
         const { user } = renderPage(

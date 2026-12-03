@@ -37,9 +37,13 @@ type OrdersFiltersProps = {
     orderStatus: OrderStatus | 'all';
     /** "All statuses", then the thirteen words, from the server. */
     orderStatusFilters: Option<OrderStatus | 'all'>[];
+    /** INV-38: Date/Status sorting. */
+    sort: 'date' | 'status';
+    direction: 'asc' | 'desc';
     onSearchChange: (text: string) => void;
     onStatusChange: (status: OrderStatusFilter) => void;
     onOrderStatusChange: (status: OrderStatus | 'all') => void;
+    onSortChange: (sort: 'date' | 'status', direction: 'asc' | 'desc') => void;
     /** INV-4, AC-7: one client's orders; null for "All clients". */
     client: ClientRef | null;
     onClientChange: (client: ClientRef | null) => void;
@@ -55,9 +59,12 @@ export function OrdersFilters({
     statuses,
     orderStatus,
     orderStatusFilters,
+    sort,
+    direction,
     onSearchChange,
     onStatusChange,
     onOrderStatusChange,
+    onSortChange,
     client,
     onClientChange,
 }: OrdersFiltersProps) {
@@ -108,6 +115,36 @@ export function OrdersFilters({
                         {option.label}
                     </SelectItem>
                 ))}
+            </SelectContent>
+        </Select>
+    );
+    const sortValue =
+        sort === 'status'
+            ? 'status'
+            : direction === 'asc'
+              ? 'date-asc'
+              : 'date-desc';
+    const sortSelect = (
+        <Select
+            value={sortValue}
+            onValueChange={(value) => {
+                if (value === 'status') {
+                    onSortChange('status', 'asc');
+                } else {
+                    onSortChange('date', value === 'date-asc' ? 'asc' : 'desc');
+                }
+            }}
+        >
+            <SelectTrigger
+                id="orders-sort"
+                className="w-full min-w-0 data-[size=default]:h-11 xl:data-[size=default]:h-9"
+            >
+                <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+                <SelectItem value="date-desc">Newest first</SelectItem>
+                <SelectItem value="date-asc">Oldest first</SelectItem>
+                <SelectItem value="status">Order status</SelectItem>
             </SelectContent>
         </Select>
     );
@@ -162,8 +199,8 @@ export function OrdersFilters({
                         <SheetHeader className="p-0">
                             <SheetTitle>Filters</SheetTitle>
                             <SheetDescription className="sr-only">
-                                Delivery, order status and client of the orders
-                                shown.
+                                Delivery, order status, client and sort of the
+                                orders shown.
                             </SheetDescription>
                         </SheetHeader>
                         <div className="flex flex-col gap-2">
@@ -184,6 +221,10 @@ export function OrdersFilters({
                                 Client
                             </p>
                             {clientPicker}
+                        </div>
+                        <div className="flex flex-col gap-2">
+                            <Label htmlFor="orders-sort">Sort</Label>
+                            {sortSelect}
                         </div>
                     </SheetContent>
                 </Sheet>
@@ -206,6 +247,11 @@ export function OrdersFilters({
                             Client
                         </p>
                         {clientPicker}
+                    </div>
+
+                    <div className="flex min-w-0 flex-col gap-2 md:flex-1 xl:hidden">
+                        <Label htmlFor="orders-sort">Sort</Label>
+                        {sortSelect}
                     </div>
                 </>
             )}

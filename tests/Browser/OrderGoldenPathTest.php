@@ -375,19 +375,22 @@ it('records an order through Search products and the colour grid, then finds it 
         )->toBeTrue();
     }, $page);
 
-    GoldenPathStep::run('orders list: the filter bar at 1024 px, two rows', function () use ($page) {
+    GoldenPathStep::run('orders list: the filter bar at 1024 px, two rows, with Sort', function () use ($page, $browser) {
         $page->resize(1024, 900);
         $page->assertScript(orderFiltersLayout(1024, false), 'ok');
+        expect($browser->getByRole('combobox', ['name' => 'Sort', 'exact' => true])->isVisible())->toBeTrue();
     }, $page);
 
-    GoldenPathStep::run('orders list: the filter bar at 768 px, two rows', function () use ($page) {
+    GoldenPathStep::run('orders list: the filter bar at 768 px, two rows, with Sort', function () use ($page, $browser) {
         $page->resize(768, 900);
         $page->assertScript(orderFiltersLayout(768, false), 'ok');
+        expect($browser->getByRole('combobox', ['name' => 'Sort', 'exact' => true])->isVisible())->toBeTrue();
     }, $page);
 
-    GoldenPathStep::run('orders list: the filter bar at 1280 px, one row', function () use ($page) {
+    GoldenPathStep::run('orders list: the filter bar at 1280 px, one row, without Sort', function () use ($page, $browser) {
         $page->resize(1280, 900);
         $page->assertScript(orderFiltersLayout(1280, true), 'ok');
+        expect($browser->getByRole('combobox', ['name' => 'Sort', 'exact' => true])->isVisible())->toBeFalse();
     }, $page);
 
     GoldenPathStep::run('orders list: the grid at 1024 px, pinned and scrolling', function () use ($page) {
@@ -398,6 +401,132 @@ it('records an order through Search products and the colour grid, then finds it 
     GoldenPathStep::run('orders list: the grid at 1440 px, pinned and scrolling', function () use ($page) {
         $page->resize(1440, 900);
         $page->assertScript(ordersGridLayout(1440), 'ok');
+        $page->resize(1280, 900);
+    }, $page);
+
+    GoldenPathStep::run('orders list: the compact card at 375 px, its Filters Sort and a card status change', function () use ($page, $browser) {
+        $page->resize(375, 812);
+
+        // AC-5: only the card fields; no phone, city, address, source, note, delivery word or progress counts. The card,
+        // its name link and its status pill need a moment after the resize.
+        $page->assertScript(<<<'JS'
+        (async () => {
+            for (let attempt = 0; attempt < 20; attempt++) {
+                const list = document.querySelector('ul[aria-label="Orders"]');
+                const card = list?.querySelector('li');
+                if (window.innerWidth === 375 && card && card.getBoundingClientRect().width > 0) {
+                    const text = card.innerText.replace(/\s+/g, ' ').trim();
+                    const forbidden = ['71 234 567', 'Tunis', '12 Rue de Marseille', 'Instagram', 'Deliver before 30 Oct', 'to deliver', 'delivered', 'cancelled', 'Delivery:'];
+                    const found = forbidden.filter((part) => text.includes(part));
+                    const wanted = ['Boutique Lina', '15 Oct 2026', 'TND', '6,520.000', '50 × Denim Jacket', '+ 1 more product'];
+                    const missing = wanted.filter((part) => !text.includes(part));
+                    const link = Array.from(card.querySelectorAll('a')).find((anchor) => anchor.textContent.trim() === 'Boutique Lina');
+                    const pill = card.querySelector(`button[aria-label="Order status of Boutique Lina's order of 15 Oct 2026"]`);
+
+                    if (!link || !pill) {
+                        return 'the card name link or status pill is missing';
+                    }
+
+                    if (found.length === 0 && missing.length === 0) {
+                        return 'ok';
+                    }
+
+                    return `forbidden=${found.join(',')} missing=${missing.join(',')}`;
+                }
+
+                await new Promise((resolve) => setTimeout(resolve, 100));
+            }
+
+            return 'the compact card is not visible';
+        })()
+        JS, 'ok');
+
+        $page->assertScript(<<<'JS'
+        (() => {
+            const card = document.querySelector('ul[aria-label="Orders"] > li');
+            if (!card) return 'no card';
+            const actions = Array.from(card.querySelectorAll('a,button')).filter((element) => /^(Edit|Delete) order of/.test(element.getAttribute('aria-label') ?? ''));
+            return actions.length === 2 && actions.every((element) => element.getBoundingClientRect().height >= 44) ? 'ok' : actions.map((element) => element.getAttribute('aria-label') + ':' + element.getBoundingClientRect().height).join(' | ');
+        })()
+        JS, 'ok');
+
+        // The Filters sheet holds Sort; choosing Oldest first stays out of the Filters badge.
+        $browser->getByRole('button', ['name' => 'Filters', 'exact' => true])->click();
+
+        // The sheet animates in; wait for its Sort control.
+        $page->assertScript(<<<'JS'
+        (async () => {
+            for (let attempt = 0; attempt < 20; attempt++) {
+                const sort = document.querySelector('[role="dialog"] #orders-sort');
+                if (sort && sort.getBoundingClientRect().width > 0) {
+                    return 'ok';
+                }
+
+                await new Promise((resolve) => setTimeout(resolve, 100));
+            }
+
+            return 'the Filters sheet Sort is not visible';
+        })()
+        JS, 'ok');
+
+        $filters = $browser->getByRole('dialog', ['name' => 'Filters', 'exact' => true]);
+        $filters->getByRole('combobox', ['name' => 'Sort', 'exact' => true])->click();
+        $browser->getByRole('option', ['name' => 'Oldest first', 'exact' => true])->click();
+        $browser->getByRole('button', ['name' => 'Close', 'exact' => true])->click();
+
+        // The sheet closes; the Filters button remains, with no Sort in its count.
+        $page->assertScript(<<<'JS'
+        (async () => {
+            for (let attempt = 0; attempt < 20; attempt++) {
+                const button = Array.from(document.querySelectorAll('button'))
+                    .find((candidate) => candidate.textContent.trim() === 'Filters');
+                if (document.querySelectorAll('[role="dialog"]').length === 0 && button && button.getBoundingClientRect().width > 0) {
+                    return 'ok';
+                }
+
+                await new Promise((resolve) => setTimeout(resolve, 100));
+            }
+
+            return 'the Filters button is not visible';
+        })()
+        JS, 'ok');
+
+        // The card's own INV-32 sheet changes the status; the 1280 grid later changes it to Réalisation.
+        $browser->getByRole('list', ['name' => 'Orders', 'exact' => true])
+            ->getByRole('listitem')->first()
+            ->getByRole('button', ['name' => "Order status of Boutique Lina's order of 15 Oct 2026", 'exact' => true])->click();
+        $orderStatus = $browser->getByRole('dialog', ['name' => 'Order status', 'exact' => true]);
+        $orderStatus->getByRole('option', ['name' => 'Pickup', 'exact' => true])->click();
+        $page->assertSee('Status changed to Pickup.');
+        $page->assertScript(<<<'JS'
+        (async () => {
+            const read = () => {
+                const card = document.querySelector('ul[aria-label="Orders"] > li');
+                return card ? card.innerText.replace(/\s+/g, ' ').trim() : '';
+            };
+
+            for (let attempt = 0; attempt < 20; attempt++) {
+                if (read().includes('Pickup')) {
+                    return 'Pickup';
+                }
+
+                await new Promise((resolve) => setTimeout(resolve, 100));
+            }
+
+            return read();
+        })()
+        JS, 'Pickup');
+
+        $page->resize(320, 800);
+        $page->assertScript(<<<'JS'
+        (() => {
+            const root = document.documentElement;
+            const body = document.body;
+            return root.scrollWidth <= window.innerWidth && body.scrollWidth <= window.innerWidth
+                ? 'ok'
+                : `${root.scrollWidth}/${body.scrollWidth} > ${window.innerWidth}`;
+        })()
+        JS, 'ok');
         $page->resize(1280, 900);
     }, $page);
 

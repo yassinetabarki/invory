@@ -8,7 +8,6 @@ import {
     OrdersGrid,
     type OrdersGridSort,
 } from '@/components/orders/orders-grid';
-import { OrdersTable } from '@/components/orders/orders-table';
 import { EmptyState } from '@/components/shared/empty-state';
 import { SEARCH_DEBOUNCE_MS } from '@/components/shared/filters-bar';
 import { PageHeader } from '@/components/shared/page-header';
@@ -70,6 +69,8 @@ export default function OrdersIndex({
     const [seenSort, setSeenSort] = useState(
         `${serverFilters.sort}:${serverFilters.direction}`,
     );
+    const [loading, setLoading] = useState(false);
+    const [loadError, setLoadError] = useState(false);
 
     const [deleting, setDeleting] = useState<Order | null>(null);
     const [deleteProcessing, setDeleteProcessing] = useState(false);
@@ -138,6 +139,22 @@ export default function OrdersIndex({
             preserveState: true,
             preserveScroll: true,
             replace: true,
+            onStart: () => {
+                setLoading(true);
+                setLoadError(false);
+            },
+            onFinish: () => setLoading(false),
+            onError: () => setLoadError(true),
+            onHttpException: () => {
+                setLoadError(true);
+
+                return false;
+            },
+            onNetworkError: () => {
+                setLoadError(true);
+
+                return false;
+            },
         });
     }
 
@@ -185,6 +202,21 @@ export default function OrdersIndex({
         setSort(column);
         setDirection(nextDirection);
         visit(emitted, status, orderStatus, column, nextDirection);
+    }
+
+    function chooseSortValue(
+        nextSort: OrdersGridSort,
+        nextDirection: 'asc' | 'desc',
+    ) {
+        setSort(nextSort);
+        setDirection(nextDirection);
+        visit(emitted, status, orderStatus, nextSort, nextDirection);
+    }
+
+    function retry() {
+        setLoadError(false);
+        setLoading(true);
+        visit(emitted, status, orderStatus, sort, direction, client);
     }
 
     function clearFilters() {
@@ -253,15 +285,44 @@ export default function OrdersIndex({
                             statuses={statuses}
                             orderStatus={orderStatus}
                             orderStatusFilters={orderStatusFilters}
+                            sort={sort}
+                            direction={direction}
                             onSearchChange={setText}
                             onStatusChange={chooseStatus}
                             onOrderStatusChange={chooseOrderStatus}
+                            onSortChange={chooseSortValue}
                             client={client}
                             onClientChange={chooseClient}
                         />
                     )}
 
-                    {isEmpty ? (
+                    {loading ? (
+                        <OrdersGrid
+                            loading
+                            orders={orders.data}
+                            orderStatuses={orderStatuses}
+                            sort={sort}
+                            direction={direction}
+                            onSort={sortBy}
+                            onDelete={askToDelete}
+                        />
+                    ) : loadError ? (
+                        <div
+                            role="alert"
+                            className="flex flex-col items-start gap-3 p-4"
+                        >
+                            <p className="text-sm font-medium">
+                                Couldn't load the orders.
+                            </p>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={retry}
+                            >
+                                Try again
+                            </Button>
+                        </div>
+                    ) : isEmpty ? (
                         <div className="p-4">
                             {!hasOrders ? (
                                 <EmptyState
@@ -304,23 +365,14 @@ export default function OrdersIndex({
                         </div>
                     ) : (
                         <>
-                            <div className="hidden lg:block">
-                                <OrdersGrid
-                                    orders={orders.data}
-                                    orderStatuses={orderStatuses}
-                                    sort={sort}
-                                    direction={direction}
-                                    onSort={sortBy}
-                                    onDelete={askToDelete}
-                                />
-                            </div>
-                            <div className="lg:hidden">
-                                <OrdersTable
-                                    orders={orders.data}
-                                    onDelete={askToDelete}
-                                    orderStatuses={orderStatuses}
-                                />
-                            </div>
+                            <OrdersGrid
+                                orders={orders.data}
+                                orderStatuses={orderStatuses}
+                                sort={sort}
+                                direction={direction}
+                                onSort={sortBy}
+                                onDelete={askToDelete}
+                            />
                             {orders.meta.last_page > 1 && (
                                 <div className="border-t px-4 py-3">
                                     <Pagination

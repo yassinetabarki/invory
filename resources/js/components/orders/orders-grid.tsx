@@ -32,6 +32,8 @@ type OrdersGridProps = {
     onSort: (column: OrdersGridSort) => void;
     /** The page opens the confirm dialog; this component never deletes. */
     onDelete: (order: Order) => void;
+    /** A page-owned list visit is running: five skeleton rows/cards, no empty state. */
+    loading?: boolean;
 };
 
 const STICKY_HEADER = 'sticky top-0 z-40 bg-card';
@@ -141,6 +143,133 @@ function Quantity({ order }: { order: Order }) {
     );
 }
 
+/** One order below 1024 px: name/pill, date, total, first product, +N more, Edit/Delete. */
+function CompactCard({
+    order,
+    orderStatuses,
+    onDelete,
+}: {
+    order: Order;
+    orderStatuses: Option<OrderStatus>[];
+    onDelete: (order: Order) => void;
+}) {
+    const { currency, locale } = useAppSettings();
+    const date = formatDate(order.ordered_on, locale);
+    const total =
+        order.total_price === null
+            ? 'No price'
+            : formatMoney(order.total_price, { currency, locale });
+    const first = order.lines[0];
+    const sizes = first ? formatOrderLineCells(first, locale) : '';
+    const hidden = order.lines.length - 1;
+    const target = `order of ${order.client} on ${date}`;
+
+    return (
+        <li className="space-y-3 border-b bg-card p-4 text-card-foreground last:border-b-0">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+                <Link
+                    href={showOrder(order.id)}
+                    title={order.client}
+                    className="min-w-0 font-semibold [overflow-wrap:anywhere] hover:underline focus-visible:underline"
+                >
+                    {order.client}
+                </Link>
+                <OrderStatusPill
+                    order={order}
+                    orderStatuses={orderStatuses}
+                    orderLabel={`${order.client}'s order of ${date}`}
+                    className="shrink-0"
+                />
+            </div>
+            <p className="text-sm text-muted-foreground">{date}</p>
+            <p className="font-mono font-medium tabular-nums">{total}</p>
+            {first && (
+                <div className="flex flex-col gap-1 text-sm">
+                    <p className="[overflow-wrap:anywhere]">
+                        <span className="font-mono tabular-nums">
+                            {formatCount(first.quantity, locale)}
+                        </span>{' '}
+                        ×{' '}
+                        {first.product.deleted ? (
+                            first.product.name
+                        ) : (
+                            <Link
+                                href={showProduct(first.product.id)}
+                                className="font-semibold hover:underline focus-visible:underline"
+                            >
+                                {first.product.name}
+                            </Link>
+                        )}
+                        {sizes !== '' && (
+                            <span className="text-muted-foreground">
+                                {' '}
+                                ({sizes})
+                            </span>
+                        )}
+                    </p>
+                    {hidden > 0 && (
+                        <p className="text-muted-foreground">
+                            + {hidden} more{' '}
+                            {hidden === 1 ? 'product' : 'products'}
+                        </p>
+                    )}
+                </div>
+            )}
+            <div className="flex flex-wrap gap-2">
+                <Button asChild variant="outline" className="h-11">
+                    <Link href={edit(order.id)} aria-label={`Edit ${target}`}>
+                        <Pencil aria-hidden="true" />
+                        Edit
+                    </Link>
+                </Button>
+                <Button
+                    type="button"
+                    variant="outline"
+                    className="h-11 text-destructive-foreground hover:text-destructive-foreground"
+                    aria-label={`Delete ${target}`}
+                    onClick={() => onDelete(order)}
+                >
+                    <Trash2 aria-hidden="true" />
+                    Delete
+                </Button>
+            </div>
+        </li>
+    );
+}
+
+/** A compact-card skeleton: bars only, no words or spinner. */
+function CardSkeleton() {
+    return (
+        <li className="space-y-3 border-b bg-card p-4 last:border-b-0">
+            <div className="flex items-start justify-between gap-2">
+                <span className="h-4 w-32 animate-pulse rounded bg-muted" />
+                <span className="h-7 w-24 animate-pulse rounded-full bg-muted" />
+            </div>
+            <span className="block h-3 w-24 animate-pulse rounded bg-muted" />
+            <span className="block h-4 w-28 animate-pulse rounded bg-muted" />
+            <span className="block h-4 w-full animate-pulse rounded bg-muted" />
+            <span className="block h-3 w-20 animate-pulse rounded bg-muted" />
+            <div className="flex gap-2">
+                <span className="block h-11 w-20 animate-pulse rounded-md bg-muted" />
+                <span className="block h-11 w-24 animate-pulse rounded-md bg-muted" />
+            </div>
+        </li>
+    );
+}
+
+/** A grid skeleton row: bars in every cell, no words or spinner. */
+function GridSkeletonRow() {
+    return (
+        <tr className="border-b">
+            {COLUMN_WIDTHS.map((_, index) => (
+                <td key={index} className="px-4 py-3">
+                    <span className="block h-4 w-full animate-pulse rounded bg-muted" />
+                </td>
+            ))}
+        </tr>
+    );
+}
+
 function RowActions({
     order,
     date,
@@ -186,6 +315,7 @@ export function OrdersGrid({
     direction,
     onSort,
     onDelete,
+    loading = false,
 }: OrdersGridProps) {
     const { currency, locale } = useAppSettings();
     const scrollRef = useRef<HTMLDivElement>(null);
@@ -214,7 +344,7 @@ export function OrdersGrid({
             observer?.disconnect();
             window.removeEventListener('resize', measure);
         };
-    }, [orders]);
+    }, [orders, loading]);
 
     const ariaSort = (column: OrdersGridSort) =>
         sort === column
@@ -225,258 +355,289 @@ export function OrdersGrid({
 
     return (
         <div className="min-w-0">
-            {overflowing && (
+            {!loading && overflowing && (
                 <p className="border-b px-4 py-2 text-sm text-muted-foreground">
                     Scroll sideways for more columns.
                 </p>
             )}
 
-            <div
-                ref={scrollRef}
-                role="region"
-                aria-label="Orders, all columns"
-                tabIndex={0}
-                className="max-h-[70vh] overflow-auto outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
-            >
-                <table
-                    className="w-full table-fixed border-collapse text-sm [&_a]:scroll-mt-16 [&_button]:scroll-mt-16"
-                    style={{ minWidth: TABLE_MIN_WIDTH }}
-                >
-                    <caption className="sr-only">Orders, all columns</caption>
-                    <colgroup>
-                        {COLUMN_WIDTHS.map((width, index) => (
-                            <col key={index} style={{ width }} />
-                        ))}
-                    </colgroup>
-                    <thead>
-                        <tr className="border-b">
-                            <th
-                                scope="col"
-                                aria-sort={ariaSort('date')}
-                                className={cn(
-                                    STICKY_HEADER,
-                                    'left-0 px-4 py-3 text-left',
-                                )}
-                            >
-                                <SortButton
-                                    column="date"
-                                    label="Date"
-                                    sort={sort}
-                                    direction={direction}
-                                    onSort={onSort}
-                                />
-                            </th>
-                            <th
-                                scope="col"
-                                style={{ left: 112 }}
-                                className={cn(
-                                    STICKY_HEADER,
-                                    'px-4 py-3 text-left',
-                                )}
-                            >
-                                Full name
-                            </th>
-                            <th
-                                scope="col"
-                                className="sticky top-0 z-30 bg-card px-4 py-3 text-left"
-                            >
-                                Phone
-                            </th>
-                            <th
-                                scope="col"
-                                aria-sort={ariaSort('status')}
-                                className="sticky top-0 z-30 bg-card px-4 py-3 text-left"
-                            >
-                                <SortButton
-                                    column="status"
-                                    label="Status"
-                                    sort={sort}
-                                    direction={direction}
-                                    onSort={onSort}
-                                />
-                            </th>
-                            <th
-                                scope="col"
-                                className="sticky top-0 z-30 bg-card px-4 py-3 text-left"
-                            >
-                                City
-                            </th>
-                            <th
-                                scope="col"
-                                className="sticky top-0 z-30 bg-card px-4 py-3 text-left"
-                            >
-                                Address 1
-                            </th>
-                            <th
-                                scope="col"
-                                className="sticky top-0 z-30 bg-card px-4 py-3 text-left"
-                            >
-                                Product and variant
-                            </th>
-                            <th
-                                scope="col"
-                                className="sticky top-0 z-30 bg-card px-4 py-3 text-right"
-                            >
-                                Total price
-                            </th>
-                            <th
-                                scope="col"
-                                className="sticky top-0 z-30 bg-card px-4 py-3 text-left"
-                            >
-                                Note
-                            </th>
-                            <th
-                                scope="col"
-                                className="sticky top-0 z-30 bg-card px-4 py-3 text-left"
-                            >
-                                Source
-                            </th>
-                            <th
-                                scope="col"
-                                className="sticky top-0 z-30 bg-card px-4 py-3 text-right"
-                            >
-                                Quantity
-                            </th>
-                            <th
-                                scope="col"
-                                className={cn(
-                                    STICKY_HEADER,
-                                    'right-0 px-4 py-3 text-right',
-                                )}
-                            >
-                                <span className="sr-only">Actions</span>
-                            </th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {orders.map((order) => {
-                            const date = formatDate(order.ordered_on, locale);
-                            const total =
-                                order.total_price === null
-                                    ? 'No price'
-                                    : formatMoney(order.total_price, {
-                                          currency,
-                                          locale,
-                                      });
-                            const partial =
-                                order.total_price !== null &&
-                                order.unpriced_lines > 0
-                                    ? order.unpriced_lines === 1
-                                        ? '1 product has no price.'
-                                        : `${formatCount(order.unpriced_lines, locale)} products have no price.`
-                                    : null;
-                            const source =
-                                order.client_details?.source_label ?? 'Not set';
-                            const phone = order.client_details?.phone ?? '—';
+            <ul aria-label="Orders" className="lg:hidden">
+                {loading
+                    ? Array.from({ length: 5 }, (_, index) => (
+                          <CardSkeleton key={index} />
+                      ))
+                    : orders.map((order) => (
+                          <CompactCard
+                              key={order.id}
+                              order={order}
+                              orderStatuses={orderStatuses}
+                              onDelete={onDelete}
+                          />
+                      ))}
+            </ul>
 
-                            return (
-                                <tr
-                                    key={order.id}
-                                    className="border-b last:border-b-0"
+            <div className="hidden lg:block">
+                <div
+                    ref={scrollRef}
+                    role="region"
+                    aria-label="Orders, all columns"
+                    tabIndex={0}
+                    className="max-h-[70vh] overflow-auto outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
+                >
+                    <table
+                        className="w-full table-fixed border-collapse text-sm [&_a]:scroll-mt-16 [&_button]:scroll-mt-16"
+                        style={{ minWidth: TABLE_MIN_WIDTH }}
+                    >
+                        <caption className="sr-only">Orders</caption>
+                        <colgroup>
+                            {COLUMN_WIDTHS.map((width, index) => (
+                                <col key={index} style={{ width }} />
+                            ))}
+                        </colgroup>
+                        <thead>
+                            <tr className="border-b">
+                                <th
+                                    scope="col"
+                                    aria-sort={ariaSort('date')}
+                                    className={cn(
+                                        STICKY_HEADER,
+                                        'left-0 px-4 py-3 text-left',
+                                    )}
                                 >
-                                    <td
-                                        className={cn(
-                                            STICKY_BODY,
-                                            'left-0 px-4 py-3 align-top whitespace-nowrap',
-                                        )}
-                                    >
-                                        {date}
-                                    </td>
-                                    <td
-                                        style={{ left: 112 }}
-                                        className={cn(
-                                            STICKY_BODY,
-                                            'px-4 py-3 align-top',
-                                        )}
-                                    >
-                                        <Link
-                                            href={showOrder(order.id)}
-                                            title={order.client}
-                                            className="block max-w-[168px] truncate font-semibold hover:underline focus-visible:underline"
-                                        >
-                                            {order.client}
-                                        </Link>
-                                    </td>
-                                    <td className="px-4 py-3 align-top font-mono text-sm whitespace-nowrap">
-                                        {phone}
-                                    </td>
-                                    <td className="px-4 py-3 align-top">
-                                        <OrderStatusPill
-                                            order={order}
-                                            orderStatuses={orderStatuses}
-                                            orderLabel={`${order.client}'s order of ${date}`}
-                                        />
-                                    </td>
-                                    <td className="px-4 py-3 align-top">
-                                        {order.delivery_city ? (
-                                            order.delivery_city
-                                        ) : (
-                                            <Empty />
-                                        )}
-                                    </td>
-                                    <td className="px-4 py-3 align-top">
-                                        {order.delivery_address ? (
-                                            <p className="max-w-[172px] truncate">
-                                                {order.delivery_address}
-                                            </p>
-                                        ) : (
-                                            <Empty />
-                                        )}
-                                    </td>
-                                    <td className="px-4 py-3 align-top">
-                                        <ProductLines order={order} />
-                                    </td>
-                                    <td className="px-4 py-3 text-right align-top whitespace-nowrap">
-                                        <p className="font-mono tabular-nums">
-                                            {total}
-                                        </p>
-                                        {partial && (
-                                            <p className="text-xs text-muted-foreground">
-                                                {partial}
-                                            </p>
-                                        )}
-                                    </td>
-                                    <td className="px-4 py-3 align-top">
-                                        {order.note ? (
-                                            <p
-                                                title={order.note}
-                                                className="line-clamp-2 max-w-[168px]"
-                                            >
-                                                {order.note}
-                                            </p>
-                                        ) : (
-                                            <Empty />
-                                        )}
-                                    </td>
-                                    <td className="px-4 py-3 align-top">
-                                        {order.client_details?.source_label ? (
-                                            source
-                                        ) : (
-                                            <span className="text-muted-foreground">
-                                                {source}
-                                            </span>
-                                        )}
-                                    </td>
-                                    <td className="px-4 py-3 text-right align-top">
-                                        <Quantity order={order} />
-                                    </td>
-                                    <td
-                                        className={cn(
-                                            STICKY_BODY,
-                                            'right-0 px-4 py-3 text-right align-top',
-                                        )}
-                                    >
-                                        <RowActions
-                                            order={order}
-                                            date={date}
-                                            onDelete={onDelete}
-                                        />
-                                    </td>
-                                </tr>
-                            );
-                        })}
-                    </tbody>
-                </table>
+                                    <SortButton
+                                        column="date"
+                                        label="Date"
+                                        sort={sort}
+                                        direction={direction}
+                                        onSort={onSort}
+                                    />
+                                </th>
+                                <th
+                                    scope="col"
+                                    style={{ left: 112 }}
+                                    className={cn(
+                                        STICKY_HEADER,
+                                        'px-4 py-3 text-left',
+                                    )}
+                                >
+                                    Full name
+                                </th>
+                                <th
+                                    scope="col"
+                                    className="sticky top-0 z-30 bg-card px-4 py-3 text-left"
+                                >
+                                    Phone
+                                </th>
+                                <th
+                                    scope="col"
+                                    aria-sort={ariaSort('status')}
+                                    className="sticky top-0 z-30 bg-card px-4 py-3 text-left"
+                                >
+                                    <SortButton
+                                        column="status"
+                                        label="Status"
+                                        sort={sort}
+                                        direction={direction}
+                                        onSort={onSort}
+                                    />
+                                </th>
+                                <th
+                                    scope="col"
+                                    className="sticky top-0 z-30 bg-card px-4 py-3 text-left"
+                                >
+                                    City
+                                </th>
+                                <th
+                                    scope="col"
+                                    className="sticky top-0 z-30 bg-card px-4 py-3 text-left"
+                                >
+                                    Address 1
+                                </th>
+                                <th
+                                    scope="col"
+                                    className="sticky top-0 z-30 bg-card px-4 py-3 text-left"
+                                >
+                                    Product and variant
+                                </th>
+                                <th
+                                    scope="col"
+                                    className="sticky top-0 z-30 bg-card px-4 py-3 text-right"
+                                >
+                                    Total price
+                                </th>
+                                <th
+                                    scope="col"
+                                    className="sticky top-0 z-30 bg-card px-4 py-3 text-left"
+                                >
+                                    Note
+                                </th>
+                                <th
+                                    scope="col"
+                                    className="sticky top-0 z-30 bg-card px-4 py-3 text-left"
+                                >
+                                    Source
+                                </th>
+                                <th
+                                    scope="col"
+                                    className="sticky top-0 z-30 bg-card px-4 py-3 text-right"
+                                >
+                                    Quantity
+                                </th>
+                                <th
+                                    scope="col"
+                                    className={cn(
+                                        STICKY_HEADER,
+                                        'right-0 px-4 py-3 text-right',
+                                    )}
+                                >
+                                    <span className="sr-only">Actions</span>
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {loading
+                                ? Array.from({ length: 5 }, (_, index) => (
+                                      <GridSkeletonRow key={index} />
+                                  ))
+                                : orders.map((order) => {
+                                      const date = formatDate(
+                                          order.ordered_on,
+                                          locale,
+                                      );
+                                      const total =
+                                          order.total_price === null
+                                              ? 'No price'
+                                              : formatMoney(order.total_price, {
+                                                    currency,
+                                                    locale,
+                                                });
+                                      const partial =
+                                          order.total_price !== null &&
+                                          order.unpriced_lines > 0
+                                              ? order.unpriced_lines === 1
+                                                  ? '1 product has no price.'
+                                                  : `${formatCount(order.unpriced_lines, locale)} products have no price.`
+                                              : null;
+                                      const source =
+                                          order.client_details?.source_label ??
+                                          'Not set';
+                                      const phone =
+                                          order.client_details?.phone ?? '—';
+
+                                      return (
+                                          <tr
+                                              key={order.id}
+                                              className="border-b last:border-b-0"
+                                          >
+                                              <td
+                                                  className={cn(
+                                                      STICKY_BODY,
+                                                      'left-0 px-4 py-3 align-top whitespace-nowrap',
+                                                  )}
+                                              >
+                                                  {date}
+                                              </td>
+                                              <td
+                                                  style={{ left: 112 }}
+                                                  className={cn(
+                                                      STICKY_BODY,
+                                                      'px-4 py-3 align-top',
+                                                  )}
+                                              >
+                                                  <Link
+                                                      href={showOrder(order.id)}
+                                                      title={order.client}
+                                                      className="block max-w-[168px] truncate font-semibold hover:underline focus-visible:underline"
+                                                  >
+                                                      {order.client}
+                                                  </Link>
+                                              </td>
+                                              <td className="px-4 py-3 align-top font-mono text-sm whitespace-nowrap">
+                                                  {phone}
+                                              </td>
+                                              <td className="px-4 py-3 align-top">
+                                                  <OrderStatusPill
+                                                      order={order}
+                                                      orderStatuses={
+                                                          orderStatuses
+                                                      }
+                                                      orderLabel={`${order.client}'s order of ${date}`}
+                                                  />
+                                              </td>
+                                              <td className="px-4 py-3 align-top">
+                                                  {order.delivery_city ? (
+                                                      order.delivery_city
+                                                  ) : (
+                                                      <Empty />
+                                                  )}
+                                              </td>
+                                              <td className="px-4 py-3 align-top">
+                                                  {order.delivery_address ? (
+                                                      <p className="max-w-[172px] truncate">
+                                                          {
+                                                              order.delivery_address
+                                                          }
+                                                      </p>
+                                                  ) : (
+                                                      <Empty />
+                                                  )}
+                                              </td>
+                                              <td className="px-4 py-3 align-top">
+                                                  <ProductLines order={order} />
+                                              </td>
+                                              <td className="px-4 py-3 text-right align-top whitespace-nowrap">
+                                                  <p className="font-mono tabular-nums">
+                                                      {total}
+                                                  </p>
+                                                  {partial && (
+                                                      <p className="text-xs text-muted-foreground">
+                                                          {partial}
+                                                      </p>
+                                                  )}
+                                              </td>
+                                              <td className="px-4 py-3 align-top">
+                                                  {order.note ? (
+                                                      <p
+                                                          title={order.note}
+                                                          className="line-clamp-2 max-w-[168px]"
+                                                      >
+                                                          {order.note}
+                                                      </p>
+                                                  ) : (
+                                                      <Empty />
+                                                  )}
+                                              </td>
+                                              <td className="px-4 py-3 align-top">
+                                                  {order.client_details
+                                                      ?.source_label ? (
+                                                      source
+                                                  ) : (
+                                                      <span className="text-muted-foreground">
+                                                          {source}
+                                                      </span>
+                                                  )}
+                                              </td>
+                                              <td className="px-4 py-3 text-right align-top">
+                                                  <Quantity order={order} />
+                                              </td>
+                                              <td
+                                                  className={cn(
+                                                      STICKY_BODY,
+                                                      'right-0 px-4 py-3 text-right align-top',
+                                                  )}
+                                              >
+                                                  <RowActions
+                                                      order={order}
+                                                      date={date}
+                                                      onDelete={onDelete}
+                                                  />
+                                              </td>
+                                          </tr>
+                                      );
+                                  })}
+                        </tbody>
+                    </table>
+                </div>
             </div>
         </div>
     );
