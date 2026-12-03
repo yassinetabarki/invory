@@ -29,6 +29,10 @@ use function Pest\Laravel\actingAs;
 /** The most queries any page may run (the plan's budget, ≤ 10). */
 const QUERY_BUDGET = 10;
 
+// INV-38-a: the Orders list eager-loads its clients for `client_details` (the grid's phone and source):
+// one constant query over the base budget, not a per-row query.
+const ORDERS_INDEX_QUERY_BUDGET = QUERY_BUDGET + 1;
+
 /**
  * The budget of one page: Edit product reads, besides the product, the five grouped queries of its size locks (INV-18-g, INV-16-e: stock, orders,
  * barcodes, production and material quantities, one each whatever the sizes), so it may run exactly 5 more.
@@ -157,7 +161,7 @@ it('stays within the query budget and runs the same queries with 3 and with 25 o
 
     $many = queryLog(fn () => $this->get($uri)->assertOk());
 
-    expect(count($few))->toBeLessThanOrEqual(QUERY_BUDGET, implode(PHP_EOL, $few))
+    expect(count($few))->toBeLessThanOrEqual(ORDERS_INDEX_QUERY_BUDGET, implode(PHP_EOL, $few))
         ->and(count($many))->toBe(count($few), implode(PHP_EOL, $many));
 });
 

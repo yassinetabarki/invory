@@ -32,7 +32,8 @@ final readonly class OrderBook
      * The list: orders of that delivery state and, when given, that hand-set order status (INV-32-e), and of that client when given,
      * matching the search (client, note, or a line's product name or SKU), newest first, with what
      * the order resources read: the lines in the order entered, each with its product (soft-deleted ones
-     * included), and the units sum. Only the product columns the resources use; `deleted_at` and `status` are among them.
+     * included), the units sum, and the client record behind `client_details` (INV-38: one query for the page).
+     * Only the product columns the resources use; `deleted_at` and `status` are among them.
      *
      * @return Builder<Order>
      */
@@ -47,7 +48,7 @@ final readonly class OrderBook
             // INV-32-e: the hand-set word; null is "All statuses".
             ->when($orderStatus !== null, fn (Builder $orders) => $orders->where('order_status', $orderStatus))
             ->search($search)->newestFirst()
-            ->with($this->lineRelations())
+            ->with([...$this->lineRelations(), 'clientRecord'])
             ->withSum('lines', 'quantity');
     }
 
@@ -82,8 +83,8 @@ final readonly class OrderBook
      */
     public function load(Order $order, bool $withClient = false): Order
     {
-        // INV-4: the client (`client_details`) only for the order page's client line; the lists and Edit order read `client_id` and the
-        // name the order keeps, so they stay within their query budget.
+        // INV-4: the client (`client_details`) only for the order page's client line; the lists load it themselves in `list()` (INV-38),
+        // and Edit order reads `client_id` and the name the order keeps, so it stays within its query budget.
         $order->load($withClient ? [...$this->lineRelations(), 'clientRecord'] : $this->lineRelations());
 
         // The units are the sum of the loaded lines' whole quantities: no query of their own (the page stays within its query budget).

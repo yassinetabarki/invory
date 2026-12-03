@@ -16,6 +16,8 @@ use Illuminate\Http\Resources\Json\JsonResource;
  * `order_status` and `order_status_label` are the hand-set label (INV-32), not the automatic delivery state of `status`.
  * INV-39: the delivery fields, the saved total and `unpriced_lines` (the loaded lines with no saved price) come straight from the order;
  * `prices_saved_at` is server-only and never sent.
+ * INV-4/INV-38: `client_details` is sent when the order carries its `clientRecord`: the order page and the Orders/client lists; Edit
+ * order leaves it null and reads `client_id` and the name the order keeps.
  *
  * @mixin Order
  */
@@ -48,7 +50,8 @@ final class OrderResource extends JsonResource
             // INV-32: the hand-set label only. Its words come from App\Enums\OrderStatus; `status` above stays the automatic delivery state.
             'order_status' => $this->order_status->value,
             'order_status_label' => $this->order_status->label(),
-            // INV-4: her id (Edit order's picker, the lists), and who she is on the order page only (loaded there, never queried here).
+            // INV-4: her id (Edit order's picker, the lists), and who she is when the relation is loaded: the order page and, since
+            // INV-38, the Orders/client lists; null on Edit order, which reads `client_id` and the kept name.
             'client_id' => $this->client_id,
             'client_details' => $this->relationLoaded('clientRecord') && $this->clientRecord !== null
                 ? (new ClientRefResource($this->clientRecord))->resolve($request)

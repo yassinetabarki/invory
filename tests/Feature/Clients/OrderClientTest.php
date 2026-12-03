@@ -79,11 +79,18 @@ it('gives Edit order the client\'s id, and the cities only when the Add client w
     $edit->assertInertia(fn ($page) => $page->reloadOnly('cities', fn ($reloaded) => $reloaded->where('cities', ['Sousse'])));
 });
 
-it('leaves the client details out of the Orders list and the client page: they read the name the order keeps', function () {
+it('sends the client details on the Orders list and the client page (INV-38 AC-1)', function () {
     $amira = amiraWithOrders();
+    $details = [
+        'id' => $amira->id, 'name' => 'Amira Ben Salah', 'phone' => '22 345 678', 'city' => 'Sousse',
+        'source' => 'instagram', 'source_label' => 'Instagram', 'source_other' => null,
+    ];
 
-    expect(array_column(pageProp(actingAs($this->user)->get(route('orders.index', ['status' => 'all'])), 'orders.data'), 'client_details'))->toBe([null, null, null])
-        ->and(array_column(pageProp(actingAs($this->user)->get(route('clients.show', $amira)), 'orders.data'), 'client_id'))->toBe([$amira->id, $amira->id, $amira->id]);
+    // INV-38: both lists carry who the client is, one eager load for the page; the client page's table still shows none of it.
+    expect(array_column(pageProp(actingAs($this->user)->get(route('orders.index', ['status' => 'all'])), 'orders.data'), 'client_details'))
+        ->toBe([$details, $details, $details])
+        ->and(array_column(pageProp(actingAs($this->user)->get(route('clients.show', $amira)), 'orders.data'), 'client_details'))
+        ->toBe([$details, $details, $details]);
 });
 
 it('filters the Orders list by client, combined with the search and the status, and keeps the totals', function () {

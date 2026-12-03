@@ -2,6 +2,7 @@
 
 use App\Enums\OrderStatus;
 use App\Enums\ProductStatus;
+use App\Models\Client;
 use App\Models\Order;
 use App\Models\OrderLine;
 use Illuminate\Support\Facades\DB;
@@ -54,6 +55,23 @@ it('lists an order with its lines in the order entered and the sum of their unit
                 ->where('quantity', 30)
                 ->where('product', ['id' => pid(5), 'sku' => 'PRD-JNS-005', 'name' => 'Denim Jeans 5-pocket', 'status' => 'active', 'deleted' => false])
                 ->etc())));
+});
+
+it('carries the client\'s phone and source label on each list row (INV-38 AC-1, AC-3)', function () {
+    $lina = demoClient('Boutique Lina');
+    bookOrder(['client_id' => $lina->id, 'client' => 'Boutique Lina']);
+
+    // A separate client with no source: its row reads null, never the other client's details.
+    $noSource = Client::factory()->create(['name' => 'Atelier Noor', 'source' => null]);
+    bookOrder(['client_id' => $noSource->id, 'client' => 'Atelier Noor', 'ordered_on' => '2026-10-14', 'note' => null]);
+
+    $response = orderList(['status' => 'all']);
+
+    expect(pageProp($response, 'orders.data.0.client_details'))
+        ->toMatchArray(['id' => $lina->id, 'phone' => '71 234 567', 'source' => 'walk_in', 'source_label' => 'Walk-in / shop'])
+        ->and(pageProp($response, 'orders.data.1.client_details.phone'))->toBe($noSource->phone)
+        ->and(pageProp($response, 'orders.data.1.client_details.source'))->toBeNull()
+        ->and(pageProp($response, 'orders.data.1.client_details.source_label'))->toBeNull();
 });
 
 it('lists the order\'s delivery fields, saved total, unpriced count and each line\'s price (INV-39 AC-2, AC-5)', function () {

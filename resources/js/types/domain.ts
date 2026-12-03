@@ -512,7 +512,7 @@ export type Order = {
     order_status: OrderStatus; // INV-32: the hand-set label, e.g. "confirme"; `status` above stays the automatic delivery state
     order_status_label: string; // its word from the server, e.g. "Confirmé"
     client_id: number | null; // INV-4: her id (Edit order's picker, the Client filter); null only for an order put away by INV-4's migration
-    client_details: ClientRef | null; // INV-4: who she is, on the order page only (its client line); null on the lists and Edit order
+    client_details: ClientRef | null; // INV-4: who she is — the order page and the Orders/client lists (INV-38); null on Edit order
 };
 
 export type OrderStatusFilter = 'open' | 'delivered' | 'cancelled' | 'all';
