@@ -175,9 +175,9 @@ change: no migration, no new index and no PostgreSQL parity run are needed. `com
 
 **Tests**
 - New `orders-grid.test`: one row per order with **Date · Full name · Phone · Status · City · Address 1 · Product and variant ·
-  Total price · Note · Source · Quantity** and actions, in that order; the status pill and muted **Delivery: …**; **—** for empty
-  City/Address/Note; **Not set** for no source; **No price** for no total; first three products then **+ N more products**; the
-  quantity line; long name/address/note truncation and money never wraps.
+  Total price · Note · Source · Quantity** and actions, in that order; the status pill (no muted Delivery line — INV-32's decision
+  keeps that on the order page/tracker); **—** for empty City/Address/Note; **Not set** for no source; **No price** for no total; first
+  three products then **+ N more products**; the quantity line; long name/address/note truncation and money never wraps.
 - `orders/index.test`: the Orders page renders the desktop grid instead of the old table; filters, totals, pagination and the
   status pill still work; the client page still uses its compact table.
 - The grid tests cover 25 rows, `aria-sort` on Date and Status only, the **Sort by date**/**Sort by status** names, the named
