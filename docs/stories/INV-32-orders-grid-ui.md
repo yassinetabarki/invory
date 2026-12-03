@@ -5,7 +5,7 @@ type: ui
 priority: Should
 status: Approved
 created: 2026-11-30
-amended: 2026-12-02
+amended: 2026-12-03
 tags:
   - ui-card
   - orders
@@ -64,11 +64,13 @@ Board: `INV-32 · Orders grid · default, all columns, light · desktop`; the ot
 
 1. **Page header** — unchanged: **Orders**, "Every order your clients place with you.", **New order**.
 2. **Totals** — unchanged: **Open orders 3** · **To deliver 73 units**.
-3. **Filters bar**, one row:
+3. **Filters bar** — one row at 1280 px and up; at 768–1279 two rows (the search, then **Delivery**, **Order status**, **Client** and
+   **Sort**):
    - the search, placeholder **Search client, product or note**;
    - **Delivery** — **Open orders** by default, then **Delivered**, **Cancelled**, **All orders** (today's filter, renamed);
    - **Order status** — **All statuses** by default, then the thirteen labels in the human's order;
-   - **Client** — unchanged.
+   - **Client** — unchanged;
+   - **Sort** — **Newest first** (default), **Oldest first**, **Order status**; it sits in this bar at 768–1279 px only.
    The two status filters combine with the search and the client: an order must match all of them. The Delivery filter still filters the
    units; the Order status filter filters the hand-set word. There is no Columns button.
 4. **The grid card** — one row per order; all eleven columns and the actions. **Date**, **Full name** and the actions stay pinned;
@@ -107,6 +109,8 @@ delivery badge is not a column here: its counts live in Quantity's second line a
 - Status sorts by the order of the thirteen below (**Confirmé** first, **Remboursement** last), a second press reverses it. It is not
   alphabetical.
 - No other column sorts. The phone's **Sort** field has the same choices: **Newest first**, **Oldest first**, **Order status**.
+- At 768–1279 px the filter bar's **Sort** field has the same choices; at 1280 px and up the bar is one row and the Date/Status headers
+  alone sort.
 - The sort stays in the page's web address, like the filters; a bookmark keeps it.
 
 #### The client page
@@ -347,5 +351,6 @@ the design spec). Below 1024 px the grid is not shown: the same compact card is 
 > [!note] No open question
 > The human answered the twelve product questions and validated this card on 2026-11-30. The line-price/**No price**, partial-note,
 > City/limits and form-price additions were approved on 2026-12-01. The Edit City hint change (Edit: **Where this order is delivered.**;
-> New: **Where this order is delivered. Starts with the client's city.**) was approved and committed on 2026-12-02 (`3d170f6`); the card
+> New: **Where this order is delivered. Starts with the client's city.**) was approved and committed on 2026-12-02 (`3d170f6`). The
+> 768–1279 two-row filter bar with **Sort**, and the 1280+ single-row bar, were amended on 2026-12-03 and need the human's yes; the card
 > stays `Approved`.
