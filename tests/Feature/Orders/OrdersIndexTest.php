@@ -35,7 +35,7 @@ it('lists an order with its lines in the order entered and the sum of their unit
 
     orderList()->assertOk()->assertInertia(fn (Assert $page) => $page
         ->component('orders/index')
-        ->where('filters', ['search' => null, 'status' => 'open', 'order_status' => 'all', 'client' => null])
+        ->where('filters', ['search' => null, 'status' => 'open', 'order_status' => 'all', 'client' => null, 'sort' => 'date', 'direction' => 'desc'])
         ->has('orders.data', 1)
         ->has('orders.data.0', fn (Assert $order) => $order
             ->has('id')
@@ -112,6 +112,76 @@ it('shows the newest order date first, then the order recorded last, 25 to a pag
         ->and(pageProp(orderList(['search' => 'fil', 'status' => 'all']), 'orders.links.next'))->toContain('search=fil')->toContain('status=all');
 });
 
+it('sorts by date, newest first by default, with the id as its tie-break in both directions (INV-38 AC-4)', function () {
+    bookOrder(['client' => 'Oldest', 'ordered_on' => '2026-10-01']);
+    bookOrder(['client' => 'Tie first', 'ordered_on' => '2026-10-05']);
+    bookOrder(['client' => 'Newest', 'ordered_on' => '2026-10-07']);
+    bookOrder(['client' => 'Tie second', 'ordered_on' => '2026-10-05']);
+
+    expect(pageProp(orderList(['status' => 'all']), 'orders.data.*.client'))
+        ->toBe(['Newest', 'Tie second', 'Tie first', 'Oldest'])
+        ->and(pageProp(orderList(['status' => 'all', 'sort' => 'date', 'direction' => 'desc']), 'orders.data.*.client'))
+        ->toBe(['Newest', 'Tie second', 'Tie first', 'Oldest'])
+        ->and(pageProp(orderList(['status' => 'all', 'sort' => 'date', 'direction' => 'asc']), 'orders.data.*.client'))
+        ->toBe(['Oldest', 'Tie first', 'Tie second', 'Newest']);
+});
+
+it('sorts by the thirteen statuses, never alphabetically, newest first inside a status (INV-38 AC-4)', function () {
+    // The dates are scrambled against the status order, so a date sort can never produce this order by accident.
+    $days = [7, 1, 13, 2, 12, 3, 11, 4, 10, 5, 9, 6, 8];
+
+    foreach (OrderStatus::cases() as $position => $case) {
+        bookOrder([
+            'client' => $case->value,
+            'order_status' => $case,
+            'ordered_on' => sprintf('2026-09-%02d', $days[$position]),
+        ]);
+    }
+
+    // A second, newer Confirmé order: rows inside a status stay newest first in both directions.
+    bookOrder(['client' => 'Newest Confirmé', 'order_status' => OrderStatus::Confirme, 'ordered_on' => '2026-10-20']);
+
+    $asc = orderList(['status' => 'all', 'sort' => 'status', 'direction' => 'asc']);
+    $desc = orderList(['status' => 'all', 'sort' => 'status', 'direction' => 'desc']);
+    $ascClients = pageProp($asc, 'orders.data.*.client');
+    $descClients = pageProp($desc, 'orders.data.*.client');
+
+    expect(pageProp($asc, 'orders.data.*.order_status'))->toBe([
+        'confirme', 'confirme', 'nrp', 'realisation', 'pickup', 'en_cours_de_livraison', 'annuler', 'echange', 'en_attente',
+        'numero_incorrecte', 'reportee', 'achat_tissu', 'disponible_en_stock', 'remboursement',
+    ])
+        ->and(array_slice($ascClients, 0, 2))->toBe(['Newest Confirmé', 'confirme'])
+        ->and(pageProp($desc, 'orders.data.*.order_status'))->toBe([
+            'remboursement', 'disponible_en_stock', 'achat_tissu', 'reportee', 'numero_incorrecte', 'en_attente', 'echange',
+            'annuler', 'en_cours_de_livraison', 'pickup', 'realisation', 'nrp', 'confirme', 'confirme',
+        ])
+        ->and(array_slice($descClients, -2))->toBe(['Newest Confirmé', 'confirme']);
+});
+
+it('normalises a missing or blank sort to date desc (INV-38 AC-4)', function (array $query) {
+    bookOrder();
+    bookOrder(['client' => 'Older', 'ordered_on' => '2026-10-01']);
+
+    $response = orderList([...$query, 'status' => 'all']);
+    $filters = ['search' => null, 'status' => 'all', 'order_status' => 'all', 'client' => null, 'sort' => 'date', 'direction' => 'desc'];
+
+    expect(pageProp($response, 'filters'))->toBe($filters)
+        ->and(pageProp($response, 'orders.data.*.client'))->toBe(['Boutique Lina', 'Older']);
+})->with([
+    'missing' => [[]],
+    'blank' => [['sort' => '', 'direction' => '']],
+]);
+
+it('refuses a sort or direction the list does not offer (INV-38 AC-4)', function (array $query) {
+    orderList($query)->assertSessionHasErrors(array_keys($query));
+})->with([
+    'unknown sort' => [['sort' => 'client']],
+    'sort in capitals' => [['sort' => 'DATE']],
+    'unknown direction' => [['direction' => 'up']],
+    'direction in capitals' => [['direction' => 'DESC']],
+    'a list of sorts' => [['sort' => ['date', 'status']]],
+]);
+
 it('finds an order by client, note, product name or SKU whatever the case, once however many lines match (AC-5)', function (string $term, array $clients) {
     bookOrder();
     bookOrder(['client' => 'Atelier Noor', 'note' => null], [[demoProduct('PRD-TOT-004'), 5]]);
@@ -161,7 +231,7 @@ it('lists open, delivered, cancelled or all orders, with the search, and an orde
 
     expect(pageProp($response, 'orders.data.*.client'))->toBe($clients)
         ->and(pageProp($response, 'orders.data.*.status'))->toBe(array_map(fn (string $client): string => $statuses[$client], $clients))
-        ->and(pageProp($response, 'filters'))->toBe(['search' => $query['search'] ?? null, 'status' => $query['status'] ?? 'open', 'order_status' => 'all', 'client' => null])
+        ->and(pageProp($response, 'filters'))->toBe(['search' => $query['search'] ?? null, 'status' => $query['status'] ?? 'open', 'order_status' => 'all', 'client' => null, 'sort' => 'date', 'direction' => 'desc'])
         ->and(pageProp($response, 'statuses'))->toBe([
             ['value' => 'open', 'label' => 'Open orders'],
             ['value' => 'delivered', 'label' => 'Delivered'],

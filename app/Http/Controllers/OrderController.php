@@ -51,7 +51,7 @@ final class OrderController extends Controller
         // Every prop that costs a query is a closure, so a partial reload skips what it does not list.
         return Inertia::render('orders/index', [
             'orders' => fn (): AnonymousResourceCollection => OrderResource::collection(
-                $book->list($filters['search'], OrderStatusFilter::from($filters['status']), $orderStatus, $filters['client'])->paginate((int) config('invory.per_page'))->withQueryString(),
+                $book->list($filters['search'], OrderStatusFilter::from($filters['status']), $orderStatus, $filters['client'], $filters['sort'], $filters['direction'])->paginate((int) config('invory.per_page'))->withQueryString(),
             ),
             'filters' => $filters,
             // The chosen client, so the filter shows her without loading every client.

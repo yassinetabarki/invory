@@ -30,15 +30,28 @@ final readonly class OrderBook
 
     /**
      * The list: orders of that delivery state and, when given, that hand-set order status (INV-32-e), and of that client when given,
-     * matching the search (client, note, or a line's product name or SKU), newest first, with what
+     * matching the search (client, note, or a line's product name or SKU), with what
      * the order resources read: the lines in the order entered, each with its product (soft-deleted ones
      * included), the units sum, and the client record behind `client_details` (INV-38: one query for the page).
      * Only the product columns the resources use; `deleted_at` and `status` are among them.
      *
+     * INV-38-b: Date sorts by `ordered_on` then `id` in the chosen direction (default newest first). Status follows the thirteen's fixed
+     * order through a bound CASE (never alphabetical), then newest first inside a status whatever the direction.
+     *
      * @return Builder<Order>
      */
-    public function list(?string $search, OrderStatusFilter $status, ?OrderStatus $orderStatus, ?int $clientId = null): Builder
-    {
+    public function list(
+        ?string $search,
+        OrderStatusFilter $status,
+        ?OrderStatus $orderStatus,
+        ?int $clientId = null,
+        string $sort = 'date',
+        string $direction = 'desc',
+    ): Builder {
+        // Only the two validated words reach the SQL; a caller passing anything else gets the default (the request refuses it first).
+        $sort = $sort === 'status' ? 'status' : 'date';
+        $direction = $direction === 'asc' ? 'asc' : 'desc';
+
         return Order::query()
             // INV-4: one client's orders (her page, the Orders list's Client filter).
             ->when($clientId !== null, fn (Builder $orders) => $orders->where('client_id', $clientId))
@@ -47,9 +60,36 @@ final readonly class OrderBook
             ->when($status === OrderStatusFilter::Cancelled, fn (Builder $orders) => $orders->cancelled())
             // INV-32-e: the hand-set word; null is "All statuses".
             ->when($orderStatus !== null, fn (Builder $orders) => $orders->where('order_status', $orderStatus))
-            ->search($search)->newestFirst()
+            ->search($search)
+            ->when(
+                $sort === 'status',
+                fn (Builder $orders): Builder => self::statusFirst($orders, $direction),
+                fn (Builder $orders): Builder => $orders->orderBy('ordered_on', $direction)->orderBy('id', $direction),
+            )
             ->with([...$this->lineRelations(), 'clientRecord'])
             ->withSum('lines', 'quantity');
+    }
+
+    /**
+     * Status first: the thirteen's fixed order through a bound CASE, then newest first inside a status in both directions (INV-38-b).
+     *
+     * @param  Builder<Order>  $orders
+     * @return Builder<Order>
+     */
+    private static function statusFirst(Builder $orders, string $direction): Builder
+    {
+        $cases = [];
+        $bindings = [];
+
+        foreach (OrderStatus::cases() as $position => $case) {
+            $cases[] = 'WHEN ? THEN '.$position;
+            $bindings[] = $case->value;
+        }
+
+        return $orders
+            ->orderByRaw('CASE order_status '.implode(' ', $cases).' END '.($direction === 'asc' ? 'asc' : 'desc'), $bindings)
+            ->orderByDesc('ordered_on')
+            ->orderByDesc('id');
     }
 
     /**

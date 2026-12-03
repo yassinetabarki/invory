@@ -103,7 +103,14 @@ function withOrders(
 ): OrdersIndexProps {
     return {
         orders: paginate(orders, { path: '/orders' }),
-        filters: { search, status, order_status: orderStatus, client: null },
+        filters: {
+            search,
+            status,
+            order_status: orderStatus,
+            client: null,
+            sort: 'date',
+            direction: 'desc',
+        },
         statuses: [
             { value: 'open', label: 'Open orders' },
             { value: 'delivered', label: 'Delivered' },

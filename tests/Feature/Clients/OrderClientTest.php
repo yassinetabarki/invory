@@ -101,7 +101,7 @@ it('filters the Orders list by client, combined with the search and the status, 
     $response = actingAs($this->user)->get(route('orders.index', ['client' => $amira->id]))->assertOk();
 
     expect(array_column(pageProp($response, 'orders.data'), 'ordered_on'))->toBe(['2026-10-28'])
-        ->and(pageProp($response, 'filters'))->toBe(['search' => null, 'status' => 'open', 'order_status' => 'all', 'client' => $amira->id])
+        ->and(pageProp($response, 'filters'))->toBe(['search' => null, 'status' => 'open', 'order_status' => 'all', 'client' => $amira->id, 'sort' => 'date', 'direction' => 'desc'])
         ->and(pageProp($response, 'client_filter.name'))->toBe('Amira Ben Salah')
         ->and(pageProp($response, 'totals'))->toBe($all);
 

@@ -522,6 +522,8 @@ export type OrderFilters = {
     status: OrderStatusFilter; // the Delivery filter ('open' when the URL has none)
     order_status: OrderStatus | 'all'; // INV-32: the hand-set Order status filter; 'all' when the URL has none
     client: number | null; // INV-4: one client's orders; null for "All clients" (an id that isn't a client of the workshop too)
+    sort: 'date' | 'status'; // INV-38: Date or Status; 'date' when the URL has none (the default is omitted from the URL)
+    direction: 'asc' | 'desc'; // its direction; 'desc' (newest first, or the thirteen reversed) when the URL has none
 };
 
 /** Every line of every open order of the workshop, whatever the search and the filter (S-50). */
