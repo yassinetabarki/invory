@@ -7,6 +7,7 @@ import { act } from '@testing-library/react';
 import { amira, ref } from '@/test/fixtures/clients';
 import { inertiaMock, resetInertiaMock, setPageProps } from '@/test/inertia';
 import type {
+    ClientRef,
     OpenOrderTotals,
     Order,
     OrderLine,
@@ -89,6 +90,9 @@ type Options = {
     search?: string | null;
     status?: OrderStatusFilter;
     orderStatus?: OrderStatus | 'all';
+    client?: ClientRef | null;
+    sort?: 'date' | 'status';
+    direction?: 'asc' | 'desc';
     hasOrders?: boolean;
 };
 
@@ -98,6 +102,9 @@ function withOrders(
         search = null,
         status = 'open',
         orderStatus = 'all',
+        client = null,
+        sort = 'date',
+        direction = 'desc',
         hasOrders = orders.length > 0,
     }: Options = {},
 ): OrdersIndexProps {
@@ -107,9 +114,9 @@ function withOrders(
             search,
             status,
             order_status: orderStatus,
-            client: null,
-            sort: 'date',
-            direction: 'desc',
+            client: client?.id ?? null,
+            sort,
+            direction,
         },
         statuses: [
             { value: 'open', label: 'Open orders' },
@@ -124,7 +131,7 @@ function withOrders(
         ],
         totals: zeroTotals,
         has_orders: hasOrders,
-        client_filter: null,
+        client_filter: client,
     };
 }
 
@@ -142,6 +149,10 @@ const LIST_VISIT_OPTIONS = {
     preserveScroll: true,
     replace: true,
 };
+
+function grid() {
+    return within(screen.getByRole('region', { name: 'Orders, all columns' }));
+}
 
 describe('orders/index page', () => {
     beforeEach(() => {
@@ -190,14 +201,114 @@ describe('orders/index page', () => {
         ).toBeInTheDocument();
     });
 
-    it('lists the orders in a table', () => {
+    it('renders the desktop grid and keeps the compact table as the narrow fallback (AC-1)', () => {
         renderPage(withOrders([lina]));
 
+        expect(grid().getByText('Boutique Lina')).toBeVisible();
         expect(
-            within(screen.getByRole('table', { name: 'Orders' })).getByText(
-                'Boutique Lina',
-            ),
-        ).toBeVisible();
+            grid().getByRole('table', { name: 'Orders, all columns' }),
+        ).toBeInTheDocument();
+        expect(
+            screen
+                .getByRole('region', { name: 'Orders, all columns' })
+                .closest('div.hidden'),
+        ).toHaveClass('lg:block');
+        expect(
+            screen.getByRole('list', { name: 'Orders' }).parentElement,
+        ).toHaveClass('lg:hidden');
+    });
+
+    it('sorts Date newest-first then oldest, omitting both defaults from the address (AC-4)', async () => {
+        const { user } = renderPage(withOrders([lina]));
+
+        expect(grid().getAllByRole('columnheader')[0]).toHaveAttribute(
+            'aria-sort',
+            'descending',
+        );
+
+        await user.click(screen.getByRole('button', { name: 'Sort by date' }));
+
+        expect(inertiaMock.router.get).toHaveBeenLastCalledWith(
+            '/orders',
+            { direction: 'asc' },
+            LIST_VISIT_OPTIONS,
+        );
+        expect(grid().getAllByRole('columnheader')[0]).toHaveAttribute(
+            'aria-sort',
+            'ascending',
+        );
+
+        await user.click(screen.getByRole('button', { name: 'Sort by date' }));
+
+        expect(inertiaMock.router.get).toHaveBeenLastCalledWith(
+            '/orders',
+            {},
+            LIST_VISIT_OPTIONS,
+        );
+        expect(grid().getAllByRole('columnheader')[0]).toHaveAttribute(
+            'aria-sort',
+            'descending',
+        );
+    });
+
+    it('sorts Status Confirmé-first then reversed (AC-4)', async () => {
+        const { user } = renderPage(withOrders([lina]));
+
+        await user.click(
+            screen.getByRole('button', { name: 'Sort by status' }),
+        );
+
+        expect(inertiaMock.router.get).toHaveBeenLastCalledWith(
+            '/orders',
+            { sort: 'status', direction: 'asc' },
+            LIST_VISIT_OPTIONS,
+        );
+        expect(grid().getAllByRole('columnheader')[3]).toHaveAttribute(
+            'aria-sort',
+            'ascending',
+        );
+
+        await user.click(
+            screen.getByRole('button', { name: 'Sort by status' }),
+        );
+
+        expect(inertiaMock.router.get).toHaveBeenLastCalledWith(
+            '/orders',
+            { sort: 'status' },
+            LIST_VISIT_OPTIONS,
+        );
+        expect(grid().getAllByRole('columnheader')[3]).toHaveAttribute(
+            'aria-sort',
+            'descending',
+        );
+    });
+
+    it('keeps the search, both filters and the client in the sort address (AC-4)', async () => {
+        const { user } = renderPage(
+            withOrders([lina], {
+                search: 'lina',
+                status: 'delivered',
+                orderStatus: 'realisation',
+                client: ref(amira),
+            }),
+        );
+
+        await user.click(
+            screen.getByRole('button', { name: 'Sort by status' }),
+        );
+
+        expect(inertiaMock.router.get).toHaveBeenLastCalledWith(
+            '/orders',
+            {
+                search: 'lina',
+                status: 'delivered',
+                order_status: 'realisation',
+                client: 1,
+                sort: 'status',
+                direction: 'asc',
+            },
+            LIST_VISIT_OPTIONS,
+        );
     });
 
     it('offers the four Delivery choices and reloads only the list with the chosen one, keeping the search (AC-5)', async () => {

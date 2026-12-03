@@ -4,6 +4,10 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { DeleteOrderDialog } from '@/components/orders/delete-order-dialog';
 import { OpenOrderTotals } from '@/components/orders/open-order-totals';
 import { OrdersFilters } from '@/components/orders/orders-filters';
+import {
+    OrdersGrid,
+    type OrdersGridSort,
+} from '@/components/orders/orders-grid';
 import { OrdersTable } from '@/components/orders/orders-table';
 import { EmptyState } from '@/components/shared/empty-state';
 import { SEARCH_DEBOUNCE_MS } from '@/components/shared/filters-bar';
@@ -60,6 +64,12 @@ export default function OrdersIndex({
     // INV-4: the chosen client, as the server sent it (so the filter shows her name).
     const [client, setClient] = useState<ClientRef | null>(clientFilter);
     const [seenClient, setSeenClient] = useState(serverFilters.client);
+    // INV-38: Date/Status sorting, seeded from the server's filters.
+    const [sort, setSort] = useState(serverFilters.sort);
+    const [direction, setDirection] = useState(serverFilters.direction);
+    const [seenSort, setSeenSort] = useState(
+        `${serverFilters.sort}:${serverFilters.direction}`,
+    );
 
     const [deleting, setDeleting] = useState<Order | null>(null);
     const [deleteProcessing, setDeleteProcessing] = useState(false);
@@ -94,15 +104,24 @@ export default function OrdersIndex({
         setClient(clientFilter);
     }
 
+    // A sort we did not ask for (back / forward button) is adopted.
+    if (`${serverFilters.sort}:${serverFilters.direction}` !== seenSort) {
+        setSeenSort(`${serverFilters.sort}:${serverFilters.direction}`);
+        setSort(serverFilters.sort);
+        setDirection(serverFilters.direction);
+    }
+
     function visit(
         search: string | null,
         nextStatus: OrderStatusFilter,
         nextOrderStatus: OrderStatus | 'all',
+        nextSort: OrdersGridSort,
+        nextDirection: 'asc' | 'desc',
         nextClient: ClientRef | null = client,
     ) {
-        // `page` is never sent, so a new search or filter returns to page 1;
-        // `status` is left out while it is the default, "open", and
-        // `order_status` while it is "all".
+        // `page` is never sent, so a new search, filter or sort returns to page 1.
+        // `status` is left out while it is the default, "open"; `order_status`
+        // while "all"; `sort` while "date"; `direction` while "desc".
         const query = {
             ...(search === null ? {} : { search }),
             ...(nextStatus === 'open' ? {} : { status: nextStatus }),
@@ -110,6 +129,8 @@ export default function OrdersIndex({
                 ? {}
                 : { order_status: nextOrderStatus }),
             ...(nextClient === null ? {} : { client: nextClient.id }),
+            ...(nextSort === 'date' ? {} : { sort: nextSort }),
+            ...(nextDirection === 'desc' ? {} : { direction: nextDirection }),
         };
 
         router.get(index.url(), query, {
@@ -127,7 +148,7 @@ export default function OrdersIndex({
 
         if (search !== emitted) {
             setEmitted(search);
-            visit(search, status, orderStatus);
+            visit(search, status, orderStatus, sort, direction);
         }
     });
 
@@ -137,17 +158,33 @@ export default function OrdersIndex({
 
     function chooseStatus(next: OrderStatusFilter) {
         setStatus(next);
-        visit(emitted, next, orderStatus);
+        visit(emitted, next, orderStatus, sort, direction);
     }
 
     function chooseOrderStatus(next: OrderStatus | 'all') {
         setOrderStatus(next);
-        visit(emitted, status, next);
+        visit(emitted, status, next, sort, direction);
     }
 
     function chooseClient(next: ClientRef | null) {
         setClient(next);
-        visit(emitted, status, orderStatus, next);
+        visit(emitted, status, orderStatus, sort, direction, next);
+    }
+
+    function sortBy(column: OrdersGridSort) {
+        // Date: newest first, then oldest; Status: Confirmé first, then reversed.
+        const nextDirection =
+            sort === column
+                ? direction === 'asc'
+                    ? 'desc'
+                    : 'asc'
+                : column === 'date'
+                  ? 'desc'
+                  : 'asc';
+
+        setSort(column);
+        setDirection(nextDirection);
+        visit(emitted, status, orderStatus, column, nextDirection);
     }
 
     function clearFilters() {
@@ -156,7 +193,8 @@ export default function OrdersIndex({
         setStatus('open');
         setOrderStatus('all');
         setClient(null);
-        visit(null, 'open', 'all', null);
+        // The sort is not a filter: it stays as it is.
+        visit(null, 'open', 'all', sort, direction, null);
     }
 
     function askToDelete(order: Order) {
@@ -266,11 +304,23 @@ export default function OrdersIndex({
                         </div>
                     ) : (
                         <>
-                            <OrdersTable
-                                orders={orders.data}
-                                onDelete={askToDelete}
-                                orderStatuses={orderStatuses}
-                            />
+                            <div className="hidden lg:block">
+                                <OrdersGrid
+                                    orders={orders.data}
+                                    orderStatuses={orderStatuses}
+                                    sort={sort}
+                                    direction={direction}
+                                    onSort={sortBy}
+                                    onDelete={askToDelete}
+                                />
+                            </div>
+                            <div className="lg:hidden">
+                                <OrdersTable
+                                    orders={orders.data}
+                                    onDelete={askToDelete}
+                                    orderStatuses={orderStatuses}
+                                />
+                            </div>
                             {orders.meta.last_page > 1 && (
                                 <div className="border-t px-4 py-3">
                                     <Pagination

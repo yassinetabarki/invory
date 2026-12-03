@@ -106,6 +106,92 @@ function orderFiltersLayout(int $width, bool $oneRow): string
     );
 }
 
+/**
+ * INV-38: the grid at 1024/1440 — the page stays put, the middle region overflows and its hint shows, the header, Date,
+ * Full name and actions are sticky, the Date/Status sort names and aria-sort are there, and the pinned cells stay after
+ * a horizontal scroll. The layout needs a moment after a resize, so it re-reads for up to two seconds.
+ */
+function ordersGridLayout(int $width): string
+{
+    return str_replace('__WIDTH__', (string) $width, <<<'JS'
+    (async () => {
+        const width = __WIDTH__;
+        const measure = () => {
+            const issues = [];
+            if (window.innerWidth !== width) issues.push('the window is ' + window.innerWidth + ' px wide');
+
+            const region = document.querySelector('[role="region"][aria-label="Orders, all columns"]');
+            if (!region) {
+                return ['no grid region'];
+            }
+
+            const root = document.documentElement;
+            if (root.scrollWidth > window.innerWidth) issues.push('the page scrolls sideways: ' + root.scrollWidth + ' > ' + window.innerWidth);
+            if (document.body.scrollWidth > window.innerWidth) issues.push('the body scrolls sideways: ' + document.body.scrollWidth + ' > ' + window.innerWidth);
+            if (region.scrollWidth <= region.clientWidth + 1) issues.push('the grid does not overflow: ' + region.scrollWidth + ' <= ' + region.clientWidth);
+
+            const hint = Array.from(document.querySelectorAll('p')).some((p) => p.textContent.trim() === 'Scroll sideways for more columns.');
+            if (!hint) issues.push('no scroll-sideways hint');
+
+            const table = region.querySelector('table');
+            const headers = table ? Array.from(table.querySelectorAll('thead th')) : [];
+            const dateHeader = headers[0];
+            const fullHeader = headers[1];
+            const statusHeader = headers[3];
+            const actionsHeader = headers[headers.length - 1];
+
+            if (!table || !dateHeader || !fullHeader || !statusHeader || !actionsHeader) {
+                return ['grid headers missing'];
+            }
+
+            const style = (element) => getComputedStyle(element);
+
+            if (style(dateHeader).position !== 'sticky' || style(dateHeader).top !== '0px') issues.push('the Date header is not sticky');
+            if (style(dateHeader).left !== '0px') issues.push('the Date header is not pinned left: ' + style(dateHeader).left);
+            if (style(fullHeader).position !== 'sticky' || style(fullHeader).left !== '112px') issues.push('Full name is not pinned at 112px: ' + style(fullHeader).left);
+            if (style(actionsHeader).position !== 'sticky' || style(actionsHeader).right !== '0px') issues.push('Actions is not pinned right: ' + style(actionsHeader).right);
+
+            const dateButton = dateHeader.querySelector('button');
+            const statusButton = statusHeader.querySelector('button');
+            if (dateButton?.getAttribute('aria-label') !== 'Sort by date') issues.push('the Date sort name is wrong');
+            if (statusButton?.getAttribute('aria-label') !== 'Sort by status') issues.push('the Status sort name is wrong');
+            if (dateHeader.getAttribute('aria-sort') !== 'descending') issues.push('Date aria-sort is not descending');
+            if (statusHeader.getAttribute('aria-sort') !== 'none') issues.push('Status aria-sort is not none');
+            if (region.tabIndex !== 0) issues.push('the grid region is not focusable');
+
+            const row = table.querySelector('tbody tr');
+
+            if (!row) {
+                issues.push('no grid row');
+            } else {
+                const cells = Array.from(row.querySelectorAll('td'));
+                const regionRect = region.getBoundingClientRect();
+                region.scrollLeft = 300;
+                const dateLeft = cells[0]?.getBoundingClientRect().left;
+                const fullLeft = cells[1]?.getBoundingClientRect().left;
+                const actionsRight = cells[cells.length - 1]?.getBoundingClientRect().right;
+
+                if (region.scrollLeft === 0) issues.push('the grid did not scroll sideways');
+                if (dateLeft === undefined || Math.abs(dateLeft - regionRect.left) > 1) issues.push('Date is not pinned after scrolling: ' + dateLeft + ' vs ' + regionRect.left);
+                if (fullLeft === undefined || Math.abs(fullLeft - (regionRect.left + 112)) > 1) issues.push('Full name is not pinned after scrolling: ' + fullLeft + ' vs ' + (regionRect.left + 112));
+                if (actionsRight === undefined || Math.abs(actionsRight - regionRect.right) > 1) issues.push('Actions is not pinned after scrolling: ' + actionsRight + ' vs ' + regionRect.right);
+                region.scrollLeft = 0;
+            }
+
+            return issues;
+        };
+
+        let issues = measure();
+        for (let attempt = 0; attempt < 20 && issues.length > 0; attempt++) {
+            await new Promise((resolve) => setTimeout(resolve, 100));
+            issues = measure();
+        }
+
+        return issues.length === 0 ? 'ok' : issues.join(' | ');
+    })()
+    JS);
+}
+
 it('records an order through Search products and the colour grid, then finds it first on the Orders list', function () {
     GoldenPathStep::run('database: throwaway', function () {
         expect(DB::connection()->getDatabaseName())->toBe(':memory:');
@@ -209,6 +295,8 @@ it('records an order through Search products and the colour grid, then finds it 
         $details = $browser->getByRole('region', ['name' => 'Details', 'exact' => true]);
         $details->getByLabel('City (optional)', true)->fill('Tunis');
         $details->getByLabel('Address 1 (optional)', true)->fill('12 Rue de Marseille');
+        // INV-38: the grid's Date column reads this deterministic date, not the day the test runs.
+        $browser->getByLabel('Order date', true)->fill('2026-10-15');
         $browser->getByLabel('Note (optional)', true)->fill('Deliver before 30 Oct, in 2 boxes');
         $browser->getByRole('button', ['name' => 'Save order', 'exact' => true])->click();
 
@@ -255,28 +343,36 @@ it('records an order through Search products and the colour grid, then finds it 
         JS, 'ok');
     }, $page);
 
-    GoldenPathStep::run('orders list: the new order is the first row', function () use ($page) {
+    GoldenPathStep::run('orders list: the new order is the first row of the grid', function () use ($page, $browser) {
+        $page->resize(1280, 900);
         $page->navigate(route('orders.index', absolute: false));
 
-        // The client cell (name and note) and the row's five cells: Products, Ordered, To deliver, Delivered and Status.
-        // Status is the hand-set order status (Confirmé by default since INV-32), not the automatic delivery state.
-        // The date is left out, so the test runs on any day whatever the locale's date format.
+        // INV-38, AC-1: the eleven columns of the grid's first row, in the human's order. The date is the one filled in the
+        // form; the status is the pill only; the quantity is the whole order and its parts, zero parts left out.
         $page->assertScript(<<<'JS'
         (() => {
-            const row = document.querySelector('table tbody tr');
+            const normalize = (text) => text.replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
+            const region = document.querySelector('[role="region"][aria-label="Orders, all columns"]');
+            const row = region?.querySelector('table tbody tr');
             if (!row) {
                 return '';
             }
 
-            const cells = Array.from(row.querySelectorAll('td'));
-            const client = cells[0];
-            const name = client?.querySelector('p')?.innerText.trim() ?? '';
-            const note = client?.querySelector('p[title]')?.innerText.trim() ?? '';
-            const figures = cells.slice(1, 6).map((cell) => cell.innerText.replace(/\s+/g, ' ').trim());
-
-            return `${name} || ${note} || ${figures.join(' | ')}`;
+            return Array.from(row.querySelectorAll('td'))
+                .slice(0, 11)
+                .map((cell) => normalize(cell.innerText))
+                .join(' | ');
         })()
-        JS, 'Boutique Lina || Deliver before 30 Oct, in 2 boxes || 50 × Denim Jacket (Indigo S 10 · M 20 · L 15 · XL 5) 30 × Denim Jeans 5-pocket (Indigo S 5 · M 10 · L 10 · XL 5) | 80 | 80 | 0 | Confirmé');
+        JS, '15 Oct 2026 | Boutique Lina | 71 234 567 | Confirmé | Tunis | 12 Rue de Marseille | 50 × Denim Jacket (Indigo S 10 · M 20 · L 15 · XL 5) 30 × Denim Jeans 5-pocket (Indigo S 5 · M 10 · L 10 · XL 5) | TND 6,520.000 | Deliver before 30 Oct, in 2 boxes | Instagram | 80 units 80 to deliver');
+
+        $region = $browser->getByRole('region', ['name' => 'Orders, all columns', 'exact' => true]);
+
+        expect(
+            $region->getByRole('link', ['name' => 'Edit order of Boutique Lina on 15 Oct 2026', 'exact' => true])->isVisible(),
+        )->toBeTrue();
+        expect(
+            $region->getByRole('button', ['name' => 'Delete order of Boutique Lina on 15 Oct 2026', 'exact' => true])->isVisible(),
+        )->toBeTrue();
     }, $page);
 
     GoldenPathStep::run('orders list: the filter bar at 1024 px, two rows', function () use ($page) {
@@ -294,21 +390,33 @@ it('records an order through Search products and the colour grid, then finds it 
         $page->assertScript(orderFiltersLayout(1280, true), 'ok');
     }, $page);
 
+    GoldenPathStep::run('orders list: the grid at 1024 px, pinned and scrolling', function () use ($page) {
+        $page->resize(1024, 900);
+        $page->assertScript(ordersGridLayout(1024), 'ok');
+    }, $page);
+
+    GoldenPathStep::run('orders list: the grid at 1440 px, pinned and scrolling', function () use ($page) {
+        $page->resize(1440, 900);
+        $page->assertScript(ordersGridLayout(1440), 'ok');
+        $page->resize(1280, 900);
+    }, $page);
+
     GoldenPathStep::run('orders list: choose Réalisation from the first row status', function () use ($page, $browser) {
-        // INV-32, AC-2: the status pill is the row's only combobox. Its accessible name carries the date, so it is reached by
-        // role inside the row, never by name; choosing it saves at once through PATCH orders/{order}/status.
-        $browser->locator('table tbody tr')->first()->getByRole('combobox')->click();
+        // INV-32, AC-2: the status pill is the grid row's only combobox. Its accessible name carries the date, so it is
+        // reached by role inside the row, never by name; choosing it saves at once through PATCH orders/{order}/status.
+        $region = $browser->getByRole('region', ['name' => 'Orders, all columns', 'exact' => true]);
+        $region->locator('tbody tr')->first()->getByRole('combobox')->click();
         $browser->getByRole('option', ['name' => 'Réalisation', 'exact' => true])->click();
 
         $page->assertSee('Status changed to Réalisation.');
 
-        // The row stays (no reload) and its status cell — the sixth td, after Client, Products, Ordered, To deliver and
-        // Delivered — reads the new word.
+        // The row stays (no reload) and its Status cell — the fourth td, after Date, Full name and Phone — reads the new word.
         $page->assertScript(<<<'JS'
         (async () => {
             const read = () => {
-                const row = document.querySelector('table tbody tr');
-                const cell = row?.querySelectorAll('td')[5];
+                const region = document.querySelector('[role="region"][aria-label="Orders, all columns"]');
+                const row = region?.querySelector('tbody tr');
+                const cell = row?.querySelectorAll('td')[3];
                 return cell ? cell.innerText.replace(/\s+/g, ' ').trim() : '';
             };
 
