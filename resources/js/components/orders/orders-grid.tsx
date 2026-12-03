@@ -15,12 +15,41 @@ import type { Option, Order, OrderStatus } from '@/types/domain';
 /** A row lists this many products; the rest collapse into "+ N more products". */
 const VISIBLE_LINES = 3;
 
-/** The design widths, in the human's column order; the last is the sr-only actions column. */
-const COLUMN_WIDTHS = [
-    112, 168, 120, 184, 96, 172, 260, 160, 168, 112, 200, 96,
+/**
+ * The design widths, in the human's column order; the last is the sr-only actions column. The Total price
+ * column has no width: with `table-fixed` and a `max-content` table, it sizes to its content so a long
+ * amount widens it (and the table) while the other columns keep their exact widths.
+ */
+const COLUMN_WIDTHS: Array<number | null> = [
+    112,
+    168,
+    120,
+    184,
+    96,
+    172,
+    260,
+    null,
+    168,
+    112,
+    200,
+    96,
 ];
 
-const TABLE_MIN_WIDTH = COLUMN_WIDTHS.reduce((sum, width) => sum + width, 0);
+/** The design's 160 px Total baseline, kept only as the table's normal minimum width. */
+const TABLE_MIN_WIDTH = COLUMN_WIDTHS.reduce<number>(
+    (sum, width) => sum + (width ?? 160),
+    0,
+);
+
+/**
+ * A pinned column's cells get the same `max-width` as its `<col>`: with a `max-content` table the
+ * browser otherwise grows a column whose content is wider (Actions), while Total stays auto.
+ */
+function columnMax(index: number) {
+    const width = COLUMN_WIDTHS[index];
+
+    return width === null ? undefined : { maxWidth: width };
+}
 
 export type OrdersGridSort = 'date' | 'status';
 
@@ -40,7 +69,12 @@ const STICKY_HEADER = 'sticky top-0 z-40 bg-card';
 const STICKY_BODY = 'sticky z-10 bg-card';
 
 function Empty() {
-    return <span className="text-muted-foreground">—</span>;
+    return (
+        <span className="text-muted-foreground">
+            <span className="sr-only">Empty</span>
+            <span aria-hidden="true">—</span>
+        </span>
+    );
 }
 
 function SortButton({
@@ -262,7 +296,7 @@ function GridSkeletonRow() {
     return (
         <tr className="border-b">
             {COLUMN_WIDTHS.map((_, index) => (
-                <td key={index} className="px-4 py-3">
+                <td key={index} style={columnMax(index)} className="px-4 py-3">
                     <span className="block h-4 w-full animate-pulse rounded bg-muted" />
                 </td>
             ))}
@@ -283,7 +317,13 @@ function RowActions({
 
     return (
         <div className="flex justify-end gap-1">
-            <Button asChild variant="ghost" size="icon" title="Edit">
+            <Button
+                asChild
+                variant="ghost"
+                size="icon"
+                title="Edit"
+                className="[@media(pointer:coarse)]:size-11"
+            >
                 <Link href={edit(order.id)} aria-label={`Edit ${target}`}>
                     <Pencil aria-hidden="true" />
                 </Link>
@@ -294,7 +334,7 @@ function RowActions({
                 size="icon"
                 aria-label={`Delete ${target}`}
                 title="Delete"
-                className="text-destructive-foreground hover:text-destructive-foreground"
+                className="text-destructive-foreground hover:text-destructive-foreground [@media(pointer:coarse)]:size-11"
                 onClick={() => onDelete(order)}
             >
                 <Trash2 aria-hidden="true" />
@@ -385,13 +425,18 @@ export function OrdersGrid({
                     className="max-h-[70vh] overflow-auto outline-none focus-visible:ring-[3px] focus-visible:ring-ring"
                 >
                     <table
-                        className="w-full table-fixed border-collapse text-sm [&_a]:scroll-mt-16 [&_button]:scroll-mt-16"
+                        className="w-max table-fixed border-collapse text-sm [&_a]:scroll-mt-16 [&_button]:scroll-mt-16"
                         style={{ minWidth: TABLE_MIN_WIDTH }}
                     >
                         <caption className="sr-only">Orders</caption>
                         <colgroup>
                             {COLUMN_WIDTHS.map((width, index) => (
-                                <col key={index} style={{ width }} />
+                                <col
+                                    key={index}
+                                    style={
+                                        width === null ? undefined : { width }
+                                    }
+                                />
                             ))}
                         </colgroup>
                         <thead>
@@ -399,6 +444,7 @@ export function OrdersGrid({
                                 <th
                                     scope="col"
                                     aria-sort={ariaSort('date')}
+                                    style={columnMax(0)}
                                     className={cn(
                                         STICKY_HEADER,
                                         'left-0 px-4 py-3 text-left',
@@ -414,7 +460,7 @@ export function OrdersGrid({
                                 </th>
                                 <th
                                     scope="col"
-                                    style={{ left: 112 }}
+                                    style={{ left: 112, ...columnMax(1) }}
                                     className={cn(
                                         STICKY_HEADER,
                                         'px-4 py-3 text-left',
@@ -424,6 +470,7 @@ export function OrdersGrid({
                                 </th>
                                 <th
                                     scope="col"
+                                    style={columnMax(2)}
                                     className="sticky top-0 z-30 bg-card px-4 py-3 text-left"
                                 >
                                     Phone
@@ -431,6 +478,7 @@ export function OrdersGrid({
                                 <th
                                     scope="col"
                                     aria-sort={ariaSort('status')}
+                                    style={columnMax(3)}
                                     className="sticky top-0 z-30 bg-card px-4 py-3 text-left"
                                 >
                                     <SortButton
@@ -443,18 +491,21 @@ export function OrdersGrid({
                                 </th>
                                 <th
                                     scope="col"
+                                    style={columnMax(4)}
                                     className="sticky top-0 z-30 bg-card px-4 py-3 text-left"
                                 >
                                     City
                                 </th>
                                 <th
                                     scope="col"
+                                    style={columnMax(5)}
                                     className="sticky top-0 z-30 bg-card px-4 py-3 text-left"
                                 >
                                     Address 1
                                 </th>
                                 <th
                                     scope="col"
+                                    style={columnMax(6)}
                                     className="sticky top-0 z-30 bg-card px-4 py-3 text-left"
                                 >
                                     Product and variant
@@ -467,24 +518,28 @@ export function OrdersGrid({
                                 </th>
                                 <th
                                     scope="col"
+                                    style={columnMax(8)}
                                     className="sticky top-0 z-30 bg-card px-4 py-3 text-left"
                                 >
                                     Note
                                 </th>
                                 <th
                                     scope="col"
+                                    style={columnMax(9)}
                                     className="sticky top-0 z-30 bg-card px-4 py-3 text-left"
                                 >
                                     Source
                                 </th>
                                 <th
                                     scope="col"
+                                    style={columnMax(10)}
                                     className="sticky top-0 z-30 bg-card px-4 py-3 text-right"
                                 >
                                     Quantity
                                 </th>
                                 <th
                                     scope="col"
+                                    style={columnMax(11)}
                                     className={cn(
                                         STICKY_HEADER,
                                         'right-0 px-4 py-3 text-right',
@@ -530,6 +585,7 @@ export function OrdersGrid({
                                               className="border-b last:border-b-0"
                                           >
                                               <td
+                                                  style={columnMax(0)}
                                                   className={cn(
                                                       STICKY_BODY,
                                                       'left-0 px-4 py-3 align-top whitespace-nowrap',
@@ -538,7 +594,10 @@ export function OrdersGrid({
                                                   {date}
                                               </td>
                                               <td
-                                                  style={{ left: 112 }}
+                                                  style={{
+                                                      left: 112,
+                                                      ...columnMax(1),
+                                                  }}
                                                   className={cn(
                                                       STICKY_BODY,
                                                       'px-4 py-3 align-top',
@@ -552,10 +611,16 @@ export function OrdersGrid({
                                                       {order.client}
                                                   </Link>
                                               </td>
-                                              <td className="px-4 py-3 align-top font-mono text-sm whitespace-nowrap">
+                                              <td
+                                                  style={columnMax(2)}
+                                                  className="px-4 py-3 align-top font-mono text-sm whitespace-nowrap"
+                                              >
                                                   {phone}
                                               </td>
-                                              <td className="px-4 py-3 align-top">
+                                              <td
+                                                  style={columnMax(3)}
+                                                  className="px-4 py-3 align-top"
+                                              >
                                                   <OrderStatusPill
                                                       order={order}
                                                       orderStatuses={
@@ -564,14 +629,20 @@ export function OrdersGrid({
                                                       orderLabel={`${order.client}'s order of ${date}`}
                                                   />
                                               </td>
-                                              <td className="px-4 py-3 align-top">
+                                              <td
+                                                  style={columnMax(4)}
+                                                  className="px-4 py-3 align-top"
+                                              >
                                                   {order.delivery_city ? (
                                                       order.delivery_city
                                                   ) : (
                                                       <Empty />
                                                   )}
                                               </td>
-                                              <td className="px-4 py-3 align-top">
+                                              <td
+                                                  style={columnMax(5)}
+                                                  className="px-4 py-3 align-top"
+                                              >
                                                   {order.delivery_address ? (
                                                       <p className="max-w-[172px] truncate">
                                                           {
@@ -582,7 +653,10 @@ export function OrdersGrid({
                                                       <Empty />
                                                   )}
                                               </td>
-                                              <td className="px-4 py-3 align-top">
+                                              <td
+                                                  style={columnMax(6)}
+                                                  className="px-4 py-3 align-top"
+                                              >
                                                   <ProductLines order={order} />
                                               </td>
                                               <td className="px-4 py-3 text-right align-top whitespace-nowrap">
@@ -595,7 +669,10 @@ export function OrdersGrid({
                                                       </p>
                                                   )}
                                               </td>
-                                              <td className="px-4 py-3 align-top">
+                                              <td
+                                                  style={columnMax(8)}
+                                                  className="px-4 py-3 align-top"
+                                              >
                                                   {order.note ? (
                                                       <p
                                                           title={order.note}
@@ -607,7 +684,10 @@ export function OrdersGrid({
                                                       <Empty />
                                                   )}
                                               </td>
-                                              <td className="px-4 py-3 align-top">
+                                              <td
+                                                  style={columnMax(9)}
+                                                  className="px-4 py-3 align-top"
+                                              >
                                                   {order.client_details
                                                       ?.source_label ? (
                                                       source
@@ -617,10 +697,14 @@ export function OrdersGrid({
                                                       </span>
                                                   )}
                                               </td>
-                                              <td className="px-4 py-3 text-right align-top">
+                                              <td
+                                                  style={columnMax(10)}
+                                                  className="px-4 py-3 text-right align-top"
+                                              >
                                                   <Quantity order={order} />
                                               </td>
                                               <td
+                                                  style={columnMax(11)}
                                                   className={cn(
                                                       STICKY_BODY,
                                                       'right-0 px-4 py-3 text-right align-top',

@@ -466,6 +466,66 @@ describe('<OrdersGrid>', () => {
         expect(onDelete).toHaveBeenCalledExactlyOnceWith(lina);
     });
 
+    it('renders an empty cell as the sr-only word Empty and a hidden dash (AC-2)', () => {
+        renderGrid([
+            {
+                ...lina,
+                delivery_city: null,
+                delivery_address: null,
+                note: null,
+            },
+        ]);
+
+        const emptyCells = grid().getAllByRole('cell', { name: 'Empty' });
+
+        expect(emptyCells).toHaveLength(3);
+        emptyCells.forEach((cell) => {
+            expect(cell.querySelector('.sr-only')).toHaveTextContent('Empty');
+            expect(
+                cell.querySelector('[aria-hidden="true"]'),
+            ).toHaveTextContent('—');
+        });
+    });
+
+    it('uses the coarse-pointer 44 px rule on the actions and the status pill (AC-2)', () => {
+        renderGrid();
+
+        const edit = grid().getByRole('link', {
+            name: 'Edit order of Boutique Lina on 15 Oct 2026',
+        });
+        const remove = grid().getByRole('button', {
+            name: 'Delete order of Boutique Lina on 15 Oct 2026',
+        });
+        const pill = grid().getByRole('combobox', {
+            name: "Order status of Boutique Lina's order of 15 Oct 2026",
+        });
+
+        expect(edit).toHaveClass('[@media(pointer:coarse)]:size-11');
+        expect(remove).toHaveClass('[@media(pointer:coarse)]:size-11');
+        expect(pill).toHaveClass('[@media(pointer:coarse)]:h-11');
+        expect(pill).toHaveClass(
+            '[@media(pointer:coarse)]:data-[size=sm]:h-11',
+        );
+    });
+
+    it('keeps the Total price column auto so a long amount stays on one line (AC-2)', () => {
+        renderGrid([{ ...lina, total_price: '123456789012.3450' }]);
+
+        const table = grid().getByRole('table', { name: 'Orders' });
+        const headers = grid().getAllByRole('columnheader');
+        const totalColumn = table.querySelectorAll('col')[7];
+        const totalCell = cells()[7];
+
+        expect(table).toHaveClass('table-fixed', 'w-max');
+        expect(totalColumn?.getAttribute('style')).toBeNull();
+        expect(headers[0]).toHaveStyle({ maxWidth: '112px' });
+        expect(headers[1]).toHaveStyle({ maxWidth: '168px' });
+        expect(headers[11]).toHaveStyle({ maxWidth: '96px' });
+        expect(headers[7].style.maxWidth).toBe('');
+        expect(totalCell).toHaveClass('text-right', 'whitespace-nowrap');
+        expect(totalCell).toHaveTextContent('TND 123,456,789,012.345');
+    });
+
     it('shows five skeleton rows and five skeleton cards while loading, with no empty state (AC-2)', () => {
         render(
             <OrdersGrid

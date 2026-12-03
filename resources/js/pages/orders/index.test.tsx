@@ -498,8 +498,30 @@ describe('orders/index page', () => {
         },
     );
 
-    it('shows five skeleton rows and cards while a list visit loads, keeping the filters (AC-2)', async () => {
-        const { user } = renderPage(withOrders([lina]));
+    it('keeps the grid and its header mounted while a list visit loads, with no empty state and no pagination (AC-2)', async () => {
+        const props = withOrders([
+            lina,
+            {
+                ...lina,
+                id: 8,
+                client: 'Atelier Amira',
+            },
+        ]);
+        props.orders.meta.last_page = 2;
+        props.orders.meta.total = 50;
+
+        const { user } = renderPage(props);
+
+        const region = screen.getByRole('region', {
+            name: 'Orders, all columns',
+        });
+        const table = grid().getByRole('table', { name: 'Orders' });
+        const dateSort = screen.getByRole('button', { name: 'Sort by date' });
+        const dateHeader = dateSort.closest('th');
+
+        expect(
+            screen.getByRole('navigation', { name: 'Pagination' }),
+        ).toBeInTheDocument();
 
         await user.click(screen.getByRole('combobox', { name: 'Delivery' }));
         await user.click(screen.getByRole('option', { name: 'All orders' }));
@@ -508,6 +530,14 @@ describe('orders/index page', () => {
 
         act(() => options.onStart());
 
+        expect(
+            screen.getByRole('region', { name: 'Orders, all columns' }),
+        ).toBe(region);
+        expect(grid().getByRole('table', { name: 'Orders' })).toBe(table);
+        expect(screen.getByRole('button', { name: 'Sort by date' })).toBe(
+            dateSort,
+        );
+        expect(dateSort.closest('th')).toBe(dateHeader);
         expect(grid().getAllByRole('row')).toHaveLength(6);
         expect(
             within(screen.getByRole('list', { name: 'Orders' })).getAllByRole(
@@ -517,12 +547,38 @@ describe('orders/index page', () => {
         expect(screen.queryByText('No orders yet')).not.toBeInTheDocument();
         expect(screen.queryByRole('status')).not.toBeInTheDocument();
         expect(
+            screen.queryByRole('navigation', { name: 'Pagination' }),
+        ).not.toBeInTheDocument();
+        expect(
             screen.getByRole('combobox', { name: 'Delivery' }),
         ).toBeInTheDocument();
 
         act(() => options.onFinish());
 
-        expect(grid().getAllByRole('row')).toHaveLength(2);
+        expect(grid().getAllByRole('row')).toHaveLength(3);
+        expect(
+            screen.getByRole('navigation', { name: 'Pagination' }),
+        ).toBeInTheDocument();
+    });
+
+    it('gives every filter a coarse-pointer 44 px rule at every width (AC-2)', () => {
+        renderPage(withOrders([lina]));
+
+        expect(screen.getByRole('searchbox')).toHaveClass(
+            '[@media(pointer:coarse)]:h-11',
+        );
+        expect(screen.getByRole('combobox', { name: 'Delivery' })).toHaveClass(
+            '[@media(pointer:coarse)]:data-[size=default]:h-11',
+        );
+        expect(
+            screen.getByRole('combobox', { name: 'Order status' }),
+        ).toHaveClass('[@media(pointer:coarse)]:data-[size=default]:h-11');
+        expect(screen.getByRole('combobox', { name: 'Sort' })).toHaveClass(
+            '[@media(pointer:coarse)]:data-[size=default]:h-11',
+        );
+        expect(
+            document.getElementById('orders-client')?.parentElement,
+        ).toHaveClass('[@media(pointer:coarse)]:[&_button]:h-11');
     });
 
     it('shows the load error with Try again and reruns the current filters and sort (AC-2)', async () => {

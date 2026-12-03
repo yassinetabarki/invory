@@ -44,7 +44,7 @@ type OrderStatusPillProps = {
 
 /** The neutral pill: the word carries the meaning, the border no tone. 44 px on touch, 28 px on a mouse. */
 const PILL =
-    'h-7 rounded-full border-transparent bg-muted px-2.5 text-xs font-semibold text-foreground whitespace-nowrap shadow-none hover:bg-muted/80 focus-visible:ring-[3px] max-lg:h-11 max-lg:px-3 max-lg:text-sm';
+    'h-7 rounded-full border-transparent bg-muted px-2.5 text-xs font-semibold text-foreground whitespace-nowrap shadow-none hover:bg-muted/80 focus-visible:ring-[3px] max-lg:h-11 max-lg:px-3 max-lg:text-sm [@media(pointer:coarse)]:h-11';
 
 /** The word only: the client page and the order page never open a list. */
 function ReadOnlyPill({
@@ -413,7 +413,7 @@ function EditablePill({
                 aria-label={name}
                 className={cn(
                     PILL,
-                    'data-[size=sm]:h-7 max-lg:data-[size=sm]:h-11 [&>svg]:hidden',
+                    'data-[size=sm]:h-7 max-lg:data-[size=sm]:h-11 [&>svg]:hidden [@media(pointer:coarse)]:data-[size=sm]:h-11',
                     className,
                 )}
             >

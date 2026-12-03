@@ -83,7 +83,7 @@ export function OrdersFilters({
         >
             <SelectTrigger
                 id="orders-status"
-                className="w-full min-w-0 data-[size=default]:h-11 xl:data-[size=default]:h-9"
+                className="w-full min-w-0 data-[size=default]:h-11 xl:data-[size=default]:h-9 [@media(pointer:coarse)]:data-[size=default]:h-11"
             >
                 <SelectValue />
             </SelectTrigger>
@@ -105,7 +105,7 @@ export function OrdersFilters({
         >
             <SelectTrigger
                 id="orders-order-status"
-                className="w-full min-w-0 data-[size=default]:h-11 xl:data-[size=default]:h-9"
+                className="w-full min-w-0 data-[size=default]:h-11 xl:data-[size=default]:h-9 [@media(pointer:coarse)]:data-[size=default]:h-11"
             >
                 <SelectValue />
             </SelectTrigger>
@@ -137,7 +137,7 @@ export function OrdersFilters({
         >
             <SelectTrigger
                 id="orders-sort"
-                className="w-full min-w-0 data-[size=default]:h-11 xl:data-[size=default]:h-9"
+                className="w-full min-w-0 data-[size=default]:h-11 xl:data-[size=default]:h-9 [@media(pointer:coarse)]:data-[size=default]:h-11"
             >
                 <SelectValue />
             </SelectTrigger>
@@ -178,7 +178,7 @@ export function OrdersFilters({
                     value={search}
                     placeholder="Search client, product or note"
                     autoComplete="off"
-                    className="pl-9 max-md:h-11"
+                    className="pl-9 max-md:h-11 [@media(pointer:coarse)]:h-11"
                     onChange={(event) => onSearchChange(event.target.value)}
                 />
             </div>
@@ -242,7 +242,7 @@ export function OrdersFilters({
                         {orderStatusSelect}
                     </div>
 
-                    <div className="flex min-w-0 flex-col gap-2 md:flex-1 xl:w-56 xl:flex-none [&_button]:h-11 xl:[&_button]:h-9">
+                    <div className="flex min-w-0 flex-col gap-2 md:flex-1 xl:w-56 xl:flex-none [&_button]:h-11 xl:[&_button]:h-9 [@media(pointer:coarse)]:[&_button]:h-11">
                         <p id="orders-client-label" className="sr-only">
                             Client
                         </p>

@@ -145,11 +145,20 @@ function ordersGridLayout(int $width): string
             }
 
             const style = (element) => getComputedStyle(element);
+            const columnWidth = (element) => Math.round(element.getBoundingClientRect().width * 10) / 10;
 
             if (style(dateHeader).position !== 'sticky' || style(dateHeader).top !== '0px') issues.push('the Date header is not sticky');
             if (style(dateHeader).left !== '0px') issues.push('the Date header is not pinned left: ' + style(dateHeader).left);
             if (style(fullHeader).position !== 'sticky' || style(fullHeader).left !== '112px') issues.push('Full name is not pinned at 112px: ' + style(fullHeader).left);
             if (style(actionsHeader).position !== 'sticky' || style(actionsHeader).right !== '0px') issues.push('Actions is not pinned right: ' + style(actionsHeader).right);
+
+            // INV-38 fix: the design widths stay exact, and Total is the only auto column.
+            if (Math.abs(columnWidth(dateHeader) - 112) > 1) issues.push('Date is ' + columnWidth(dateHeader) + ' px, not 112');
+            if (Math.abs(columnWidth(fullHeader) - 168) > 1) issues.push('Full name is ' + columnWidth(fullHeader) + ' px, not 168');
+            if (Math.abs(columnWidth(actionsHeader) - 96) > 1) issues.push('Actions is ' + columnWidth(actionsHeader) + ' px, not 96');
+
+            const totalColumn = table.querySelectorAll('col')[7];
+            if (!totalColumn || totalColumn.style.width !== '') issues.push('the Total column is pinned, not auto: ' + totalColumn?.style.width);
 
             const dateButton = dateHeader.querySelector('button');
             const statusButton = statusHeader.querySelector('button');
@@ -190,6 +199,253 @@ function ordersGridLayout(int $width): string
         return issues.length === 0 ? 'ok' : issues.join(' | ');
     })()
     JS);
+}
+
+/**
+ * INV-38 fix: at 1024, a Sort click scrolls the grid 300 px sideways and must keep the same grid node, the same button
+ * focused and the same scrollLeft while the list visit loads. Runs for Date, then Status. Before the fix the loading
+ * branch unmounted the grid (focus and scroll lost).
+ */
+function orderLoadingKeepsGrid(): string
+{
+    return <<<'JS'
+    (async () => {
+        const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+        const region = document.querySelector('[role="region"][aria-label="Orders, all columns"]');
+        const date = document.querySelector('th button[aria-label="Sort by date"]');
+        const status = document.querySelector('th button[aria-label="Sort by status"]');
+
+        if (!region || !date || !status) {
+            return 'no grid region, Date sort or Status sort';
+        }
+
+        if (window.innerWidth !== 1024) {
+            return 'the window is ' + window.innerWidth + ' px wide, not 1024';
+        }
+
+        let removed = false;
+        const observer = new MutationObserver(() => {
+            if (!document.contains(region)) {
+                removed = true;
+            }
+        });
+        observer.observe(document.body, { childList: true, subtree: true });
+
+        const results = [];
+
+        for (const [name, button, header] of [
+            ['Date', date, date.closest('th')],
+            ['Status', status, status.closest('th')],
+        ]) {
+            region.scrollLeft = 300;
+            button.focus();
+            button.click();
+
+            let sorted = false;
+
+            for (let attempt = 0; attempt < 40; attempt++) {
+                await sleep(100);
+
+                if (!document.contains(region)) {
+                    removed = true;
+                    break;
+                }
+
+                if (header.getAttribute('aria-sort') === 'ascending') {
+                    sorted = true;
+                    break;
+                }
+            }
+
+            if (!sorted) results.push(name + ' did not sort');
+            if (removed) results.push(name + ': the grid was removed while loading');
+            if (document.activeElement !== button) results.push(name + ': the sort button lost focus');
+            if (!document.contains(region)) results.push(name + ': the grid region is gone');
+            if (region.scrollLeft !== 300) results.push(name + ': scrollLeft is ' + region.scrollLeft + ', not 300');
+        }
+
+        observer.disconnect();
+
+        return results.length === 0 ? 'ok' : results.join(' | ');
+    })()
+    JS;
+}
+
+/**
+ * INV-38 fix: the huge Total at 1024/1440 — the Total column grows instead of wrapping, the Note never overlaps it, the
+ * middle region scrolls and the page does not, and Date/Full name/Actions keep the design widths.
+ */
+function orderHugeTotalLayout(int $width): string
+{
+    return str_replace('__WIDTH__', (string) $width, <<<'JS'
+    (async () => {
+        const width = __WIDTH__;
+        const measure = () => {
+            const issues = [];
+            if (window.innerWidth !== width) issues.push('the window is ' + window.innerWidth + ' px wide');
+
+            const region = document.querySelector('[role="region"][aria-label="Orders, all columns"]');
+            const table = region?.querySelector('table');
+            const row = table?.querySelector('tbody tr');
+            const cells = row ? Array.from(row.querySelectorAll('td')) : [];
+            const headers = table ? Array.from(table.querySelectorAll('thead th')) : [];
+
+            if (!region || !table || cells.length < 9 || headers.length < 12) {
+                return ['the grid row or headers are missing'];
+            }
+
+            const totalCell = cells[7];
+            const noteCell = cells[8];
+            const totalLine = totalCell.querySelector('p');
+            const total = totalCell.innerText.replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
+            const totalRect = totalCell.getBoundingClientRect();
+            const noteRect = noteCell.getBoundingClientRect();
+            const columnWidth = (element) => Math.round(element.getBoundingClientRect().width * 10) / 10;
+            const root = document.documentElement;
+
+            if (total !== 'TND 1,234,567,890.345') issues.push('the total reads "' + total + '"');
+            if (!totalLine || getComputedStyle(totalLine).whiteSpace !== 'nowrap') issues.push('the total wraps');
+            if (totalLine && totalLine.getClientRects().length !== 1) issues.push('the total is not one line');
+            if (totalRect.width <= 160) issues.push('the Total column did not grow: ' + totalRect.width + ' px');
+            if (noteRect.left < totalRect.right - 1) issues.push('the Note overlaps the Total: ' + noteRect.left + ' < ' + totalRect.right);
+            if (region.scrollWidth <= region.clientWidth + 1) issues.push('the grid does not scroll sideways');
+            if (root.scrollWidth > window.innerWidth) issues.push('the page scrolls sideways: ' + root.scrollWidth + ' > ' + window.innerWidth);
+            if (document.body.scrollWidth > window.innerWidth) issues.push('the body scrolls sideways: ' + document.body.scrollWidth + ' > ' + window.innerWidth);
+
+            if (Math.abs(columnWidth(headers[0]) - 112) > 1) issues.push('Date is ' + columnWidth(headers[0]) + ' px, not 112');
+            if (Math.abs(columnWidth(headers[1]) - 168) > 1) issues.push('Full name is ' + columnWidth(headers[1]) + ' px, not 168');
+            if (Math.abs(columnWidth(headers[11]) - 96) > 1) issues.push('Actions is ' + columnWidth(headers[11]) + ' px, not 96');
+
+            const totalColumn = table.querySelectorAll('col')[7];
+            if (!totalColumn || totalColumn.style.width !== '') issues.push('the Total column is pinned, not auto: ' + totalColumn?.style.width);
+
+            return issues;
+        };
+
+        let issues = measure();
+        for (let attempt = 0; attempt < 20 && issues.length > 0; attempt++) {
+            await new Promise((resolve) => setTimeout(resolve, 100));
+            issues = measure();
+        }
+
+        return issues.length === 0 ? 'ok' : issues.join(' | ');
+    })()
+    JS);
+}
+
+/**
+ * INV-38 fix: with a coarse pointer at 1024/1280, the two row actions, the status pill and Search, Delivery, Order status,
+ * Client and (at 1024) Sort are all at least 44 px tall.
+ */
+function orderTouchTargets(int $width): string
+{
+    return str_replace('__WIDTH__', (string) $width, <<<'JS'
+    (async () => {
+        const width = __WIDTH__;
+        const measure = () => {
+            const issues = [];
+            if (window.innerWidth !== width) issues.push('the window is ' + window.innerWidth + ' px wide');
+            if (!matchMedia('(pointer: coarse)').matches) issues.push('the pointer is not coarse');
+
+            const region = document.querySelector('[role="region"][aria-label="Orders, all columns"]');
+            const row = region?.querySelector('tbody tr');
+            const targets = [
+                ['Edit', row?.querySelector('a[aria-label^="Edit order"]')],
+                ['Delete', row?.querySelector('button[aria-label^="Delete order"]')],
+                ['Status pill', row?.querySelector('[role="combobox"]')],
+                ['Search', document.getElementById('orders-search')],
+                ['Delivery', document.getElementById('orders-status')],
+                ['Order status', document.getElementById('orders-order-status')],
+                ['Client', document.getElementById('orders-client')],
+            ];
+            const sort = document.getElementById('orders-sort');
+
+            if (sort && sort.getBoundingClientRect().width > 0) {
+                targets.push(['Sort', sort]);
+            }
+
+            for (const [name, element] of targets) {
+                if (!element) {
+                    issues.push(name + ' is missing');
+                    continue;
+                }
+
+                const rect = element.getBoundingClientRect();
+
+                if (rect.width === 0) {
+                    issues.push(name + ' is not visible');
+                    continue;
+                }
+
+                if (rect.height < 43.5) {
+                    issues.push(name + ' is ' + (Math.round(rect.height * 10) / 10) + ' px, under 44');
+                }
+            }
+
+            return issues;
+        };
+
+        let issues = measure();
+        for (let attempt = 0; attempt < 20 && issues.length > 0; attempt++) {
+            await new Promise((resolve) => setTimeout(resolve, 100));
+            issues = measure();
+        }
+
+        return issues.length === 0 ? 'ok' : issues.join(' | ');
+    })()
+    JS);
+}
+
+/** INV-38 fix: a fine pointer at 1280 keeps the 36 px actions/filters and the 28 px status pill. */
+function orderMouseTargets(): string
+{
+    return <<<'JS'
+    (async () => {
+        const measure = () => {
+            const issues = [];
+            if (window.innerWidth !== 1280) issues.push('the window is ' + window.innerWidth + ' px wide');
+            if (!matchMedia('(pointer: fine)').matches) issues.push('the pointer is not fine');
+
+            const region = document.querySelector('[role="region"][aria-label="Orders, all columns"]');
+            const row = region?.querySelector('tbody tr');
+            const targets = [
+                ['Edit', row?.querySelector('a[aria-label^="Edit order"]'), 36],
+                ['Delete', row?.querySelector('button[aria-label^="Delete order"]'), 36],
+                ['Status pill', row?.querySelector('[role="combobox"]'), 28],
+                ['Search', document.getElementById('orders-search'), 36],
+                ['Delivery', document.getElementById('orders-status'), 36],
+                ['Order status', document.getElementById('orders-order-status'), 36],
+                ['Client', document.getElementById('orders-client'), 36],
+            ];
+
+            for (const [name, element, expected] of targets) {
+                if (!element) {
+                    issues.push(name + ' is missing');
+                    continue;
+                }
+
+                const height = element.getBoundingClientRect().height;
+
+                if (Math.abs(height - expected) > 1) {
+                    issues.push(name + ' is ' + (Math.round(height * 10) / 10) + ' px, not ' + expected);
+                }
+            }
+
+            const sort = document.getElementById('orders-sort');
+            if (sort && sort.getBoundingClientRect().width > 0) issues.push('Sort is visible at 1280');
+
+            return issues;
+        };
+
+        let issues = measure();
+        for (let attempt = 0; attempt < 20 && issues.length > 0; attempt++) {
+            await new Promise((resolve) => setTimeout(resolve, 100));
+            issues = measure();
+        }
+
+        return issues.length === 0 ? 'ok' : issues.join(' | ');
+    })()
+    JS;
 }
 
 it('records an order through Search products and the colour grid, then finds it first on the Orders list', function () {
@@ -404,6 +660,33 @@ it('records an order through Search products and the colour grid, then finds it 
         $page->resize(1280, 900);
     }, $page);
 
+    GoldenPathStep::run('orders list: Sort keeps the grid, focus and its sideways scroll while loading', function () use ($page) {
+        $page->resize(1024, 900);
+        $page->assertScript(orderLoadingKeepsGrid(), 'ok');
+        $page->resize(1280, 900);
+    }, $page);
+
+    GoldenPathStep::run('orders list: a huge Total grows its column without overlapping the Note', function () use ($page) {
+        // SQLite stores the decimal as a float, so 123,456,789,012.345 would come back as .350; 1,234,567,890.345
+        // keeps the exact .345 and is still far past the 160 px column (the unit test covers the 12-digit string).
+        $order = Order::query()->firstOrFail();
+        $originalTotal = (string) $order->total_price;
+        $order->forceFill(['total_price' => '1234567890.3450'])->save();
+
+        try {
+            $page->navigate(route('orders.index', absolute: false));
+            $page->resize(1024, 900);
+            $page->assertScript(orderHugeTotalLayout(1024), 'ok');
+            $page->resize(1440, 900);
+            $page->assertScript(orderHugeTotalLayout(1440), 'ok');
+        } finally {
+            $order->forceFill(['total_price' => $originalTotal])->save();
+        }
+
+        $page->navigate(route('orders.index', absolute: false));
+        $page->resize(1280, 900);
+    }, $page);
+
     GoldenPathStep::run('orders list: the compact card at 375 px, its Filters Sort and a card status change', function () use ($page, $browser) {
         $page->resize(375, 812);
 
@@ -561,6 +844,32 @@ it('records an order through Search products and the colour grid, then finds it 
         })()
         JS, 'Réalisation');
     }, $page);
+
+    GoldenPathStep::run('orders list: mouse keeps 36/28 px at 1280 while a coarse pointer gets 44 px', function () use ($page) {
+        $page->resize(1280, 900);
+        $page->assertScript(orderMouseTargets(), 'ok');
+    }, $page);
+
+    GoldenPathStep::run('orders list: coarse-pointer targets at 1024 and 1280 px, in a touch context', function () use ($user) {
+        // A second context with hasTouch: (pointer: coarse) must switch the 36/28 mouse sizes to 44 px at every width.
+        $touch = visit('/login', ['hasTouch' => true]);
+
+        // The context may already carry the signed-in session; otherwise sign in on its own form.
+        if (parse_url($touch->url(), PHP_URL_PATH) !== '/dashboard') {
+            $touch->page()->getByLabel('Email address', true)->fill($user->email);
+            $touch->page()->getByLabel('Password', true)->fill('password');
+            $touch->page()->getByRole('button', ['name' => 'Log in', 'exact' => true])->click();
+            $touch->assertPathIs('/dashboard');
+        }
+
+        $touch->navigate(route('orders.index', absolute: false));
+
+        $touch->resize(1024, 900);
+        $touch->assertScript(orderTouchTargets(1024), 'ok');
+        $touch->resize(1280, 900);
+        $touch->assertScript(orderTouchTargets(1280), 'ok');
+        $touch->assertNoJavaScriptErrors();
+    });
 
     GoldenPathStep::run('order page: the order status reads Réalisation while the tracker keeps Not started', function () use ($page) {
         $page->navigate(route('orders.show', Order::query()->firstOrFail(), false));

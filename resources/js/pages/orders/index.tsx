@@ -296,17 +296,7 @@ export default function OrdersIndex({
                         />
                     )}
 
-                    {loading ? (
-                        <OrdersGrid
-                            loading
-                            orders={orders.data}
-                            orderStatuses={orderStatuses}
-                            sort={sort}
-                            direction={direction}
-                            onSort={sortBy}
-                            onDelete={askToDelete}
-                        />
-                    ) : loadError ? (
+                    {loadError ? (
                         <div
                             role="alert"
                             className="flex flex-col items-start gap-3 p-4"
@@ -322,7 +312,7 @@ export default function OrdersIndex({
                                 Try again
                             </Button>
                         </div>
-                    ) : isEmpty ? (
+                    ) : isEmpty && !loading ? (
                         <div className="p-4">
                             {!hasOrders ? (
                                 <EmptyState
@@ -366,6 +356,7 @@ export default function OrdersIndex({
                     ) : (
                         <>
                             <OrdersGrid
+                                loading={loading}
                                 orders={orders.data}
                                 orderStatuses={orderStatuses}
                                 sort={sort}
@@ -373,7 +364,7 @@ export default function OrdersIndex({
                                 onSort={sortBy}
                                 onDelete={askToDelete}
                             />
-                            {orders.meta.last_page > 1 && (
+                            {!loading && orders.meta.last_page > 1 && (
                                 <div className="border-t px-4 py-3">
                                     <Pagination
                                         meta={orders.meta}
