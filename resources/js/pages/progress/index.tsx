@@ -2,6 +2,7 @@ import { Deferred, Head, Link, router } from '@inertiajs/react';
 import { Factory, Plus, ScanQrCode, SearchX, Settings } from 'lucide-react';
 import { useState } from 'react';
 import type { BatchAction } from '@/components/production/phase-view';
+import { OpenTvDialog } from '@/components/production/open-tv-dialog';
 import { PhaseView } from '@/components/production/phase-view';
 import { PhaseTiles } from '@/components/production/phase-tiles';
 import { PrintUnitCodesDialog } from '@/components/production/print-unit-codes-dialog';
@@ -227,6 +228,7 @@ export default function Progress({
                                     Scan
                                 </Link>
                             </Button>
+                            <OpenTvDialog />
                             {startButton}
                         </>
                     }

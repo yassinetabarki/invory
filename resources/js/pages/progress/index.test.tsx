@@ -133,6 +133,54 @@ describe('progress/index, all phases (INV-5, AC-3)', () => {
         ]);
     });
 
+    it('puts Open on TV between Scan and Start batch, with the exact name and an outline (AC-1)', () => {
+        renderPage();
+
+        const header = screen
+            .getByRole('heading', { name: 'Progress', level: 1 })
+            .closest('header');
+
+        expect(header).not.toBeNull();
+
+        const actions = within(header as HTMLElement);
+        const open = actions.getByRole('button', {
+            name: 'Open on TV: the live production board in a new window',
+        });
+
+        expect(open).toHaveTextContent('Open on TV');
+        expect(open).toHaveClass(
+            'border-input',
+            'max-sm:h-11',
+            'max-sm:w-full',
+        );
+        expect(open).not.toHaveClass('w-full');
+
+        expect(
+            Array.from(header?.querySelectorAll('a,button') ?? []).map(
+                (element) =>
+                    element.getAttribute('aria-label') ??
+                    element.textContent?.trim(),
+            ),
+        ).toEqual([
+            'Production phases',
+            'Scan',
+            'Open on TV: the live production board in a new window',
+            'Start batch',
+        ]);
+        expect(inertiaMock.http.requests).toHaveLength(0);
+    });
+
+    it('keeps the Open on TV trigger full width on a phone (AC-9)', () => {
+        device.mobile = true;
+        renderPage();
+
+        const open = screen.getByRole('button', {
+            name: 'Open on TV: the live production board in a new window',
+        });
+
+        expect(open).toHaveClass('max-sm:h-11', 'max-sm:w-full');
+    });
+
     it('shows the filtered line with Clear filters, and filters through the address', async () => {
         const { user } = renderPage({
             filters: {
