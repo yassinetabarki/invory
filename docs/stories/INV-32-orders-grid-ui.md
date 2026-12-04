@@ -352,5 +352,5 @@ the design spec). Below 1024 px the grid is not shown: the same compact card is 
 > The human answered the twelve product questions and validated this card on 2026-11-30. The line-price/**No price**, partial-note,
 > City/limits and form-price additions were approved on 2026-12-01. The Edit City hint change (Edit: **Where this order is delivered.**;
 > New: **Where this order is delivered. Starts with the client's city.**) was approved and committed on 2026-12-02 (`3d170f6`). The
-> 768–1279 two-row filter bar with **Sort**, and the 1280+ single-row bar, were amended on 2026-12-03 and need the human's yes; the card
-> stays `Approved`.
+> 768–1279 two-row filter bar with **Sort**, and the 1280+ single-row bar, were approved and committed on 2026-12-03 (`b1bfb25`); the
+> card stays `Approved`.

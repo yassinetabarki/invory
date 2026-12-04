@@ -1,6 +1,6 @@
 # Invory — project status report
 
-> Owner: **product-owner** (updated at every phase boundary and after every accepted story) · Report date: **2026-12-02**
+> Owner: **product-owner** (updated at every phase boundary and after every accepted story) · Report date: **2026-12-04**
 > Sources: every plan in [docs/plans/](plans/README.md), the [backlog archive](archive/backlog-2026-10-14.md) and `git log` on `main`.
 > Gate results: run by the main session on 2026-10-14 for this first report. Later updates quote the tech-lead's latest delivery report
 > (the product-owner never runs gates).
@@ -74,9 +74,10 @@ defects; code a `d73039a`, b `a1611ec`, c `8b404fc`, d `7c637b0`, e `a6f3ba9`, f
 neutral pill on the Orders list saves at once, the **Delivery** and **Order status** filters work together, Edit order and New order
 have the field, and the order and client pages show it read-only; it is a label only. **INV-39 "Order delivery and prices" is `Done`**
 (accepted 2026-12-02 after the click-through; a `3fd791b`, b `5bc2087`, c `78746e8`, d `69e95b6`, e `e093725`, fix `7288f51`; UI card
-`3d170f6`; see §2). **Next (D-41, split 2026-12-01):** INV-38 "The wider Orders grid" (development card `Ready`, trimmed), then INV-27
-"Live production screen" (UI card `Approved` 2026-11-12, development card `Draft`), then INV-9 "Print barcode labels" (card `Ready`),
-then INV-7.
+`3d170f6`; see §2). **INV-38 "The wider Orders grid" is `Done`** (accepted 2026-12-04 after the click-through; a `36b7e6d`, b
+`cc6471b`, c `e79d129`, d `753a2c9`, fix `7ac623a`; docs `146a8f5`, `c4b2c14`, `b1bfb25`, `d502452`; see §2). **Next (D-41, split
+2026-12-01):** INV-27 "Live production screen" (UI card `Approved` 2026-11-12, development card `Draft`), then INV-9 "Print barcode
+labels" (card `Ready`), then INV-7.
 **Phase 5: Customer orders** (started 2026-10-15, D-12; on hold since 2026-10-24). **Done:** S-48 (accepted 2026-10-15), and **F-41, S-49
 and S-53** (accepted 2026-10-21 after your one click-through; built in one build and landed on `main` together, `e99615e` … `8ab9df8`,
 closing docs `f803cb1`), **S-50** (accepted 2026-10-22; `ba0a0cd`, `74f05a8`, `a23a5d7`, merged in `0270014`), **S-58**
@@ -98,6 +99,21 @@ Phases 6, 7 and 8 are on hold too (D-20).
 ---
 
 ## 2. Decisions needed from you
+
+**Done on 2026-12-04: INV-38 "The wider Orders grid" accepted.** You accepted it after the click-through. It landed on `main`
+(not pushed) as four commits: a `36b7e6d` (client phone and source on the Orders list), b `cc6471b` (Date and Status sorting), c
+`e79d129` (the eleven-column grid), d `753a2c9` (the compact phone card, Sort and the states), plus the fix round `7ac623a`; docs
+`146a8f5`, `c4b2c14`, `b1bfb25`, `d502452`. All five criteria are ticked on the card. What shipped: the Orders page as the wide
+eleven-column grid with the client's phone and source, the pinned Date/Full name/actions, the labelled sideways scroll, Date/Status
+sorting, 25 orders a page, the compact 375 px card, and the loading/error/empty/no-open/no-match states. The fix round kept the grid
+mounted through loading (focus and `scrollLeft` preserved), added 44 px coarse-pointer targets for the actions, pill and filters, let
+the Total price grow for the largest amount (browser `TND 1,234,567,890.345`; unit `123,456,789,012.345`) and added the sr-only
+**Empty**. It changes no stock, unit, sale or tracker. The tech-lead APPROVED all four steps and the fix round. Gates: `composer test`
+3,496 (3,387 passed, 109 skipped); Vitest 1,746 at 50% (the known default-parallel flake); `npm run check` 428/421; `npm run
+types:check` 0 errors; `npm run build`; `composer test:browser` 8/8 (259 assertions); no PostgreSQL (no DB change); query budget 11
+(documented +1 for `client_details`). **Accepted notes:** pagination links do not enter the skeleton state; the status-desc Sort select
+still reads **Order status** without a direction; the 12-digit PostgreSQL visual gap (unit-tested; the browser uses the SQLite-sized
+amount). The 375/dark layout was checked in the click-through; the demo example is test-only. Next: `INV-27`, then `INV-9`, `INV-7`.
 
 **Done on 2026-12-02: INV-39 "Order delivery and prices" accepted.** You accepted it after the click-through. It landed on `main`
 (not pushed) as five commits: a `3fd791b` (the delivery and price snapshot columns), b `5bc2087` (the snapshot and delivery fields on
@@ -571,6 +587,7 @@ a PostgreSQL parity suite (last green: 2 604 of 2 604 on 2026-10-31, during INV-
 | **Colour × size variants** | INV-19 the orders golden path runs against today's New order page (tech, S) | 2026-11-30 (`704a2d1`; on `main`) | ✅ Done, accepted by the human 2026-11-30 without a click-through. The rewritten browser test records an order through the client's phone, Search products and both colour × size grids, then checks the order page's tracker and the first Orders row; test-only, no app change. Gates: `composer test` 3,395 (3,289 passed, 106 skipped, 30,533 assertions), Vitest 1,675, `npm run check`, `npm run types:check` 0 errors, `npm run build`, `composer test:browser` 8/8 (224 assertions); PostgreSQL not run (no database change). Focused command printed passed but hung on teardown; the full CI command was clean. CI proof comes with the next push |
 | **Colour × size variants** | INV-32 order status with the thirteen labels (M, 8 steps a–h + fix round) | 2026-11-30 (a `d73039a`, b `a1611ec`, c `8b404fc`, d `7c637b0`, e `a6f3ba9`, f `54593a2`, g `d188af6`, h `9b4c910`, fix `988c166`; docs `e7ca536`; on `main`, not pushed) | ✅ Done, accepted by the human 2026-12-01 after the click-through; no click-through defects. Gates: `composer test` 3,441 (3,335 passed, 106 skipped), Vitest 1,698, `npm run check` 426/419, `types:check` 0 errors, build, `composer test:browser` 8/8 (233 assertions), PostgreSQL parity last at e 3,440/3,440 (no DB change after). The acceptance fix round closed S1–S4. The 375 px sheet, dark mode and 320 px were checked in the click-through; the client page's Delivery filter label remains **Status** for a later copy pass. Next: INV-39, then INV-38 |
 | **Colour × size variants** | INV-39 order delivery and prices (M, 5 steps a–e + b race fix + UX fix round) | 2026-12-01–02 (a `3fd791b`, b `5bc2087`, c `78746e8`, d `69e95b6`, e `e093725`, fix `7288f51`; UI card `3d170f6`; on `main`, not pushed) | ✅ Done, accepted by the human 2026-12-02 after the click-through. The per-order City/Address and **Deliver to**, the price snapshot and marker, the read-only form prices, the order-page total/partial **No price**, each card's **Unit price**, and the new-client City follow all ship. No stock, unit, sale, note or tracker change. Gates: `composer test` 3,486 (3,377 passed, 109 skipped, 31,494 assertions), Vitest 1,720, `npm run check` 426/419, types 0, build, `composer test:browser` 8/8 (238 assertions), PostgreSQL 3,446/3,446 at a and 3,486/3,486 final. The b stale-marker race and the seven UX findings were fixed (`7288f51`). Next: INV-38 |
+| **Colour × size variants** | INV-38 the wider Orders grid (M, 4 steps a–d + fix round) | 2026-12-03–04 (a `36b7e6d`, b `cc6471b`, c `e79d129`, d `753a2c9`, fix `7ac623a`; docs `146a8f5`, `c4b2c14`, `b1bfb25`, `d502452`; on `main`, not pushed) | ✅ Done, accepted by the human 2026-12-04 after the click-through. The eleven-column grid with phone/source, pinned Date/Full name/actions, labelled sideways scroll, Date/Status sorting, 25/page, the compact 375 card and the states all ship. The fix round kept the grid mounted through loading (focus/`scrollLeft`), added coarse-pointer 44 px targets, let the Total grow (browser `TND 1,234,567,890.345`; unit `123,456,789,012.345`) and added sr-only **Empty**. No stock, unit, sale or tracker change. Gates: `composer test` 3,496 (3,387 passed, 109 skipped), Vitest 1,746 at 50% (known flake), `npm run check` 428/421, types 0, build, `composer test:browser` 8/8 (259 assertions); no PostgreSQL (no DB change); query budget 11. Accepted notes: pagination loading, status-desc Sort select, 12-digit PG visual gap. Next: INV-27 |
 
 All phase branches (`phase/1-materials`, `phase/2-ui-first-preview`, `phase/3-performance-spa-data`, `fix/rl-02-product-show-loading`,
 `worktree-fix-hover-prefetch-bug`) are fully merged into `main`. They and the worktree under `.claude/worktrees/` can be deleted (human decision D-6).
@@ -636,8 +653,9 @@ All phase branches (`phase/1-materials`, `phase/2-ui-first-preview`, `phase/3-pe
    (order status) is `Done`** (2026-12-01, a `d73039a`, b `a1611ec`, c `8b404fc`, d `7c637b0`, e `a6f3ba9`, f `54593a2`, g `d188af6`,
    h `9b4c910`, fix `988c166`, docs `e7ca536`, accepted after the click-through); **INV-39 (order delivery and prices) is `Done`**
    (2026-12-02, a `3fd791b`, b `5bc2087`, c `78746e8`, d `69e95b6`, e `e093725`, fix `7288f51`, UI card `3d170f6`, accepted after
-   the click-through); next (D-41) is INV-38 (The wider Orders grid; development card `Ready`, trimmed), then INV-27 (live production
-   screen; UI card `Approved` 2026-11-12, development card `Draft`), then INV-9 (card `Ready`), then INV-7. `composer test:pgsql` is now green and `php artisan migrate`
+   the click-through); **INV-38 (the wider Orders grid) is `Done`** (2026-12-04, a `36b7e6d`, b `cc6471b`, c `e79d129`, d `753a2c9`,
+   fix `7ac623a`, docs `146a8f5`, `c4b2c14`, `b1bfb25`, `d502452`, accepted after the click-through); next (D-41) is INV-27 (live
+   production screen; UI card `Approved` 2026-11-12, development card `Draft`), then INV-9 (card `Ready`), then INV-7. `composer test:pgsql` is now green and `php artisan migrate`
    has run on `laravel`, closing the items that were owed for INV-21 and INV-31 as well.
 5. Product-owner, at the next grooming: INV-7 (bigger tap targets on the Settings pages, a Could) gets its card when you ask.
 6. Done 2026-10-24: the process documents describe the new way of working (UI card, then development card, INV IDs; `e2be378`).
