@@ -5,9 +5,10 @@
 > **Phases & Goals:** [ROADMAP.md](ROADMAP.md) · **Progress:** [STATUS.md](STATUS.md)
 
 > [!history] Last Cleaned: 2026-11-09
-> - **INV-27 card approved** (2026-12-04, human): the development card is `Ready`; the TV board does not show the hand-set **Order
->   status** (automatic Delivery state only), shows the **client's own city** and does not show **Source**. The UI card is unchanged;
->   the order stays **INV-27 → INV-9 → INV-7**; next free ID is **INV-40**. The tech-lead adds the Technical work next.
+> - **INV-27 and INV-40 approved** (2026-12-04, human): the TV board header is **Live production** (no workshop name/S-46); **INV-27**
+>   is the **TV link and access** card and **`INV-40` · Live production board** is the board half. Both are `Ready`; the order is
+>   **INV-27 → INV-40 → INV-9 → INV-7**; next free ID **INV-41**. The tech-lead re-plans INV-27's existing unsplit Technical work now
+>   and adds INV-40's later.
 > - **INV-38 Done** (accepted by the human 2026-12-04 after the click-through; code a `36b7e6d`, b `cc6471b`, c `e79d129`,
 >   d `753a2c9`, fix `7ac623a`; docs `146a8f5`, `c4b2c14`, `b1bfb25`, `d502452`; all on `main`, not pushed). The Orders list is the
 >   eleven-column grid with the client's phone and source, the pinned Date/Full name/actions and the labelled sideways scroll,
@@ -216,7 +217,7 @@
 - **Size:** `S` ($\le 1$ day agent work) · `M` · `L` *(needs split)*
 - **Card:** Full story cards (story, AC with examples, visual scope, out of scope, questions) live in `docs/stories/<id>-<slug>.md`. This backlog displays the short version.
 - **IDs & History:**
-  - Everything new since **2026-10-24 (D-20, D-21)** is numbered **INV-n** (including technical items without UI cards). Next free ID: **INV-40** (`INV-33` and `INV-36` are confirmed, see below).
+  - Everything new since **2026-10-24 (D-20, D-21)** is numbered **INV-n** (including technical items without UI cards). Next free ID: **INV-41** (`INV-33` and `INV-36` are confirmed, see below).
   - `INV-37`: Scan page polish from the INV-34 reviews (see Item Details). Added 2026-11-20 (D-39); `Idea`.
   - `INV-36`: tech-debt item proposed by the tech-lead with the INV-34 delivery (2026-11-20), confirmed by the product-owner and the human (D-39): a move posted while a page's deferred read is still loading can lose the flash that carries its result card or toast. See [TECH-DEBT.md](TECH-DEBT.md).
   - `INV-35`: More detail in the Scan page's scan log / history. Asked for by the human on 2026-11-17 as a separate card after `INV-34`; `Idea`, no card yet.
@@ -234,7 +235,8 @@
     card approved 2026-11-13, Technical work approved 2026-11-14 (`Planned`); points at `INV-17`'s approved UI card rather than one of
     its own.
   - `INV-29`, `INV-30`: tech-debt items proposed by the tech-lead with the INV-21 delivery on 2026-11-13, outside the order. `INV-29`: small duplications left by INV-21 (two copies of the colour rows, local copies of two Restock helpers, a sentence written twice, an alias method). `INV-30`: the "colour not on this material" case of a return is rewritten after the domain call, and the Restock sheet could load lazily. The tech-lead proposed them as INV-28 and INV-29; `INV-28` was already the designer's leftovers, so they moved up one and two. See [TECH-DEBT.md](TECH-DEBT.md).
-  - `INV-27`: Live production screen, a read-only board for a workshop TV (Progress batches by phase, plus newly arrived orders). Added 2026-11-11; UI card `Approved` 2026-11-12; development card `Ready` 2026-12-04 (no hand-set Order status on the TV, the client's own city, no Source).
+  - `INV-27`: TV link and access (split from the original Live production card 2026-12-04): the private TV link, the **Open on TV** dialog, the look, lifecycle, revocation and public access. Added 2026-11-11; UI card `Approved`, amended 2026-12-04 (board header **Live production**, no workshop name); development card `Ready` 2026-12-04 ([INV-27-live-production.md](stories/INV-27-live-production.md)); the board half is `INV-40`; the tech-lead's existing Technical work covers the unsplit L and is being re-planned now.
+  - `INV-40`: Live production board (split from the original INV-27, 2026-12-04): the board page the link opens, batches by phase, new/waiting orders, 15 s refresh, states, TV/phone/accessibility; no workshop name, no hand-set Order status, the client's own city, no Source. UI card `Approved`, amended 2026-12-04; development card `Ready` 2026-12-04 ([INV-40-live-production-board.md](stories/INV-40-live-production-board.md)); no Technical work yet.
   - `INV-22`, `INV-23`, `INV-24`: tech-debt items proposed by the tech-lead on 2026-11-08, outside the order (list load time on a throttled host; the mirrored tie-break and the cells read twice; `ProductionCutMaterialFactory` and `unit_id` under strict models). `INV-25`: the polish and gaps collected from INV-16's UX review (2026-11-09). See [TECH-DEBT.md](TECH-DEBT.md).
   - `INV-21`: Material stock per colour (stock and cost per colour for materials such as fabric). Added 2026-11-08 (D-30); UI card `Approved` 2026-11-08; development card `Ready` (approved 2026-11-08); **`Done` 2026-11-13 (`3393a0b`)**.
   - `INV-18`: Sizes chosen per product, managed in Settings (done 2026-11-07, `e069997`).
@@ -277,7 +279,7 @@
 13. **INV-31** (Every move joins its start's batch) — `#done` *(Accepted 2026-11-14, `88ad89a` · `0cc198a` · `2a7da95` · `eb40a9f`; PostgreSQL parity run and dev-database migration still owed)*
 14. **INV-17** (Per-unit QR codes) — `#done` *(Accepted 2026-11-16, `7faa6bb` · `aff6d03`; PostgreSQL parity run green, dev-database migrated)*
 15. **INV-34** (Fast scanning on by default) — `#done` *(Accepted 2026-11-20, `335c49f`, docs `03058c3`; the red `types:check` was fixed by INV-20, 2026-11-30)*
-16. **Next Sequence (D-41, split 2026-12-01):** `INV-27` *(Live production screen)* ➔ `INV-9` ➔ `INV-7` (`INV-39` done 2026-12-02; `INV-38` done 2026-12-04)
+16. **Next Sequence (D-41, split 2026-12-01):** `INV-27` *(TV link and access)* ➔ `INV-40` *(Live production board)* ➔ `INV-9` ➔ `INV-7` (`INV-39` done 2026-12-02; `INV-38` done 2026-12-04)
 8. **Card Structure:** Each feature receives a UI card first (`INV-n-<slug>-ui.md`), followed by a development card (`INV-n-<slug>.md`).
 9. **Shared UI Cards:** `INV-2`, `INV-8`, and `INV-9` share the same UI card but are accepted individually; so do `INV-5` and `INV-15`.
 10. **Phase 7 Tech Allowance:** `F-43` · `F-46` · `F-52` · `F-53`
@@ -287,7 +289,8 @@
 | ID         | What it brings                                               | Type    | Status                        | Priority / Size    |
 | ---------- | ------------------------------------------------------------ | ------- | ----------------------------- | ------------------ |
 | **INV-37** | Scan page polish from the INV-34 reviews (place proposed)    | Feature | `Idea`                        | Could / S          |
-| **INV-27** | Live production screen: a TV board of batches and new orders | Feature | `Ready` 2026-12-04           | Should / M–L       |
+| **INV-27** | TV link and access: the private link and Open on TV          | Feature | `Ready` 2026-12-04           | Should / M         |
+| **INV-40** | Live production board: batches, new/waiting orders, TV       | Feature | `Ready` 2026-12-04           | Should / M         |
 | **INV-9**  | Print barcode labels                                         | Feature | `Ready`                       | Must / M           |
 | **INV-7**  | Bigger tap targets on Settings pages                         | Feature | `Idea`                        | Could / S–M        |
 | **INV-35** | More detail in the scan log / history on the Scan page       | Feature | `Idea`                        | Could / S–M        |
@@ -430,21 +433,29 @@
 - **Type:** Feature | **Priority:** Should (the human's own request) | **Size:** M (the trim; the tech-lead sizes it) | **Status:** `Done` (accepted by the human 2026-12-04 after the click-through; a `36b7e6d`, b `cc6471b`, c `e79d129`, d `753a2c9`, fix `7ac623a`; docs `146a8f5`, `c4b2c14`, `b1bfb25`, `d502452`; the loading focus/scroll, coarse 44, growing Total and sr-only Empty fixed)
 - **Cards:** shares [INV-32's UI card](stories/INV-32-orders-grid-ui.md) (`Approved`, amended 2026-12-03) · [development card](stories/INV-38-wider-orders-grid.md) (`Done`) · design [INV-32-orders-grid](design/specs/INV-32-orders-grid.md).
 - **What it brings:** the Orders page as the wide grid: the eleven columns, pinned Date/Full name/actions and the labelled sideways scroll, Date/Status sorting, the compact phone card, the states and the browser path. The City/Address/Total price values are `INV-39`'s data; the status pill and filters are `INV-32`'s. It does not add price, address, form or order-page work.
-- **Place in the order:** Done 2026-12-04. **`INV-27` → `INV-9` → `INV-7`** now follows.
+- **Place in the order:** Done 2026-12-04. **`INV-27` → `INV-40` → `INV-9` → `INV-7`** now follows.
 - **Technical work:** approved 2026-12-03; four steps a–d delivered (`36b7e6d`, `cc6471b`, `e79d129`, `753a2c9`), fix `7ac623a`; all APPROVED. Accepted notes: pagination loading, status-desc Sort select, 12-digit PG visual gap. Deferred later candidates (no IDs): the **Other** source free text and the `aria-busy`/`aria-describedby` polish.
 
-#### `INV-27` · Live production screen
-- **Type:** Feature | **Priority:** Should | **Size:** M–L (the tech-lead sizes it) | **Status:** `Ready` (development card approved by the human 2026-12-04; UI card `Approved` 2026-11-12; the tech-lead adds the Technical work next).
-- **Cards:** [Development card](stories/INV-27-live-production.md) (`Ready`) · [UI card](stories/INV-27-live-production-ui.md) (`Approved`, 2026-11-12) · design [INV-27-live-production](design/specs/INV-27-live-production.md).
+#### `INV-27` · TV link and access
+- **Type:** Feature | **Priority:** Should | **Size:** M (the TV link/access; INV-40 is M) | **Status:** `Ready` (split cards approved 2026-12-04; TV link/access; UI card `Approved`, amended 2026-12-04; the tech-lead's existing Technical work covers the unsplit L and is being re-planned now).
+- **Cards:** [Development card](stories/INV-27-live-production.md) (`Ready`) · [UI card](stories/INV-27-live-production-ui.md) (`Approved`, amended 2026-12-04) · design [INV-27-live-production](design/specs/INV-27-live-production.md).
+- **Split and name (2026-12-04, human):** the board header is **Live production** (no workshop name/S-46); the original card is split into this **TV link and access** card and **INV-40 · Live production board**. Both are `Ready`; the order is **INV-27 → INV-40 → INV-9 → INV-7**. The original 2026-11-11 decisions below remain the product record; the board-specific ones now belong to INV-40.
 - **Decided by the human (2026-11-11, D-33):** (1) **Open on TV** on Progress opens the board in a new window, and the address can be bookmarked; (2) the board is opened by a **private share link with no sign-in** (the TV is never signed in); the owner creates, copies and switches off the link in the app; (3) a refresh every 15 seconds (default); (4) new orders = open orders of the last 48 hours, newest first, older not-started orders under **Waiting**; (5) a finished batch leaves at once, with a **Put in stock today** counter; (6) one screen, two zones (production left, orders right); (7) the look follows the user's theme (refined into Light / Dark / Follow the TV on the link, preset to the owner's setting, confirmed by the human the same day); (8) the TV shows the client's full name and city; (9) place in the order: `INV-21` → `INV-27` → `INV-17` → `INV-9` → `INV-7`.
 - **Settled by the product-owner on the designer's questions (2026-11-11):** product photo on a batch card (64 px, initials when none); date and clock on the board; a change stays highlighted 2 minutes; a shelf line on each new order; **Waiting** = open orders recorded more than 48 hours ago with nothing delivered yet; "new" means recorded in Invory in the last 48 hours (not dated in them: the order date is what the owner typed), and "waiting" counts whole days from the order date (2026-11-12); one link per workshop (a new link replaces the old one); any member of the workshop may create or switch off the link, the dialog shows who (no roles yet, ADR-0013); the link lives in the **Open on TV** dialog on Progress only; past 5 batches in a column every column switches to one-line cards, then "and N more batches". **One UI card** for the screen; the development card is split into a link-and-production-zone part and an orders-zone part only if the tech-lead rates the work above M (the split takes the next free IDs).
 - **The request, from the human (2026-11-11):** "i want build feature live production to track all product begin processed from progress this screen i want be able to open it in separate windows browser that i can put in TV so team can track what is been processed i live and also orders that newly came and will need to make cool ui simple for the user."
-- **What it brings:** a read-only "Live production" board for a TV in the workshop. It shows what the Progress page tracks (batches In cutting and in each production phase: product, colour, size, units, since when) and the orders that newly arrived. It opens in its own browser window and updates by itself, with nobody touching it.
-- **What it builds on:** `INV-5` (Progress tiles and tables), `INV-15` (tickets, Scan), `INV-13` and `INV-14` (orders and the order tracker). Not on `INV-17`: the first version shows batches; a per-unit view can come after `INV-17`.
+- **What it brings:** the private TV link and the **Open on TV** dialog: create/copy/open/switch off/create a new link, the look stored on the link, the amber warning, and the public route that opens the board page (INV-40). It changes no stock, unit, batch, order, status or price.
+- **What it builds on:** the Progress header/actions and the approved UI card; the board page and its data are INV-40.
 - **Proposed place (the product-owner recommends; the human decides):** right after `INV-21`, before `INV-17`: `INV-21` → `INV-27` → `INV-17` → `INV-9` → `INV-7`. Why: it needs nothing from `INV-21`'s code, the human's own small asks have jumped the queue before, and it is cheaper than `INV-17`. The design work is docs-only and can start now without touching `INV-21`.
-- **Also answered by the human (2026-11-11, the recommended options):** a link never expires until switched off; "Put in stock today" is net since midnight; the shelf line compares each order with the shelf alone. No open questions; the UI card waits for the human's validation.
+- **Also answered by the human (2026-11-11, the recommended options):** a link never expires until switched off; "Put in stock today" is net since midnight; the shelf line compares each order with the shelf alone. The UI card was approved 2026-11-12; the split cards are `Ready` 2026-12-04.
 - **Place in the queue moved (2026-11-13, D-36):** the human moved `INV-17`'s work ahead of this card. **Order now:** `INV-31` →
   `INV-17` → `INV-27` → `INV-9` → `INV-7`.
+
+#### `INV-40` · Live production board
+- **Type:** Feature | **Priority:** Should | **Size:** M | **Status:** `Ready` (split from the original INV-27, 2026-12-04; UI card `Approved`, amended 2026-12-04; no Technical work yet).
+- **Cards:** [Development card](stories/INV-40-live-production-board.md) (`Ready`) · [UI card](stories/INV-27-live-production-ui.md) (`Approved`, amended 2026-12-04) · design [INV-27-live-production](design/specs/INV-27-live-production.md).
+- **What it brings:** the board page the TV link opens: batches by phase, **New orders**/**Waiting**, 15 s refresh, the states, the TV/phone layouts and accessibility. Header **Live production** (no workshop name); no hand-set Order status, the client's own city, no Source; read-only, no stock/unit/batch/order/status/price write.
+- **Place in the order:** after INV-27, before INV-9: **INV-27 → INV-40 → INV-9 → INV-7**.
+- **Technical work:** none yet; the tech-lead adds it after INV-27's re-plan.
 
 #### `INV-31` · Every move joins its start's batch
 - **Type:** Feature | **Priority:** Should | **Size:** M (the tech-lead's steps a–d, about 1,080 lines planned, ~550 delivered over 4 commits) | **Status:** `Done` (accepted by the human 2026-11-14 after the click-through; code `88ad89a` (a), `0cc198a` (b), `2a7da95` (c), `eb40a9f` (d)). This entry stays until the next clean-up, then moves to the archive.

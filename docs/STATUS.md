@@ -76,8 +76,8 @@ have the field, and the order and client pages show it read-only; it is a label 
 (accepted 2026-12-02 after the click-through; a `3fd791b`, b `5bc2087`, c `78746e8`, d `69e95b6`, e `e093725`, fix `7288f51`; UI card
 `3d170f6`; see §2). **INV-38 "The wider Orders grid" is `Done`** (accepted 2026-12-04 after the click-through; a `36b7e6d`, b
 `cc6471b`, c `e79d129`, d `753a2c9`, fix `7ac623a`; docs `146a8f5`, `c4b2c14`, `b1bfb25`, `d502452`; see §2). **Next (D-41, split
-2026-12-01):** INV-27 "Live production screen" (UI card `Approved` 2026-11-12, development card `Ready` 2026-12-04), then INV-9
-"Print barcode labels" (card `Ready`), then INV-7.
+2026-12-01):** INV-27 "TV link and access" (`Ready` 2026-12-04), then INV-40 "Live production board" (`Ready` 2026-12-04), then
+INV-9 "Print barcode labels" (card `Ready`), then INV-7.
 **Phase 5: Customer orders** (started 2026-10-15, D-12; on hold since 2026-10-24). **Done:** S-48 (accepted 2026-10-15), and **F-41, S-49
 and S-53** (accepted 2026-10-21 after your one click-through; built in one build and landed on `main` together, `e99615e` … `8ab9df8`,
 closing docs `f803cb1`), **S-50** (accepted 2026-10-22; `ba0a0cd`, `74f05a8`, `a23a5d7`, merged in `0270014`), **S-58**
@@ -113,7 +113,8 @@ the Total price grow for the largest amount (browser `TND 1,234,567,890.345`; un
 types:check` 0 errors; `npm run build`; `composer test:browser` 8/8 (259 assertions); no PostgreSQL (no DB change); query budget 11
 (documented +1 for `client_details`). **Accepted notes:** pagination links do not enter the skeleton state; the status-desc Sort select
 still reads **Order status** without a direction; the 12-digit PostgreSQL visual gap (unit-tested; the browser uses the SQLite-sized
-amount). The 375/dark layout was checked in the click-through; the demo example is test-only. Next: `INV-27`, then `INV-9`, `INV-7`.
+amount). The 375/dark layout was checked in the click-through; the demo example is test-only. Next: `INV-27` (TV link and access;
+`Ready` 2026-12-04), then `INV-40` (Live production board; `Ready` 2026-12-04), then `INV-9`, `INV-7`.
 
 **Done on 2026-12-02: INV-39 "Order delivery and prices" accepted.** You accepted it after the click-through. It landed on `main`
 (not pushed) as five commits: a `3fd791b` (the delivery and price snapshot columns), b `5bc2087` (the snapshot and delivery fields on
@@ -654,8 +655,8 @@ All phase branches (`phase/1-materials`, `phase/2-ui-first-preview`, `phase/3-pe
    h `9b4c910`, fix `988c166`, docs `e7ca536`, accepted after the click-through); **INV-39 (order delivery and prices) is `Done`**
    (2026-12-02, a `3fd791b`, b `5bc2087`, c `78746e8`, d `69e95b6`, e `e093725`, fix `7288f51`, UI card `3d170f6`, accepted after
    the click-through); **INV-38 (the wider Orders grid) is `Done`** (2026-12-04, a `36b7e6d`, b `cc6471b`, c `e79d129`, d `753a2c9`,
-   fix `7ac623a`, docs `146a8f5`, `c4b2c14`, `b1bfb25`, `d502452`, accepted after the click-through); next (D-41) is INV-27 (live
-   production screen; UI card `Approved` 2026-11-12, development card `Ready` 2026-12-04), then INV-9 (card `Ready`), then INV-7. `composer test:pgsql` is now green and `php artisan migrate`
+   fix `7ac623a`, docs `146a8f5`, `c4b2c14`, `b1bfb25`, `d502452`, accepted after the click-through); next (D-41) is INV-27 (TV link
+   and access; `Ready` 2026-12-04), then INV-40 (Live production board; `Ready` 2026-12-04), then INV-9 (card `Ready`), then INV-7. `composer test:pgsql` is now green and `php artisan migrate`
    has run on `laravel`, closing the items that were owed for INV-21 and INV-31 as well.
 5. Product-owner, at the next grooming: INV-7 (bigger tap targets on the Settings pages, a Could) gets its card when you ask.
 6. Done 2026-10-24: the process documents describe the new way of working (UI card, then development card, INV IDs; `e2be378`).
