@@ -88,8 +88,8 @@ colour or icon implies a meaning, and "Nrp" is not expanded.
 ### The Order status cell and its picker — INV-32 (used by INV-38)
 
 - **The pill is the control**: the word, a small chevron, a neutral tinted background; no dot, no tone. Screen-reader name: "Order
-  status of Boutique Lina's order of 15 Oct 2026". 44 px below 1024 px (the cards), 28 px in the desktop grid; the phone sheet's
-  rows are 44 px.
+  status of Boutique Lina's order of 15 Oct 2026". 44 px below 1024 px (the cards) and on a coarse pointer; 28 px in the desktop grid on
+  a fine pointer; the phone sheet's rows are 44 px.
 - **One control**: a shadcn Select from 768 px up; below 768 px the pill opens a bottom sheet titled **Order status**. The list is
   portalled above the sticky header and pinned columns; the thirteen in the human's order, each its word, the current one checked
   (and ticked in the sheet); 44 px rows, scrolls when needed, and type-ahead jumps to a word.
@@ -145,15 +145,16 @@ Boards: `Inv38GridDefault`, `Inv38GridScrolled`
 | 5 | **City** | `Tunis` | left | 96 | — | the order's city (decision 5), not the client's |
 | 6 | **Address 1** | `12 Rue de Marseille` | left | 172 | — | the order's; one line with `…`, full on the order page |
 | 7 | **Product and variant** | `50 × Denim Jacket (Indigo S 10 · M 20 · L 15 · XL 5)` | left | 260 | — | one line per product with variants, up to 3, then `+ 2 more products`; product name a semibold link, variants muted |
-| 8 | **Total price** | `TND 6,520.000` | right, number font | 160 | — | the saved snapshot; **No price**; partial total with a muted `1 product has no price.`; never cut or wrapped |
+| 8 | **Total price** | `TND 6,520.000` | right, number font | 160 baseline, grows | — | the saved snapshot; **No price**; partial total with a muted `1 product has no price.`; never cut or wrapped |
 | 9 | **Note** | `Deliver before 5 Nov, call before.` | left | 168 | — | two lines then `…` |
 | 10 | **Source** | `Instagram` / `Walk-in / shop` | left | 112 | — | the client's source (decision 7) |
 | 11 | **Quantity** | `80 units`<br>`70 to deliver · 5 delivered · 5 cancelled` | right, number font | 200 | — | the order's total units (decision 8), then its delivery counts on a muted second line; a part with zero is left out; "delivered" shows whenever any unit is delivered |
 | 12 | **Actions** (sr-only header) | Edit, Delete | right | 96 | right | today's names: "Edit order of Amira Ben Salah on 28 Oct 2026"; two icon buttons, 44 px in the compact card |
 
 - **Empty cells**: Address 1, City and Note read `—` (screen reader "Empty"); Total price reads **No price**.
-- **Money never cuts or wraps**: Total price keeps its fixed 160 px and its amount on one line; the fixed columns total 1,848 px, so the
-  grid scrolls sideways rather than squeezing a column.
+- **Money never cuts or wraps**: Total price starts at its 160 px design baseline and **grows to its content** (max-content/auto), so a
+  long amount stays on one line; Date, Full name and Actions stay pinned at 112/168/96, and the grid scrolls sideways rather than
+  squeezing a column.
 - **One row per order, never one per product.**
 
 ### Sorting and filtering — INV-38
@@ -259,8 +260,10 @@ All tokens; the neutral pill, the muted second lines and the pinned divider, fad
   date** and **Sort by status**.
 - **Focus (2.4.3, 2.4.7, 2.4.11).** The picker traps focus, Esc closes without a change and returns focus to the pill; the popover is
   above the pinned columns.
-- **Targets (2.5.8).** Pill 44 px below 1024 px and 28 px in the desktop grid; compact-card Edit and Delete 44 px; the phone's search,
-  **Filters** button and sheet controls 44 px; the 768–1279 bar's selects 44 px. Desktop controls stay 28–36 px.
+- **Targets (2.5.8).** Pill 44 px below 1024 px, 28 px in the desktop grid on a fine pointer and 44 px on a coarse pointer; compact-card
+  Edit and Delete 44 px; the phone's search, **Filters** button and sheet controls 44 px; the 768–1279 bar's selects 44 px. At 1280 px and
+  up on a fine pointer, desktop controls stay 28–36 px; on a coarse-pointer desktop, actions, the pill, Search, the filters, Sort and
+  Client are 44 px.
 - **Announcements (4.1.3, 3.3.1).** Toast is a live region; failures say the next step and revert the pill.
 - **Reflow (1.4.10, 1.4.4).** The page never scrolls sideways; the grid is a deliberate two-dimensional data region; below 1024 px
   (including 200 % zoom) the cards replace it; at 320 px nothing scrolls sideways.
