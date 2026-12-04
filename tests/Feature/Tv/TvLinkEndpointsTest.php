@@ -29,6 +29,15 @@ function makeTvLink(User $actor, TvLook $look = TvLook::Dark): TvLink
     return app(ManageTvLink::class)->create($actor, $look);
 }
 
+/** Row counts of every table the TV link endpoints must not touch (INV-27-e). */
+function tvLinkWriteCounts(): array
+{
+    return collect([
+        'products', 'materials', 'orders', 'order_lines', 'production_batches',
+        'product_size_stocks', 'stock_movements', 'sales', 'product_restocks', 'clients',
+    ])->mapWithKeys(fn (string $table): array => [$table => DB::table($table)->count()])->all();
+}
+
 beforeEach(function () {
     $this->travelTo('2026-12-04 10:00:00');
 });
@@ -393,4 +402,41 @@ it('sends only the link metadata, with no board data or client details (AC-1)', 
         ->and($json)->not->toContain($client->phone)
         ->and($json)->not->toContain('Zed secret note')
         ->and($response->json('link'))->not->toHaveKeys(['token', 'token_hash', 'workshop_id', 'batches', 'orders', 'clients', 'counts']);
+});
+
+it('writes only tv_links through the authenticated lifecycle (AC-1, AC-7, AC-8)', function () {
+    $user = User::factory()->create();
+    $before = tvLinkWriteCounts();
+
+    actingAs($user)->postJson(route('progress.tv-link.store'), ['look' => 'dark'])->assertOk();
+    actingAs($user)->patchJson(route('progress.tv-link.look'), ['look' => 'light', 'version' => 1])->assertOk();
+    actingAs($user)->deleteJson(route('progress.tv-link.destroy'), ['version' => 2])->assertOk();
+
+    expect(tvLinkWriteCounts())->toBe($before)
+        ->and(TvLink::query()->count())->toBe(1)
+        ->and(TvLink::query()->sole()->version)->toBe(3);
+});
+
+it('carries no token, hash or workshop in its error bodies (AC-1, AC-8)', function () {
+    $user = User::factory()->create();
+    $link = makeTvLink($user);
+    $token = $link->token;
+    $hash = $link->token_hash;
+
+    $conflict = actingAs($user)->postJson(route('progress.tv-link.store'), ['look' => 'light'])->assertStatus(409);
+    $stale = actingAs($user)->patchJson(route('progress.tv-link.look'), ['look' => 'light', 'version' => 99])->assertStatus(409);
+    $invalid = actingAs($user)->patchJson(route('progress.tv-link.look'), ['look' => 'neon', 'version' => 1])->assertStatus(422);
+
+    $stranger = User::factory()->create(['workshop_id' => Workshop::factory()->create()->id]);
+    $notFound = actingAs($stranger)->patchJson(route('progress.tv-link.look'), ['look' => 'light', 'version' => 1])->assertNotFound();
+
+    foreach ([$conflict, $stale, $invalid, $notFound] as $response) {
+        $body = $response->json();
+
+        expect(array_diff(array_keys($body), ['message', 'errors', 'exception', 'file', 'line', 'trace']))->toBe([])
+            ->and($body)->not->toHaveKeys(['token', 'token_hash', 'workshop_id', 'link', 'batches', 'orders', 'clients', 'counts'])
+            ->and($response->getContent())->not->toContain($token)
+            ->and($response->getContent())->not->toContain($hash)
+            ->and($response->getContent())->not->toContain('token_hash');
+    }
 });
