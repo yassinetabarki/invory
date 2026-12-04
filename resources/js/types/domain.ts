@@ -1318,3 +1318,27 @@ export type LabelSettingsProps = {
     unit_label_size: UnitLabelSize; // INV-17
     unit_label_sizes: { value: UnitLabelSize; label: string }[];
 };
+
+/** The look of the public TV board (INV-27): `App\Enums\TvLook`; the link stores it, INV-40 renders it. */
+export type TvLook = 'light' | 'dark' | 'follow';
+
+/** `TvLinkResource` (INV-27-c): the workshop's one link, exactly what the Open on TV dialog reads. */
+export type TvLink = {
+    active: boolean;
+    url: string | null; // full public address; null dead and when an APP_KEY rotation makes it unreadable
+    look: TvLook;
+    issued_at: string; // ISO-8601
+    created_by: string | null; // name; null once the account is deleted
+    revoked_at: string | null; // ISO-8601
+    revoked_by: string | null; // name
+    version: number;
+};
+
+/** `GET progress.tv-link.show` (INV-27-c): the current link, or null when the workshop has none. */
+export type TvLinkResponse = { link: TvLink | null };
+/** `POST/PATCH/DELETE progress.tv-link` (INV-27-c): the created, re-looked or switched-off link. */
+export type TvLinkSaved = { link: TvLink };
+
+export type TvLinkStoreData = { look: TvLook; version?: number }; // POST: version when a row already exists (rotate)
+export type TvLinkLookData = { look: TvLook; version: number }; // PATCH look
+export type TvLinkDestroyData = { version: number }; // DELETE

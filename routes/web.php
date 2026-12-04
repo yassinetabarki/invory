@@ -39,6 +39,7 @@ use App\Http\Controllers\ScanController;
 use App\Http\Controllers\ScanLookupController;
 use App\Http\Controllers\ScanUnitController;
 use App\Http\Controllers\TvBoardController;
+use App\Http\Controllers\TvLinkController;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'welcome')->name('home');
@@ -140,6 +141,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('progress/batches/{batch}/unit-codes', [ProductionUnitCodeController::class, 'store'])
         ->where('batch', '[0-9]{1,18}')
         ->name('progress.batches.unit-codes.store');
+
+    // Open on TV (INV-27-c): the workshop's one link, JSON only, any member; the public page itself is tv.show.
+    Route::get('progress/tv-link', [TvLinkController::class, 'show'])->name('progress.tv-link.show');
+    Route::post('progress/tv-link', [TvLinkController::class, 'store'])->name('progress.tv-link.store');
+    Route::patch('progress/tv-link/look', [TvLinkController::class, 'update'])->name('progress.tv-link.look');
+    Route::delete('progress/tv-link', [TvLinkController::class, 'destroy'])->name('progress.tv-link.destroy');
 
     // Scan (INV-15-c, ADR-0024): the page, a ticket's QR link (guests sign in and come back), the field's lookup (JSON, read-only) and
     // the confirm's button.
