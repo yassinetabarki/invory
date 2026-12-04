@@ -5,6 +5,7 @@ type: ui
 priority: Should
 status: Approved
 created: 2026-11-11
+amended: 2026-12-04
 tags:
   - ui-card
 ---
@@ -25,7 +26,7 @@ tags:
 
 ## Pages
 
-Examples: Thursday 30 Oct 2026, 14:32, workshop "Atelier Nour", the batches of the Progress card (B-0146 to B-0152; steps In cutting,
+Examples: Thursday 30 Oct 2026, 14:32, the batches of the Progress card (B-0146 to B-0152; steps In cutting,
 Sewing, Finishing). Boards: `Inv27Board` (light, 1920×1080), `Inv27BoardDark`, `Inv27States`, `Inv27TvLink`, `Inv27Phone` (Invory App UI
 canvas). Design spec: INV-27-live-production.
 
@@ -55,7 +56,7 @@ Board: Inv27TvLink
 Boards: Inv27Board, Inv27BoardDark
 A bare page: no sidebar, no menu, no button, no link, nothing to focus. Sizes below are for a 1920 px wide screen; a smaller window keeps
 the proportions. Nothing is smaller than 20 px.
-1. **Header.** Small line "Live production · Atelier Nour"; the headline **26** with "units in production"; under it "7 batches · 2
+1. **Header.** Small line **Live production**; the headline **26** with "units in production"; under it "7 batches · 2
    products · oldest since 25 Oct 2026". On the right: **Put in stock today** with **38 units**; the date "Thu 30 Oct 2026" and the clock
    **14:32**; the status line "● Updated just now".
 2. **Production zone (left).** One column per step in path order: **In cutting**, then the workshop's own phases (Sewing, Finishing …).
@@ -125,7 +126,7 @@ the proportions. Nothing is smaller than 20 px.
   · **Cancel** · **Close**.
 - Dialog: **Open on TV** · **Your TV link** · **Look of the board on the TV** · **Light** · **Dark** · **Follow the TV**.
 - Toasts: "TV link created." · "TV link switched off." · "Look of the board updated." · "Link copied."
-- Board: "Live production · <workshop>" · "units in production" · "<n> batches · <n> products · oldest since <date>" · "Put in stock
+- Board: **Live production** · "units in production" · "<n> batches · <n> products · oldest since <date>" · "Put in stock
   today" · "Updated just now" · "Last update 14:32" · "New orders" · "Waiting" · "Just moved" · "Just started" · "Just arrived" ·
   "On the shelf: all 3 units" · "On the shelf: 1 of 2 units" · "On the shelf: none".
 - Everything else as in Pages and States.
@@ -133,7 +134,10 @@ the proportions. Nothing is smaller than 20 px.
 ## Phone layout
 - **Progress:** **Open on TV** full width under the side-by-side **Scan a ticket** and **Phases**. The dialog opens as a sheet from the
   bottom, its buttons one under another, 44 px high, **Open board** first.
-- **The board** (secondary, the TV is its target): one column with a 16 px gutter: the workshop line, the headline, "7 batches · 2
+- **The board** (secondary, the TV is its target): one column with a 16 px gutter: the **Live production** line, the headline, "7 batches · 2
   products · Put in stock today 38 units", the status line with the date and time; then each step as a section (name, "7 units · 3
   batches", its cards); then **New orders** and **Waiting**. Same pills and bands, full width. Nothing scrolls sideways; at 320 px a
   one-line card takes two lines.
+
+> [!note] Name omission approved 2026-12-04
+> The human approved omitting the workshop name on 2026-12-04; the board header is **Live production**, with no S-46 or name field.
