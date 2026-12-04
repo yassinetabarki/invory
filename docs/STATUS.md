@@ -76,8 +76,8 @@ have the field, and the order and client pages show it read-only; it is a label 
 (accepted 2026-12-02 after the click-through; a `3fd791b`, b `5bc2087`, c `78746e8`, d `69e95b6`, e `e093725`, fix `7288f51`; UI card
 `3d170f6`; see §2). **INV-38 "The wider Orders grid" is `Done`** (accepted 2026-12-04 after the click-through; a `36b7e6d`, b
 `cc6471b`, c `e79d129`, d `753a2c9`, fix `7ac623a`; docs `146a8f5`, `c4b2c14`, `b1bfb25`, `d502452`; see §2). **Next (D-41, split
-2026-12-01):** INV-27 "Live production screen" (UI card `Approved` 2026-11-12, development card `Draft`), then INV-9 "Print barcode
-labels" (card `Ready`), then INV-7.
+2026-12-01):** INV-27 "Live production screen" (UI card `Approved` 2026-11-12, development card `Ready` 2026-12-04), then INV-9
+"Print barcode labels" (card `Ready`), then INV-7.
 **Phase 5: Customer orders** (started 2026-10-15, D-12; on hold since 2026-10-24). **Done:** S-48 (accepted 2026-10-15), and **F-41, S-49
 and S-53** (accepted 2026-10-21 after your one click-through; built in one build and landed on `main` together, `e99615e` … `8ab9df8`,
 closing docs `f803cb1`), **S-50** (accepted 2026-10-22; `ba0a0cd`, `74f05a8`, `a23a5d7`, merged in `0270014`), **S-58**
@@ -655,7 +655,7 @@ All phase branches (`phase/1-materials`, `phase/2-ui-first-preview`, `phase/3-pe
    (2026-12-02, a `3fd791b`, b `5bc2087`, c `78746e8`, d `69e95b6`, e `e093725`, fix `7288f51`, UI card `3d170f6`, accepted after
    the click-through); **INV-38 (the wider Orders grid) is `Done`** (2026-12-04, a `36b7e6d`, b `cc6471b`, c `e79d129`, d `753a2c9`,
    fix `7ac623a`, docs `146a8f5`, `c4b2c14`, `b1bfb25`, `d502452`, accepted after the click-through); next (D-41) is INV-27 (live
-   production screen; UI card `Approved` 2026-11-12, development card `Draft`), then INV-9 (card `Ready`), then INV-7. `composer test:pgsql` is now green and `php artisan migrate`
+   production screen; UI card `Approved` 2026-11-12, development card `Ready` 2026-12-04), then INV-9 (card `Ready`), then INV-7. `composer test:pgsql` is now green and `php artisan migrate`
    has run on `laravel`, closing the items that were owed for INV-21 and INV-31 as well.
 5. Product-owner, at the next grooming: INV-7 (bigger tap targets on the Settings pages, a Could) gets its card when you ask.
 6. Done 2026-10-24: the process documents describe the new way of working (UI card, then development card, INV IDs; `e2be378`).
