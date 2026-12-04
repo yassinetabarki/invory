@@ -33,6 +33,8 @@ void createInertiaApp({
             case name === 'welcome':
             // INV-15: the work tickets print on their own, with no app frame.
             case name === 'progress/tickets':
+            // INV-27: the public TV page has no app frame.
+            case name === 'tv/board':
                 return null;
             case name.startsWith('auth/'):
                 return AuthLayout;
@@ -57,4 +59,9 @@ void createInertiaApp({
 });
 
 // This will set light / dark mode on load...
-initializeTheme();
+// INV-27: the public TV page owns the link look and must not read or write the app appearance.
+const isTv = window.location.pathname.startsWith('/tv/');
+
+if (!isTv) {
+    initializeTheme();
+}

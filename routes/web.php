@@ -38,9 +38,16 @@ use App\Http\Controllers\ScanBatchController;
 use App\Http\Controllers\ScanController;
 use App\Http\Controllers\ScanLookupController;
 use App\Http\Controllers\ScanUnitController;
+use App\Http\Controllers\TvBoardController;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'welcome')->name('home');
+
+// The public TV page (INV-27-b): a guest opens the workshop's private link, resolved by its token hash only. No auth, no format
+// constraint (an unknown or malformed token renders the dead page, not a 404), and 60 requests a minute per IP.
+Route::get('tv/{token}', [TvBoardController::class, 'show'])
+    ->middleware('throttle:60,1')
+    ->name('tv.show');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');

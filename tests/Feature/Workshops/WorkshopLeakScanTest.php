@@ -217,15 +217,18 @@ it('shows no record of the other workshop on any signed-in page', function (stri
 
 // ADR-0013 decision 4: with no signed-in user there is no workshop, and the scope then adds no filter. So a route that reads workshop data
 // must never be reachable without `auth`.
-it('puts every page and endpoint of the application behind auth', function () {
+it('puts every page and endpoint of the application behind auth, except the public TV page', function () {
     $unprotected = [];
+
+    // INV-27-b: the public TV page is deliberately open; it resolves only the link by its token hash and exposes no board or client data.
+    $public = ['tv.show'];
 
     foreach (Route::getRoutes()->getRoutes() as $route) {
         $action = $route->getActionName();
         $isApplicationRoute = str_starts_with($action, 'App\\Http\\Controllers\\') || ($action === 'Inertia\Controller' && $route->getName() !== 'home');
         $behindAuth = array_filter($route->gatherMiddleware(), static fn (mixed $middleware): bool => is_string($middleware) && preg_match('/^auth(:|$)/', $middleware) === 1);
 
-        if ($isApplicationRoute && $behindAuth === []) {
+        if ($isApplicationRoute && $behindAuth === [] && ! in_array($route->getName(), $public, true)) {
             $unprotected[] = implode('|', $route->methods()).' /'.$route->uri();
         }
     }
