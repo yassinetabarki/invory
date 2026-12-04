@@ -118,12 +118,16 @@ the proportions. Nothing is smaller than 20 px.
 - **Open on TV · errors.** "Couldn't create the TV link. Try again." · "Couldn't switch off the TV link. Try again." · "Couldn't copy the
   link. Select it and copy it yourself." · "Your browser blocked the board's window. Allow pop-ups for Invory, or copy the link and
   open it yourself." · "Couldn't save the look. Try again." (the chosen option goes back).
+- **Open on TV · load failed.** "Couldn't load the TV link. Try again." · **Try again** · **Cancel**.
+- **Open on TV · address can't be shown.** The active link's metadata, the look group and **Switch off link** stay; **Your TV link**,
+  **Copy link** and **Open board** are not shown. The notice reads "This TV link can't be shown here. The TV may still use it. Switch
+  it off and create a new one if you need to copy or open the link again."
 - **Open on TV · changed meanwhile.** Another member switched the link off or made a new one while the dialog was open: "The TV link
   changed since you opened this window." and the dialog reloads.
 
 ## Wording
 - Buttons: **Open on TV** · **Create TV link** · **Create new link** · **Copy link** · **Open board** · **Switch off link** · **Keep link**
-  · **Cancel** · **Close**.
+  · **Cancel** · **Try again** · **Close**.
 - Dialog: **Open on TV** · **Your TV link** · **Look of the board on the TV** · **Light** · **Dark** · **Follow the TV**.
 - Toasts: "TV link created." · "TV link switched off." · "Look of the board updated." · "Link copied."
 - Board: **Live production** · "units in production" · "<n> batches · <n> products · oldest since <date>" · "Put in stock
@@ -139,5 +143,7 @@ the proportions. Nothing is smaller than 20 px.
   batches", its cards); then **New orders** and **Waiting**. Same pills and bands, full width. Nothing scrolls sideways; at 320 px a
   one-line card takes two lines.
 
-> [!note] Name omission approved 2026-12-04
+> [!note] Dialog edge states added 2026-12-04
 > The human approved omitting the workshop name on 2026-12-04; the board header is **Live production**, with no S-46 or name field.
+> The **Open on TV** load-failure and unreadable-link states (the two bullets above) were added on 2026-12-04 and need the human's
+> yes; the card stays `Approved` until then.

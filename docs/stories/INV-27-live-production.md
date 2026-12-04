@@ -30,6 +30,8 @@ tags:
 > [!note] Approved 2026-12-04
 > The human approved the split cards and the UI card's **Live production** name omission on 2026-12-04. This TV-link/access card is
 > `Ready`; the board half is INV-40, also `Ready`. The tech-lead re-plans the Technical work for this card now and INV-40's later.
+> The two dialog edge states (load failure and unreadable link) were added on 2026-12-04 and need the human's re-approval; the card stays
+> `Ready` until then.
 
 > [!info] How it works today
 > **Progress** (INV-5) has the **Production phases** settings link, the phase tiles and a table per product; **Start batch** creates
@@ -54,7 +56,11 @@ tags:
   no menu, no button, no other page. The board page's content is INV-40; this card covers its public access. The link is a secret
   address, lives until it is switched off and never expires by itself. A workshop has one link; **Create new link** is offered after
   the link is switched off; an active link is never replaced in one step. **Create new link** replaces the dead one and the old address
-  is dead for good. Any member of the workshop may create, copy or switch off the link; there are no roles.
+  is dead for good. Any member of the workshop may create, copy or switch off the link; there are no roles. If loading the link fails,
+  the dialog reads **Couldn't load the TV link. Try again.** with **Try again** and **Cancel**. If the stored link can't be read, the
+  active metadata, look and **Switch off link** stay; **Your TV link**, **Copy link** and **Open board** are not shown; the notice reads
+  **This TV link can't be shown here. The TV may still use it. Switch it off and create a new one if you need to copy or open the link
+  again.**
 - [ ] **AC-7 · The look of the board.** The dialog's group **Look of the board on the TV** offers **Light** ("Like Invory in light
   mode."), **Dark** ("Easier on the eyes on a screen that stays on all day.") and **Follow the TV** ("Light or dark as the TV's browser
   is set."), with the hint "Starts as your own setting. A change applies to the TV at its next update, with the same link." The choice
