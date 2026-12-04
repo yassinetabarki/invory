@@ -21,10 +21,15 @@ function workshopsMigration(): Migration
     return require database_path('migrations/2026_10_15_100000_create_workshops_table.php');
 }
 
-/** The S-44-b migration points at `workshops` from five tables, so it is rolled back first and forward last (newest first, as `migrate:rollback` does). */
+/**
+ * The S-44-b migration points at `workshops` from five tables, and the tv_links table (INV-27) points at `workshops` and `users`, so
+ * the newest dependents are rolled back first and forward last (newest first, as `migrate:rollback` does).
+ */
 function rollBackWorkshops(): void
 {
-    // Newer migrations that depend on `(workshop_id, id)` (orders) must be rolled back first, and the colours point at `workshops`.
+    // Newer migrations that depend on `(workshop_id, id)` (orders) must be rolled back first, and the colours and tv_links point at
+    // `workshops`: tv_links goes first, before `workshops` and `users` change.
+    tvLinksMigration()->down();
     sizesPerWorkshopMigration()->down();
     deliveryCountsMigration()->down();
     orderLineColoursMigration()->down();
@@ -71,6 +76,7 @@ function migrateWorkshops(): void
     orderLineColoursMigration()->up();
     deliveryCountsMigration()->up();
     sizesPerWorkshopMigration()->up();
+    tvLinksMigration()->up();
 }
 
 it('puts every existing account in one workshop, and creates none for an empty database', function (int $accounts, int $workshops) {
@@ -79,12 +85,14 @@ it('puts every existing account in one workshop, and creates none for an empty d
     rollBackWorkshops();
 
     expect(Schema::hasTable('workshops'))->toBeFalse()
+        ->and(Schema::hasTable('tv_links'))->toBeFalse()
         ->and(Schema::hasColumn('users', 'workshop_id'))->toBeFalse()
         ->and(User::query()->count())->toBe($accounts);
 
     migrateWorkshops();
 
     expect(Workshop::query()->count())->toBe($workshops)
+        ->and(Schema::hasTable('tv_links'))->toBeTrue()
         ->and(User::query()->count())->toBe($accounts)
         ->and(User::query()->orderBy('email')->pluck('email')->sort()->values()->all())->toBe($emails)
         ->and(User::query()->distinct()->pluck('workshop_id')->all())->toBe($accounts === 0 ? [] : [Workshop::query()->value('id')]);

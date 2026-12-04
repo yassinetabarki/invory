@@ -1086,6 +1086,16 @@ function orderLineColoursMigration(): Migration
 }
 
 /**
+ * The TV link migration object (INV-27-a): the `tv_links` table, which points at `workshops` and `users`. It is newer than every
+ * hand-kept helper above, so a test that rolls the workshops back drops this one first (newest dependent first, as
+ * `migrate:rollback` does) and brings it back up last, once `workshops` and `users` exist (F-60).
+ */
+function tvLinksMigration(): Migration
+{
+    return require database_path('migrations/2026_12_04_100000_create_tv_links_table.php');
+}
+
+/**
  * Puts the finished stock of a product on the shelf, per colour (INV-2-a): `setFinishedStock($jacket, ['Black' => [1, 0, 2, 1], 'Indigo' => [2, 0, 3, 1]])`
  * is each colour's NAME → units per size in the order of the product's size list. It replaces every row of the product, links each
  * named colour to the product when it isn't (a colour at 0 is linked too, with no row), and leaves the product's other colours alone.
