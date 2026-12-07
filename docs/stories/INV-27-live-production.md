@@ -5,7 +5,7 @@ type: feature
 phase: Colour × size variants
 priority: Should
 size: M
-status: Planned
+status: Done
 created: 2026-11-12
 tags:
   - story
@@ -27,11 +27,12 @@ tags:
 > several links or TVs per workshop; the workshop name (omitted, no S-46/name field); and the board's client data, Order status, city,
 > Source, phone, address, price and note (INV-40's decisions).
 
-> [!note] Approved 2026-12-04
-> The human approved the split cards and the UI card's **Live production** name omission on 2026-12-04. This TV-link/access card is
-> `Ready`; the board half is INV-40, also `Ready`. The tech-lead re-plans the Technical work for this card now and INV-40's later.
-> The two dialog edge states were approved on 2026-12-04 (`89abdce`); the former-member metadata line was approved on 2026-12-07. The
-> card stays `Ready`.
+> [!note] Accepted 2026-12-07
+> The human approved the split cards and the UI card's **Live production** name omission on 2026-12-04, then accepted the delivered
+> TV-link/access card after the click-through on 2026-12-07; it is `Done`. The fix round `f3cfcc8` closed the designer's five
+> should-fix and the former-member/pgsql notes. Accepted notes: the two Close names are a later a11y polish; the browser clean context
+> uses plugin internals/logout; the clipboard text is not read; the public shell stays empty until INV-40; INV-27 and INV-40 ship
+> together.
 
 > [!info] How it works today
 > **Progress** (INV-5) has the **Production phases** settings link, the phase tiles and a table per product; **Start batch** creates
@@ -44,7 +45,7 @@ tags:
 
 ## Acceptance criteria
 
-- [ ] **AC-1 · Open on TV and the private link.** On Progress, between **Scan** and **Start batch** (the current header; **Production
+- [x] **AC-1 · Open on TV and the private link.** On Progress, between **Scan** and **Start batch** (the current header; **Production
   phases** stays the settings link), an outline **Open on TV** button with a TV icon and the accessible name **Open on TV: the live
   production board in a new window**; any member sees it. With no
   link, **Open on TV** opens the dialog: "Make a private link for a TV in your workshop. The TV opens it once, needs no sign-in, and
@@ -62,14 +63,16 @@ tags:
   active metadata, look and **Switch off link** stay; **Your TV link**, **Copy link** and **Open board** are not shown; the notice reads
   **This TV link can't be shown here. The TV may still use it. Switch it off and create a new one if you need to copy or open the link
   again.**
-- [ ] **AC-7 · The look of the board.** The dialog's group **Look of the board on the TV** offers **Light** ("Like Invory in light
+  ✅ 2026-12-07 · a 1fb7ed8, b 136a445, c 073820b, d e5b5900, e c147238, fix f3cfcc8
+- [x] **AC-7 · The look of the board.** The dialog's group **Look of the board on the TV** offers **Light** ("Like Invory in light
   mode."), **Dark** ("Easier on the eyes on a screen that stays on all day.") and **Follow the TV** ("Light or dark as the TV's browser
   is set."), with the hint "Starts as your own setting. A change applies to the TV at its next update, with the same link." The choice
   starts as the owner's current appearance: `light` and `dark` as they are, `system` reads **Follow the TV**. A change saves on its own
   (toast **Look of the board updated.**) and applies to the TV at its next update with the same link; if saving fails, **Couldn't save
   the look. Try again.** and the chosen option goes back. The link stores **Light**, **Dark** or **Follow the TV**; the board (INV-40)
   renders it.
-- [ ] **AC-8 · Switch off, replace, dead link and errors.** With an active link, **Switch off link** asks **Switch off the TV link?** ·
+  ✅ 2026-12-07 · a 1fb7ed8, c 073820b, d e5b5900, fix f3cfcc8
+- [x] **AC-8 · Switch off, replace, dead link and errors.** With an active link, **Switch off link** asks **Switch off the TV link?** ·
   "The TV shows "This TV link was switched off" until you create a new one. The old link stops working for good; it can't be switched
   on again." · **Keep link** · **Switch off link** (red). Confirming shows the toast **TV link switched off.**; the dialog reads "The
   TV link was switched off on 11 Nov 2026 by Admin (or **by a former member** when that account was deleted). The TV shows a notice
@@ -81,11 +84,13 @@ tags:
   and reloads. Errors read **Couldn't create the TV link. Try again.** · **Couldn't switch off the TV link. Try again.** · **Couldn't
   copy the link. Select it and copy it yourself.** · **Your browser blocked the board's window. Allow pop-ups for Invory, or copy the
   link and open it yourself.**
-- [ ] **AC-9 · The warning and the phone.** Before the link exists and while it is active, the dialog says in an amber note: "Anyone
+  ✅ 2026-12-07 · a 1fb7ed8, b 136a445, c 073820b, d e5b5900, e c147238, fix f3cfcc8
+- [x] **AC-9 · The warning and the phone.** Before the link exists and while it is active, the dialog says in an amber note: "Anyone
   with the link sees the board without signing in, including your clients' names and cities. Keep it inside the workshop. Nothing on
   the board can be changed." On a phone (375 px), **Open on TV** is a full-width row under the Progress header actions
   (**Production phases**, **Scan**, **Start batch**); the dialog opens as a sheet from the bottom, its buttons one under another at 44
   px, **Open board** first.
+  ✅ 2026-12-07 · d e5b5900, e c147238, fix f3cfcc8
 
 ## Decisions
 
@@ -99,7 +104,7 @@ tags:
 
 ## Technical work
 > [!warning] Complex · CRITICAL · backend + frontend · 5 commits
-> Tech-lead · 2026-12-04 · approved 2026-12-04
+> Tech-lead · 2026-12-04 · approved 2026-12-04 · delivered 2026-12-07 (c147238, f3cfcc8)
 > Why complex: an unauthenticated token page, encrypted secret storage, a versioned link lifecycle and a dialog with copy/open/switch-off
 > all sit in this half. The split from the old L leaves this card at the top of **M**: the board content and polling are INV-40.
 >
