@@ -142,6 +142,26 @@ describe('OpenTvDialog (INV-27)', () => {
         expect(await dialog.findByText(NO_LINK)).toBeInTheDocument();
         expect(dialog.getByText(LOOK_HINT)).toBeInTheDocument();
         expect(dialog.getByText(WARNING)).toBeInTheDocument();
+
+        const shell = screen.getByRole('dialog', { name: 'Open on TV' });
+        const describedBy = shell
+            .getAttribute('aria-describedby')
+            ?.split(/\s+/)
+            .filter(Boolean);
+
+        expect(describedBy).toHaveLength(2);
+        expect(describedBy?.every((id) => id.length > 0)).toBe(true);
+
+        const describedTexts = (describedBy ?? []).map(
+            (id) => document.getElementById(id)?.textContent ?? '',
+        );
+
+        expect(describedTexts.some((text) => text.includes(NO_LINK))).toBe(
+            true,
+        );
+        expect(describedTexts.some((text) => text.includes(WARNING))).toBe(
+            true,
+        );
         expect(
             dialog.getByRole('group', {
                 name: 'Look of the board on the TV',
@@ -164,6 +184,36 @@ describe('OpenTvDialog (INV-27)', () => {
         expect(
             dialog.getByRole('button', { name: 'Create TV link' }),
         ).toBeInTheDocument();
+    });
+
+    it('describes the no-link sheet with the explanation and warning (AC-9)', async () => {
+        device.mobile = true;
+        respondToHttp(() => ({ link: null }));
+
+        const { user } = renderDialog();
+        const { dialog } = await openDialog(user);
+
+        await dialog.findByText(NO_LINK);
+
+        const shell = screen.getByRole('dialog', { name: 'Open on TV' });
+        const describedBy = shell
+            .getAttribute('aria-describedby')
+            ?.split(/\s+/)
+            .filter(Boolean);
+
+        expect(shell).toHaveClass('data-[state=open]:slide-in-from-bottom');
+        expect(describedBy).toHaveLength(2);
+
+        const describedTexts = (describedBy ?? []).map(
+            (id) => document.getElementById(id)?.textContent ?? '',
+        );
+
+        expect(describedTexts.some((text) => text.includes(NO_LINK))).toBe(
+            true,
+        );
+        expect(describedTexts.some((text) => text.includes(WARNING))).toBe(
+            true,
+        );
     });
 
     it.each([
@@ -224,6 +274,45 @@ describe('OpenTvDialog (INV-27)', () => {
         expect(
             dialog.getByRole('button', { name: 'Switch off link' }),
         ).toBeInTheDocument();
+        await waitFor(() =>
+            expect(
+                dialog.getByRole('button', { name: 'Copy link' }),
+            ).toHaveFocus(),
+        );
+
+        const activeShell = screen.getByRole('dialog', {
+            name: 'Open on TV',
+        });
+        const activeDescribedBy = activeShell
+            .getAttribute('aria-describedby')
+            ?.split(/\s+/)
+            .filter(Boolean);
+
+        expect(activeDescribedBy).toHaveLength(1);
+        expect(
+            document.getElementById(activeDescribedBy?.[0] ?? ''),
+        ).toHaveTextContent(WARNING);
+    });
+
+    it('focuses the title when a created link has no showable URL (AC-1)', async () => {
+        respondToHttp((request) =>
+            request.method === 'get' ? { link: null } : { link: unreadable },
+        );
+
+        const { user } = renderDialog();
+        const { dialog } = await openDialog(user);
+
+        await dialog.findByText(NO_LINK);
+        await user.click(
+            dialog.getByRole('button', { name: 'Create TV link' }),
+        );
+
+        expect(await dialog.findByText(UNREADABLE)).toBeInTheDocument();
+        await waitFor(() =>
+            expect(
+                dialog.getByRole('heading', { name: 'Open on TV' }),
+            ).toHaveFocus(),
+        );
     });
 
     it('copies the link and shows a copy failure inline (AC-1)', async () => {
@@ -404,6 +493,17 @@ describe('OpenTvDialog (INV-27)', () => {
             dialog.queryByText(/with the same link/),
         ).not.toBeInTheDocument();
         expect(dialog.queryByLabelText('Your TV link')).not.toBeInTheDocument();
+
+        const deadShell = screen.getByRole('dialog', { name: 'Open on TV' });
+        const deadDescribedBy = deadShell
+            .getAttribute('aria-describedby')
+            ?.split(/\s+/)
+            .filter(Boolean);
+
+        expect(deadDescribedBy).toHaveLength(1);
+        expect(
+            document.getElementById(deadDescribedBy?.[0] ?? ''),
+        ).toHaveTextContent(WARNING);
         expect(
             dialog.getByRole('button', { name: 'Create new link' }),
         ).toBeInTheDocument();
@@ -519,6 +619,11 @@ describe('OpenTvDialog (INV-27)', () => {
         expect(
             dialog.queryByText(/The TV link was switched off on/),
         ).not.toBeInTheDocument();
+        await waitFor(() =>
+            expect(
+                dialog.getByRole('button', { name: 'Copy link' }),
+            ).toHaveFocus(),
+        );
     });
 
     it('shows a changed conflict on create new and refetches the newer dead row (AC-8)', async () => {
@@ -556,7 +661,7 @@ describe('OpenTvDialog (INV-27)', () => {
         expect(dialog.getByRole('radio', { name: /^Dark/ })).toBeChecked();
     });
 
-    it('shows the active conflict on create and refetches the existing link (AC-8)', async () => {
+    it('shows the changed copy for an active conflict on create and refetches the existing link (AC-8)', async () => {
         let gets = 0;
 
         respondToHttp((request) => {
@@ -577,7 +682,8 @@ describe('OpenTvDialog (INV-27)', () => {
             dialog.getByRole('button', { name: 'Create TV link' }),
         );
 
-        expect(await dialog.findByText(ACTIVE_CONFLICT)).toBeInTheDocument();
+        expect(await dialog.findByText(CHANGED_CONFLICT)).toBeInTheDocument();
+        expect(dialog.queryByText(ACTIVE_CONFLICT)).not.toBeInTheDocument();
         expect(await dialog.findByLabelText('Your TV link')).toHaveValue(
             active.url,
         );
@@ -640,6 +746,50 @@ describe('OpenTvDialog (INV-27)', () => {
         ).toBeInTheDocument();
     });
 
+    it('renders a former member as the author on both lines (AC-1, AC-8)', async () => {
+        const formerActive = { ...active, created_by: 'a former member' };
+        const formerDead = {
+            ...dead,
+            created_by: 'a former member',
+            revoked_by: 'a former member',
+        };
+
+        respondToHttp((request) =>
+            request.method === 'get'
+                ? { link: formerActive }
+                : { link: formerDead },
+        );
+
+        const { user } = renderDialog();
+        const { dialog } = await openDialog(user);
+
+        await dialog.findByLabelText('Your TV link');
+        expect(
+            dialog.getByText(
+                /Created 11 Nov 2026 by a former member\. Paste it in the TV's browser and bookmark it there\./,
+            ),
+        ).toBeInTheDocument();
+
+        await user.click(
+            dialog.getByRole('button', { name: 'Switch off link' }),
+        );
+        const confirm = within(
+            await screen.findByRole('alertdialog', {
+                name: 'Switch off the TV link?',
+            }),
+        );
+
+        await user.click(
+            confirm.getByRole('button', { name: 'Switch off link' }),
+        );
+
+        expect(
+            await dialog.findByText(
+                /The TV link was switched off on 12 Nov 2026 by a former member\. The TV shows a notice until you create a new one\./,
+            ),
+        ).toBeInTheDocument();
+    });
+
     it('shows the create error on a network failure (AC-1)', async () => {
         respondToHttp((request) => {
             if (request.method === 'get') {
@@ -688,11 +838,22 @@ describe('OpenTvDialog (INV-27)', () => {
         expect(
             dialog.getByRole('button', { name: 'Cancel' }),
         ).toBeInTheDocument();
+        expect(
+            screen.getByRole('dialog', { name: 'Open on TV' }),
+        ).not.toHaveAttribute('aria-describedby');
+        expect(
+            dialog.getByRole('heading', { name: 'Open on TV' }),
+        ).toHaveAttribute('tabindex', '-1');
 
         await user.click(dialog.getByRole('button', { name: 'Try again' }));
 
         expect(await dialog.findByLabelText('Your TV link')).toHaveValue(
             active.url,
+        );
+        await waitFor(() =>
+            expect(
+                dialog.getByRole('heading', { name: 'Open on TV' }),
+            ).toHaveFocus(),
         );
     });
 
@@ -713,7 +874,7 @@ describe('OpenTvDialog (INV-27)', () => {
         ).not.toBeInTheDocument();
     });
 
-    it('uses a bottom sheet, 44 px actions and Open board first on a phone (AC-9)', async () => {
+    it('uses the max-md sheet, 44 px controls and Open board / Close / Switch off (AC-9)', async () => {
         device.mobile = true;
         respondToHttp(() => ({ link: active }));
 
@@ -725,29 +886,18 @@ describe('OpenTvDialog (INV-27)', () => {
         const shell = screen.getByRole('dialog', { name: 'Open on TV' });
         expect(shell).toHaveClass(
             'data-[state=open]:slide-in-from-bottom',
-            'max-sm:[&>button]:size-11',
+            'max-md:[&>button]:size-11',
         );
+        expect(shell.className).not.toContain('max-sm:');
 
-        const switchButton = dialog
-            .getAllByRole('button', { name: 'Switch off link' })
-            .find((button) => button.classList.contains('max-sm:h-11'));
-        const closeButton = dialog
-            .getAllByRole('button', { name: 'Close' })
-            .find((button) => button.classList.contains('max-sm:h-11'));
-        const openButton = dialog
-            .getAllByRole('button', { name: 'Open board' })
-            .find((button) => button.classList.contains('max-sm:h-11'));
-
-        expect(switchButton).toBeDefined();
-        expect(closeButton).toBeDefined();
-        expect(openButton).toBeDefined();
-        expect([
-            switchButton?.textContent?.trim(),
-            closeButton?.textContent?.trim(),
-            openButton?.textContent?.trim(),
-        ]).toEqual(['Switch off link', 'Close', 'Open board']);
-        expect(switchButton?.parentElement).toHaveClass('flex-col-reverse');
-        expect(closeButton?.parentElement).toHaveClass('flex-col-reverse');
+        expect(dialog.getByLabelText('Your TV link')).toHaveClass(
+            'h-11',
+            'md:h-10',
+        );
+        expect(dialog.getByRole('button', { name: 'Copy link' })).toHaveClass(
+            'max-md:h-11',
+            'md:h-10',
+        );
 
         const group = dialog.getByRole('group', {
             name: 'Look of the board on the TV',
@@ -755,10 +905,142 @@ describe('OpenTvDialog (INV-27)', () => {
         expect(
             within(group)
                 .getAllByRole('radio')
-                .every((radio) =>
-                    radio.closest('label')?.classList.contains('min-h-11'),
+                .every(
+                    (radio) =>
+                        radio
+                            .closest('label')
+                            ?.classList.contains('min-h-11') &&
+                        radio
+                            .closest('label')
+                            ?.classList.contains('md:min-h-10'),
                 ),
         ).toBe(true);
+
+        const switchButton = dialog
+            .getAllByRole('button', { name: 'Switch off link' })
+            .find((button) => button.classList.contains('max-md:h-11'));
+        const closeButton = dialog
+            .getAllByRole('button', { name: 'Close' })
+            .find((button) => button.classList.contains('max-md:h-11'));
+        const openButton = dialog
+            .getAllByRole('button', { name: 'Open board' })
+            .find((button) => button.classList.contains('max-md:h-11'));
+
+        expect(switchButton).toBeDefined();
+        expect(closeButton).toBeDefined();
+        expect(openButton).toBeDefined();
+        expect(switchButton).toHaveClass('md:h-10');
+        expect(closeButton).toHaveClass('md:h-10');
+        expect(openButton).toHaveClass('md:h-10');
+
+        const footer = switchButton?.parentElement;
+
+        expect(footer).toHaveClass('flex-col', 'md:flex-row');
+        expect(openButton?.parentElement).toHaveClass(
+            'flex-col',
+            'md:flex-row-reverse',
+        );
+        expect(
+            Array.from(footer?.querySelectorAll('button') ?? []).map((button) =>
+                button.textContent?.trim(),
+            ),
+        ).toEqual(['Open board', 'Close', 'Switch off link']);
+
+        await user.click(switchButton as HTMLElement);
+
+        const confirm = within(
+            await screen.findByRole('alertdialog', {
+                name: 'Switch off the TV link?',
+            }),
+        );
+
+        expect(
+            Array.from(
+                confirm
+                    .getByRole('button', { name: 'Keep link' })
+                    .parentElement?.querySelectorAll('button') ?? [],
+            ).map((button) => button.textContent?.trim()),
+        ).toEqual(['Keep link', 'Switch off link']);
+        expect(confirm.getByRole('button', { name: 'Keep link' })).toHaveClass(
+            'max-md:h-11',
+            'md:h-10',
+        );
+        expect(
+            confirm.getByRole('button', { name: 'Switch off link' }),
+        ).toHaveClass('max-md:h-11', 'md:h-10');
+        expect(
+            confirm.getByRole('button', { name: 'Keep link' }).parentElement,
+        ).toHaveClass('flex-col-reverse', 'md:flex-row');
+    });
+
+    it('uses 40 px controls and the desktop footer row at 1280 (AC-9)', async () => {
+        device.mobile = false;
+        respondToHttp(() => ({ link: active }));
+
+        const { user } = renderDialog();
+        const { dialog } = await openDialog(user);
+
+        await dialog.findByLabelText('Your TV link');
+
+        const shell = screen.getByRole('dialog', { name: 'Open on TV' });
+        expect(shell).toHaveClass(
+            'max-md:[&>button]:size-11',
+            'md:[&>button]:size-10',
+        );
+        expect(shell.className).not.toContain('max-sm:');
+
+        expect(dialog.getByLabelText('Your TV link')).toHaveClass(
+            'h-11',
+            'md:h-10',
+        );
+        expect(dialog.getByRole('button', { name: 'Copy link' })).toHaveClass(
+            'max-md:h-11',
+            'md:h-10',
+        );
+
+        const group = dialog.getByRole('group', {
+            name: 'Look of the board on the TV',
+        });
+        expect(
+            within(group)
+                .getAllByRole('radio')
+                .every(
+                    (radio) =>
+                        radio
+                            .closest('label')
+                            ?.classList.contains('min-h-11') &&
+                        radio
+                            .closest('label')
+                            ?.classList.contains('md:min-h-10'),
+                ),
+        ).toBe(true);
+
+        const switchButton = dialog
+            .getAllByRole('button', { name: 'Switch off link' })
+            .find((button) => button.classList.contains('md:h-10'));
+        const closeButton = dialog
+            .getAllByRole('button', { name: 'Close' })
+            .find((button) => button.classList.contains('md:h-10'));
+        const openButton = dialog
+            .getAllByRole('button', { name: 'Open board' })
+            .find((button) => button.classList.contains('md:h-10'));
+
+        expect(switchButton).toHaveClass('max-md:h-11', 'md:order-1');
+        expect(closeButton).toHaveClass('max-md:h-11');
+        expect(openButton).toHaveClass('max-md:h-11');
+        expect(switchButton?.parentElement).toHaveClass(
+            'flex-col',
+            'md:flex-row',
+        );
+        expect(openButton?.parentElement).toHaveClass(
+            'md:order-2',
+            'md:flex-row-reverse',
+        );
+        expect(
+            Array.from(
+                switchButton?.parentElement?.querySelectorAll('button') ?? [],
+            ).map((button) => button.textContent?.trim()),
+        ).toEqual(['Open board', 'Close', 'Switch off link']);
 
         await user.click(switchButton as HTMLElement);
 
@@ -769,11 +1051,12 @@ describe('OpenTvDialog (INV-27)', () => {
         );
 
         expect(confirm.getByRole('button', { name: 'Keep link' })).toHaveClass(
-            'max-sm:h-11',
+            'max-md:h-11',
+            'md:h-10',
         );
         expect(
             confirm.getByRole('button', { name: 'Switch off link' }),
-        ).toHaveClass('max-sm:h-11');
+        ).toHaveClass('max-md:h-11', 'md:h-10');
     });
 
     it('traps focus in the confirm and returns it to Switch off and the trigger (AC-9)', async () => {

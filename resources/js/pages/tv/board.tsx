@@ -52,10 +52,12 @@ export default function TvBoard({ state, look }: TvBoardProps) {
                     data-look={look}
                     className="flex min-h-screen flex-col items-center justify-center gap-3 bg-background p-6 text-center text-foreground"
                 >
-                    <h1 className="text-3xl font-semibold">
+                    <h1 className="text-2xl font-semibold md:text-5xl">
                         This TV link was switched off.
                     </h1>
-                    <p className="text-xl">Ask the owner for a new one.</p>
+                    <p className="text-xl md:text-3xl">
+                        Ask the owner for a new one.
+                    </p>
                 </main>
             )}
         </>

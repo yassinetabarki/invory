@@ -440,3 +440,32 @@ it('carries no token, hash or workshop in its error bodies (AC-1, AC-8)', functi
             ->and($response->getContent())->not->toContain('token_hash');
     }
 });
+
+it('reads a deleted author and revoker as a former member (AC-1, AC-8)', function () {
+    $author = User::factory()->create();
+    $admin = User::factory()->create(['workshop_id' => $author->workshop_id]);
+
+    $link = makeTvLink($author, TvLook::Dark);
+    actingAs($author)->deleteJson(route('progress.tv-link.destroy'), ['version' => 1])->assertOk();
+
+    // A hard delete: both FKs are nullOnDelete, so the link keeps no user and the resource falls back to the approved copy.
+    $author->delete();
+    $link->refresh();
+
+    $response = actingAs($admin)->getJson(route('progress.tv-link.show'))->assertOk();
+
+    $response->assertExactJson(['link' => [
+        'active' => false,
+        'url' => null,
+        'look' => 'dark',
+        'issued_at' => $link->issued_at->toIso8601String(),
+        'created_by' => 'a former member',
+        'revoked_at' => $link->revoked_at->toIso8601String(),
+        'revoked_by' => 'a former member',
+        'version' => 2,
+    ]]);
+
+    expect($response->json('link'))->not->toHaveKeys(['id', 'token', 'token_hash', 'workshop_id', 'batches', 'orders', 'clients'])
+        ->and($response->getContent())->not->toContain($link->token)
+        ->and($response->getContent())->not->toContain($link->token_hash);
+});

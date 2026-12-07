@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Resources;
 
 use App\Models\TvLink;
+use App\Models\User;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -25,6 +26,10 @@ final class TvLinkResource extends JsonResource
         $active = $this->isActive();
         $url = null;
 
+        // The relations are null once the account was deleted (the FKs are nullOnDelete), though Larastan types them as loaded.
+        $creator = $this->creator;
+        $revoker = $this->revoker;
+
         if ($active) {
             try {
                 $url = route('tv.show', ['token' => $this->token]);
@@ -39,9 +44,11 @@ final class TvLinkResource extends JsonResource
             'url' => $url,
             'look' => $this->look->value,
             'issued_at' => $this->issued_at->toIso8601String(),
-            'created_by' => $this->creator?->name,
+            // The approved copy for a deleted account; a link always has an author, so null only means that account is gone.
+            'created_by' => $creator instanceof User ? $creator->name : 'a former member',
             'revoked_at' => $this->revoked_at?->toIso8601String(),
-            'revoked_by' => $this->revoker?->name,
+            // Never revoked stays null; revoked by an account since deleted reads the same former-member copy.
+            'revoked_by' => $this->revoked_at === null ? null : ($revoker instanceof User ? $revoker->name : 'a former member'),
             'version' => $this->version,
         ];
     }

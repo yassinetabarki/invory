@@ -9,7 +9,6 @@ import {
     AlertDialogCancel,
     AlertDialogContent,
     AlertDialogDescription,
-    AlertDialogFooter,
     AlertDialogHeader,
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
@@ -17,7 +16,7 @@ import { Button } from '@/components/ui/button';
 import {
     Dialog,
     DialogContent,
-    DialogFooter,
+    DialogDescription,
     DialogHeader,
     DialogTitle,
     DialogTrigger,
@@ -70,7 +69,6 @@ const POPUP_BLOCKED =
     "Your browser blocked the board's window. Allow pop-ups for Invory, or copy the link and open it yourself.";
 const UNREADABLE =
     "This TV link can't be shown here. The TV may still use it. Switch it off and create a new one if you need to copy or open the link again.";
-const ACTIVE_CONFLICT = 'This workshop already has an active TV link.';
 const CHANGED_CONFLICT = 'The TV link changed since you opened this window.';
 
 const LOOKS: { value: TvLook; label: string; hint: string }[] = [
@@ -91,15 +89,7 @@ const LOOKS: { value: TvLook; label: string; hint: string }[] = [
     },
 ];
 
-function parseJson(value: string): unknown {
-    try {
-        return JSON.parse(value) as unknown;
-    } catch {
-        return null;
-    }
-}
-
-/** The exact conflict the server sent, read from a rejected useHttp request. */
+/** Every lifecycle conflict is shown as the same changed-elsewhere message. */
 function conflictMessage(error: unknown): string | null {
     if (typeof error !== 'object' || error === null) {
         return null;
@@ -107,26 +97,11 @@ function conflictMessage(error: unknown): string | null {
 
     const response = (
         error as {
-            response?: { status?: number; data?: unknown };
+            response?: { status?: number };
         }
     ).response;
 
-    if (response?.status !== 409) {
-        return null;
-    }
-
-    const data =
-        typeof response.data === 'string'
-            ? parseJson(response.data)
-            : response.data;
-    const message =
-        typeof data === 'object' && data !== null
-            ? (data as { message?: unknown }).message
-            : null;
-
-    return message === ACTIVE_CONFLICT || message === CHANGED_CONFLICT
-        ? message
-        : CHANGED_CONFLICT;
+    return response?.status === 409 ? CHANGED_CONFLICT : null;
 }
 
 function LookGroup({
@@ -158,7 +133,7 @@ function LookGroup({
                 {LOOKS.map((option) => (
                     <label
                         key={option.value}
-                        className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm has-checked:border-primary has-checked:bg-accent has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50"
+                        className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm has-checked:border-primary has-checked:bg-accent has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50 md:min-h-10"
                     >
                         <input
                             type="radio"
@@ -195,11 +170,17 @@ export function OpenTvDialog() {
     const appearanceLook: TvLook =
         appearance === 'system' ? 'follow' : appearance;
     const urlId = useId();
+    const warningId = useId();
     const mainRef = useRef<HTMLDivElement>(null);
+    const titleRef = useRef<HTMLHeadingElement>(null);
+    const copyRef = useRef<HTMLButtonElement>(null);
+    const urlRef = useRef<HTMLInputElement>(null);
     const switchRef = useRef<HTMLButtonElement>(null);
     const createRef = useRef<HTMLButtonElement>(null);
 
     const [open, setOpen] = useState(false);
+    const [focusCreated, setFocusCreated] = useState(false);
+    const [focusTitle, setFocusTitle] = useState(false);
     const [attempt, setAttempt] = useState(0);
     const [loading, setLoading] = useState(false);
     const [loadError, setLoadError] = useState(false);
@@ -272,8 +253,33 @@ export function OpenTvDialog() {
         };
     }, [open, attempt, appearanceLook, getLink, cancelLink]);
 
+    useEffect(() => {
+        if (!focusCreated || saving === 'create' || !link?.active) {
+            return;
+        }
+
+        setFocusCreated(false);
+
+        if (link.url !== null) {
+            (copyRef.current ?? urlRef.current)?.focus();
+        } else {
+            titleRef.current?.focus();
+        }
+    }, [focusCreated, link, saving]);
+
+    useEffect(() => {
+        if (!focusTitle || loading || loadError) {
+            return;
+        }
+
+        setFocusTitle(false);
+        titleRef.current?.focus();
+    }, [focusTitle, loading, loadError]);
+
     function changeOpen(next: boolean) {
         setOpen(next);
+        setFocusCreated(false);
+        setFocusTitle(false);
 
         if (next) {
             setLoading(true);
@@ -299,6 +305,7 @@ export function OpenTvDialog() {
 
     function retry() {
         setConflict(null);
+        setFocusTitle(true);
         setLoading(true);
         setLoadError(false);
         setAttempt((count) => count + 1);
@@ -337,6 +344,7 @@ export function OpenTvDialog() {
 
             setLink(saved.link);
             setDraftLook(saved.link.look);
+            setFocusCreated(true);
             toast.success('TV link created.');
         } catch (error) {
             const message = conflictMessage(error);
@@ -467,7 +475,7 @@ export function OpenTvDialog() {
             type="button"
             variant="outline"
             aria-label="Open on TV: the live production board in a new window"
-            className="max-sm:h-11 max-sm:w-full"
+            className="max-md:h-11 max-md:w-full"
         >
             <Tv aria-hidden="true" />
             Open on TV
@@ -482,6 +490,21 @@ export function OpenTvDialog() {
             {conflict}
         </p>
     ) : null;
+
+    const warning = (
+        <div id={warningId}>
+            <Callout tone="warning">{WARNING}</Callout>
+        </div>
+    );
+
+    const noLinkDescription = (
+        <DialogDescription className="text-sm text-foreground">
+            {NO_LINK}
+        </DialogDescription>
+    );
+
+    // The description's own Radix id is appended by the dialog automatically; this explicit id carries the warning.
+    const describedBy = loading || loadError ? undefined : warningId;
 
     let body: ReactNode;
     let footer: ReactNode = null;
@@ -508,24 +531,28 @@ export function OpenTvDialog() {
             </p>
         );
         footer = (
-            <DialogFooter>
+            <div className="flex flex-col-reverse gap-2 md:flex-row md:justify-end">
                 <Button
                     type="button"
                     variant="outline"
-                    className="max-sm:h-11"
+                    className="max-md:h-11 md:h-10"
                     onClick={() => changeOpen(false)}
                 >
                     Cancel
                 </Button>
-                <Button type="button" className="max-sm:h-11" onClick={retry}>
+                <Button
+                    type="button"
+                    className="max-md:h-11 md:h-10"
+                    onClick={retry}
+                >
                     Try again
                 </Button>
-            </DialogFooter>
+            </div>
         );
     } else if (link === null) {
         body = (
             <div className="flex flex-col gap-4">
-                <p className="text-sm">{NO_LINK}</p>
+                {noLinkDescription}
                 <LookGroup
                     value={draftLook}
                     onChange={setDraftLook}
@@ -541,29 +568,29 @@ export function OpenTvDialog() {
                         {createError}
                     </p>
                 )}
-                <Callout tone="warning">{WARNING}</Callout>
+                {warning}
             </div>
         );
         footer = (
-            <DialogFooter>
+            <div className="flex flex-col-reverse gap-2 md:flex-row md:justify-end">
                 <Button
                     type="button"
                     variant="outline"
-                    className="max-sm:h-11"
+                    className="max-md:h-11 md:h-10"
                     onClick={() => changeOpen(false)}
                 >
                     Cancel
                 </Button>
                 <Button
                     type="button"
-                    className="max-sm:h-11"
+                    className="max-md:h-11 md:h-10"
                     disabled={saving !== null}
                     onClick={() => void create()}
                 >
                     {saving === 'create' && <Spinner />}
                     Create TV link
                 </Button>
-            </DialogFooter>
+            </div>
         );
     } else if (link.active) {
         const showable = link.url !== null;
@@ -575,18 +602,20 @@ export function OpenTvDialog() {
                         <Label htmlFor={urlId}>Your TV link</Label>
                         <div className="flex flex-col gap-2 sm:flex-row">
                             <Input
+                                ref={urlRef}
                                 id={urlId}
                                 readOnly
                                 value={link.url ?? ''}
                                 onFocus={(event) =>
                                     event.currentTarget.select()
                                 }
-                                className="h-11 font-mono"
+                                className="h-11 font-mono md:h-10"
                             />
                             <Button
+                                ref={copyRef}
                                 type="button"
                                 variant="outline"
-                                className="max-sm:h-11"
+                                className="max-md:h-11 md:h-10"
                                 onClick={() => void copyLink()}
                             >
                                 Copy link
@@ -639,16 +668,35 @@ export function OpenTvDialog() {
                     </p>
                 )}
 
-                <Callout tone="warning">{WARNING}</Callout>
+                {warning}
             </div>
         );
         footer = (
-            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+                <div className="flex flex-col gap-2 md:order-2 md:flex-row-reverse">
+                    {showable && (
+                        <Button
+                            type="button"
+                            className="max-md:h-11 md:h-10"
+                            onClick={openBoard}
+                        >
+                            Open board
+                        </Button>
+                    )}
+                    <Button
+                        type="button"
+                        variant="outline"
+                        className="max-md:h-11 md:h-10"
+                        onClick={() => changeOpen(false)}
+                    >
+                        Close
+                    </Button>
+                </div>
                 <Button
                     ref={switchRef}
                     type="button"
                     variant="outline"
-                    className="text-destructive-foreground hover:text-destructive-foreground max-sm:h-11"
+                    className="text-destructive-foreground hover:text-destructive-foreground max-md:h-11 md:order-1 md:h-10"
                     disabled={saving !== null}
                     onClick={() => {
                         setSwitchError(null);
@@ -657,25 +705,6 @@ export function OpenTvDialog() {
                 >
                     Switch off link
                 </Button>
-                <div className="flex flex-col-reverse gap-2 sm:flex-row">
-                    <Button
-                        type="button"
-                        variant="outline"
-                        className="max-sm:h-11"
-                        onClick={() => changeOpen(false)}
-                    >
-                        Close
-                    </Button>
-                    {showable && (
-                        <Button
-                            type="button"
-                            className="max-sm:h-11"
-                            onClick={openBoard}
-                        >
-                            Open board
-                        </Button>
-                    )}
-                </div>
             </div>
         );
     } else {
@@ -701,15 +730,15 @@ export function OpenTvDialog() {
                         {createError}
                     </p>
                 )}
-                <Callout tone="warning">{WARNING}</Callout>
+                {warning}
             </div>
         );
         footer = (
-            <DialogFooter>
+            <div className="flex flex-col-reverse gap-2 md:flex-row md:justify-end">
                 <Button
                     type="button"
                     variant="outline"
-                    className="max-sm:h-11"
+                    className="max-md:h-11 md:h-10"
                     onClick={() => changeOpen(false)}
                 >
                     Cancel
@@ -717,14 +746,14 @@ export function OpenTvDialog() {
                 <Button
                     ref={createRef}
                     type="button"
-                    className="max-sm:h-11"
+                    className="max-md:h-11 md:h-10"
                     disabled={saving !== null}
                     onClick={() => void create()}
                 >
                     {saving === 'create' && <Spinner />}
                     Create new link
                 </Button>
-            </DialogFooter>
+            </div>
         );
     }
 
@@ -735,10 +764,17 @@ export function OpenTvDialog() {
                 ref={mainRef}
                 tabIndex={-1}
                 side="bottom"
-                className="max-h-[90dvh] gap-0 p-0 max-sm:[&>button]:size-11"
+                aria-describedby={describedBy}
+                className="max-h-[90dvh] gap-0 p-0 max-md:[&>button]:size-11"
             >
                 <SheetHeader className="border-b p-4 pr-12 text-left">
-                    <SheetTitle className="text-lg">Open on TV</SheetTitle>
+                    <SheetTitle
+                        ref={titleRef}
+                        tabIndex={-1}
+                        className="text-lg"
+                    >
+                        Open on TV
+                    </SheetTitle>
                 </SheetHeader>
                 <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
                     {conflictBanner}
@@ -753,10 +789,13 @@ export function OpenTvDialog() {
             <DialogContent
                 ref={mainRef}
                 tabIndex={-1}
-                className="sm:max-w-lg max-sm:[&>button]:size-11"
+                aria-describedby={describedBy}
+                className="sm:max-w-lg max-md:[&>button]:size-11 md:[&>button]:size-10"
             >
                 <DialogHeader>
-                    <DialogTitle>Open on TV</DialogTitle>
+                    <DialogTitle ref={titleRef} tabIndex={-1}>
+                        Open on TV
+                    </DialogTitle>
                 </DialogHeader>
                 {conflictBanner}
                 {body}
@@ -816,16 +855,16 @@ export function OpenTvDialog() {
                             {switchError}
                         </p>
                     )}
-                    <AlertDialogFooter>
+                    <div className="flex flex-col-reverse gap-2 md:flex-row md:justify-end">
                         <AlertDialogCancel
-                            className="max-sm:h-11"
+                            className="max-md:h-11 md:h-10"
                             disabled={saving === 'switch'}
                         >
                             Keep link
                         </AlertDialogCancel>
                         <AlertDialogAction
                             variant="destructive"
-                            className="max-sm:h-11"
+                            className="max-md:h-11 md:h-10"
                             disabled={saving === 'switch'}
                             onClick={(event) => {
                                 event.preventDefault();
@@ -835,7 +874,7 @@ export function OpenTvDialog() {
                             {saving === 'switch' && <Spinner />}
                             Switch off link
                         </AlertDialogAction>
-                    </AlertDialogFooter>
+                    </div>
                 </AlertDialogContent>
             </AlertDialog>
         </>

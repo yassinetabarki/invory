@@ -150,8 +150,8 @@ describe('progress/index, all phases (INV-5, AC-3)', () => {
         expect(open).toHaveTextContent('Open on TV');
         expect(open).toHaveClass(
             'border-input',
-            'max-sm:h-11',
-            'max-sm:w-full',
+            'max-md:h-11',
+            'max-md:w-full',
         );
         expect(open).not.toHaveClass('w-full');
 
@@ -178,7 +178,7 @@ describe('progress/index, all phases (INV-5, AC-3)', () => {
             name: 'Open on TV: the live production board in a new window',
         });
 
-        expect(open).toHaveClass('max-sm:h-11', 'max-sm:w-full');
+        expect(open).toHaveClass('max-md:h-11', 'max-md:w-full');
     });
 
     it('shows the filtered line with Clear filters, and filters through the address', async () => {

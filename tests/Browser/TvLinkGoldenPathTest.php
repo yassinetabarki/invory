@@ -138,12 +138,12 @@ function tvLinkNoSideways(): string
     JS;
 }
 
-/** The 375 trigger: a 44 px row that fills the header actions. */
-function tvLinkPhoneTrigger(): string
+/** The sheet trigger at `$width`: a 44 px row that fills the header actions. */
+function tvLinkPhoneTrigger(int $width): string
 {
-    return <<<'JS'
+    return str_replace('__WIDTH__', (string) $width, <<<'JS'
     (() => {
-        if (window.innerWidth !== 375) return 'width ' + window.innerWidth;
+        if (window.innerWidth !== __WIDTH__) return 'width ' + window.innerWidth;
         const trigger = document.querySelector('button[aria-label="Open on TV: the live production board in a new window"]');
         if (!trigger) return 'no trigger';
         const parent = trigger.parentElement;
@@ -158,15 +158,15 @@ function tvLinkPhoneTrigger(): string
 
         return 'ok';
     })()
-    JS;
+    JS);
 }
 
-/** The 375 active dialog: bottom sheet, 44 px controls, Open board / Close / Switch off. */
-function tvLinkPhoneDialog(): string
+/** The active sheet at `$width` (≤767): 44 px controls, Open board / Close / Switch off. */
+function tvLinkPhoneDialog(int $width): string
 {
-    return <<<'JS'
+    return str_replace('__WIDTH__', (string) $width, <<<'JS'
     (() => {
-        if (window.innerWidth !== 375) return 'width ' + window.innerWidth;
+        if (window.innerWidth !== __WIDTH__) return 'width ' + window.innerWidth;
         const dialog = document.querySelector('[role="dialog"]');
         if (!dialog) return 'no dialog';
         if (!dialog.className.includes('data-[state=open]:slide-in-from-bottom')) return 'not a bottom sheet';
@@ -183,6 +183,9 @@ function tvLinkPhoneDialog(): string
         const small = buttons.filter((button) => button.getBoundingClientRect().height < 43.5);
         if (small.length > 0) return 'small buttons: ' + small.map((button) => button.textContent.trim() + ' ' + Math.round(button.getBoundingClientRect().height)).join(' | ');
 
+        const url = dialog.querySelector('input:not([type="radio"])');
+        if (!url || Math.abs(url.getBoundingClientRect().height - 44) > 1) return 'url is not 44: ' + url?.getBoundingClientRect().height;
+
         const radios = Array.from(dialog.querySelectorAll('input[type="radio"]'));
         const smallRadio = radios.filter((radio) => {
             const label = radio.closest('label');
@@ -191,16 +194,112 @@ function tvLinkPhoneDialog(): string
         if (smallRadio.length > 0) return 'small radios';
 
         const open = buttons.find((button) => button.textContent.trim() === 'Open board');
-        const close = buttons.find((button) => button.textContent.trim() === 'Close' && button.classList.contains('max-sm:h-11'));
+        const close = buttons.find((button) => button.textContent.trim() === 'Close' && button.classList.contains('max-md:h-11'));
         const off = buttons.find((button) => button.textContent.trim() === 'Switch off link');
         if (!open || !close || !off) return 'footer buttons missing';
+
+        const footer = off.parentElement;
+        if (!footer || getComputedStyle(footer).flexDirection !== 'column') return 'not a column footer';
+        const footerButtons = Array.from(footer.querySelectorAll('button')).map((button) => button.textContent.trim());
+        if (footerButtons.join('|') !== 'Open board|Close|Switch off link') return 'footer DOM ' + footerButtons.join('|');
 
         const tops = [open, close, off].map((button) => button.getBoundingClientRect().top);
         if (!(tops[0] < tops[1] && tops[1] < tops[2])) return 'footer order ' + tops.join(',');
 
         return 'ok';
     })()
+    JS);
+}
+
+/** The active dialog at ≥768: 40 px controls, one footer row, Switch off left, Open board rightmost. */
+function tvLinkDesktopDialog(int $width): string
+{
+    return str_replace('__WIDTH__', (string) $width, <<<'JS'
+    (() => {
+        if (window.innerWidth !== __WIDTH__) return 'width ' + window.innerWidth;
+        const dialog = document.querySelector('[role="dialog"]');
+        if (!dialog) return 'no dialog';
+        if (dialog.className.includes('slide-in-from-bottom')) return 'still a sheet';
+
+        const buttons = Array.from(dialog.querySelectorAll('button')).filter((button) => {
+            const rect = button.getBoundingClientRect();
+            return rect.width > 0 && rect.height > 0;
+        });
+        const notForty = buttons.filter((button) => Math.abs(button.getBoundingClientRect().height - 40) > 1);
+        if (notForty.length > 0) return 'not 40: ' + notForty.map((button) => button.textContent.trim() + ' ' + Math.round(button.getBoundingClientRect().height)).join(' | ');
+
+        const url = dialog.querySelector('input:not([type="radio"])');
+        if (!url || Math.abs(url.getBoundingClientRect().height - 40) > 1) return 'url is not 40: ' + url?.getBoundingClientRect().height;
+
+        const radios = Array.from(dialog.querySelectorAll('input[type="radio"]'));
+        const badRadio = radios.filter((radio) => {
+            const label = radio.closest('label');
+            return !label || label.getBoundingClientRect().height < 39.5;
+        });
+        if (badRadio.length > 0) return 'radio rows are under 40';
+
+        const open = buttons.find((button) => button.textContent.trim() === 'Open board');
+        const close = buttons.find((button) => button.textContent.trim() === 'Close' && button.classList.contains('md:h-10'));
+        const off = buttons.find((button) => button.textContent.trim() === 'Switch off link');
+        if (!open || !close || !off) return 'footer buttons missing';
+
+        const footer = off.parentElement;
+        if (!footer || getComputedStyle(footer).flexDirection !== 'row') return 'not a row footer';
+        const footerButtons = Array.from(footer.querySelectorAll('button')).map((button) => button.textContent.trim());
+        if (footerButtons.join('|') !== 'Open board|Close|Switch off link') return 'footer DOM ' + footerButtons.join('|');
+
+        const rects = [open, close, off].map((button) => button.getBoundingClientRect());
+        if (!(Math.abs(rects[0].top - rects[1].top) < 1 && Math.abs(rects[1].top - rects[2].top) < 1)) return 'footer is not one row';
+        if (!(rects[2].left < rects[1].left && rects[1].left < rects[0].left)) return 'desktop order ' + rects.map((rect) => rect.left).join(',');
+
+        return 'ok';
+    })()
+    JS);
+}
+
+/** The confirm at 1280: safe-first DOM, 40 px buttons, Keep then Switch off. */
+function tvLinkDesktopConfirm(): string
+{
+    return <<<'JS'
+    (() => {
+        if (window.innerWidth !== 1280) return 'width ' + window.innerWidth;
+        const confirm = document.querySelector('[role="alertdialog"]');
+        if (!confirm) return 'no confirm';
+
+        const buttons = Array.from(confirm.querySelectorAll('button')).filter((button) => {
+            const rect = button.getBoundingClientRect();
+            return rect.width > 0 && rect.height > 0;
+        });
+        if (buttons.map((button) => button.textContent.trim()).join('|') !== 'Keep link|Switch off link') return 'confirm DOM ' + buttons.map((button) => button.textContent.trim()).join('|');
+        if (buttons.some((button) => Math.abs(button.getBoundingClientRect().height - 40) > 1)) return 'confirm is not 40';
+
+        const footer = buttons[0].parentElement;
+        if (!footer || getComputedStyle(footer).flexDirection !== 'row') return 'confirm is not a desktop row';
+
+        return 'ok';
+    })()
     JS;
+}
+
+/** The dead notice font sizes, in CSS pixels. */
+function tvLinkDeadFonts(int $title, int $body): string
+{
+    return str_replace(
+        ['__TITLE__', '__BODY__'],
+        [(string) $title, (string) $body],
+        <<<'JS'
+        (() => {
+            const title = document.querySelector('main h1');
+            const body = document.querySelector('main p');
+            if (!title || !body) return 'no dead notice';
+
+            const titleSize = parseFloat(getComputedStyle(title).fontSize);
+            const bodySize = parseFloat(getComputedStyle(body).fontSize);
+
+            return titleSize >= __TITLE__ && bodySize >= __BODY__ ? 'ok' : titleSize + '/' + bodySize;
+        })()
+        JS,
+    );
 }
 
 /** The Open board popup: a real popup tab, read from the wrapper installed on the authenticated page. */
@@ -351,14 +450,35 @@ it('creates, opens, switches off and rotates the TV link with no public session'
     $newPath = (string) parse_url($newLinkUrl, PHP_URL_PATH);
     $newPublicUrl = $origin.$newPath;
 
-    GoldenPathStep::run('375: the active sheet fits the phone', function () use ($page, $browser, $dialog, $trigger) {
-        $dialog->getByRole('button', ['name' => 'Close', 'exact' => true])->first()->click();
-        $page->resize(375, 812);
-        $page->assertScript(tvLinkPhoneTrigger(), 'ok');
+    GoldenPathStep::run('1280/768: desktop footer and 40 px controls', function () use ($page, $browser, $dialog) {
+        $page->resize(1280, 900);
+        $page->assertScript(tvLinkDesktopDialog(1280), 'ok');
 
-        $browser->getByRole('button', ['name' => $trigger, 'exact' => true])->click();
+        $dialog->getByRole('button', ['name' => 'Switch off link', 'exact' => true])->click();
+        $page->assertScript(tvLinkDesktopConfirm(), 'ok');
+        $page->page()->getByRole('alertdialog', ['name' => 'Switch off the TV link?', 'exact' => true])
+            ->getByRole('button', ['name' => 'Keep link', 'exact' => true])->click();
+        $dialog->getByRole('button', ['name' => 'Close', 'exact' => true])->first()->click();
+
+        $page->resize(768, 900);
+        $browser->getByRole('button', ['name' => 'Open on TV: the live production board in a new window', 'exact' => true])->click();
         $page->assertSee('Your TV link');
-        $page->assertScript(tvLinkPhoneDialog(), 'ok');
+        $page->assertScript(tvLinkDesktopDialog(768), 'ok');
+        $dialog->getByRole('button', ['name' => 'Close', 'exact' => true])->first()->click();
+    }, $page);
+
+    GoldenPathStep::run('641/700/767/375: the active sheet fits the phone', function () use ($page, $browser, $dialog, $trigger) {
+        foreach ([641, 700, 767, 375] as $width) {
+            $page->resize($width, $width === 375 ? 812 : 900);
+            $page->assertScript(tvLinkPhoneTrigger($width), 'ok');
+
+            $browser->getByRole('button', ['name' => $trigger, 'exact' => true])->click();
+            $page->assertSee('Your TV link');
+            $page->assertScript(tvLinkPhoneDialog($width), 'ok');
+
+            $dialog->getByRole('button', ['name' => 'Close', 'exact' => true])->first()->click();
+        }
+
         $page->assertNoJavaScriptErrors();
     }, $page);
 
@@ -407,6 +527,12 @@ it('creates, opens, switches off and rotates the TV link with no public session'
         $clean->assertSee('Ask the owner for a new one.');
         $clean->assertScript(tvLinkShell('This TV link was switched off. Ask the owner for a new one.', 'follow'), 'ok');
         $clean->assertScript(tvLinkHeaders(), 'ok');
+
+        $clean->resize(1920, 1080);
+        $clean->assertScript(tvLinkDeadFonts(48, 30), 'ok');
+        $clean->resize(375, 812);
+        $clean->assertScript(tvLinkDeadFonts(24, 20), 'ok');
+        $clean->assertScript(tvLinkNoSideways(), 'ok');
 
         $clean->navigate($newPublicUrl);
         $clean->assertPathIs($newPath);
