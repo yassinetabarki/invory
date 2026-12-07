@@ -30,8 +30,8 @@ tags:
 > [!note] Approved 2026-12-04
 > The human approved the split cards and the UI card's **Live production** name omission on 2026-12-04. This TV-link/access card is
 > `Ready`; the board half is INV-40, also `Ready`. The tech-lead re-plans the Technical work for this card now and INV-40's later.
-> The two dialog edge states (load failure and unreadable link) were added on 2026-12-04 and need the human's re-approval; the card stays
-> `Ready` until then.
+> The two dialog edge states were approved on 2026-12-04 (`89abdce`); the former-member metadata line was approved on 2026-12-07. The
+> card stays `Ready`.
 
 > [!info] How it works today
 > **Progress** (INV-5) has the **Production phases** settings link, the phase tiles and a table per product; **Start batch** creates
@@ -51,7 +51,8 @@ tags:
   the board updates by itself every 15 seconds. It shows your batches by phase and the orders that just arrived." It holds the look
   group (AC-7), the amber warning (AC-9), **Cancel** and **Create TV link**. **Create TV link** shows the toast **TV link created.**;
   the dialog then shows **Your TV link** with a long secret read-only address, **Copy link** (toast **Link copied.**), **Open board**,
-  and "Created 11 Nov 2026 by Admin. Paste it in the TV's browser and bookmark it there." **Open board** opens the board in a new
+  and "Created 11 Nov 2026 by Admin (or **by a former member** when that account was deleted). Paste it in the TV's browser and
+  bookmark it there." **Open board** opens the board in a new
   window. Opening the address in a browser that is not signed in shows the board page of this workshop and nothing else of Invory:
   no menu, no button, no other page. The board page's content is INV-40; this card covers its public access. The link is a secret
   address, lives until it is switched off and never expires by itself. A workshop has one link; **Create new link** is offered after
@@ -71,7 +72,8 @@ tags:
 - [ ] **AC-8 · Switch off, replace, dead link and errors.** With an active link, **Switch off link** asks **Switch off the TV link?** ·
   "The TV shows "This TV link was switched off" until you create a new one. The old link stops working for good; it can't be switched
   on again." · **Keep link** · **Switch off link** (red). Confirming shows the toast **TV link switched off.**; the dialog reads "The
-  TV link was switched off on 11 Nov 2026 by Admin. The TV shows a notice until you create a new one."; the old address shows
+  TV link was switched off on 11 Nov 2026 by Admin (or **by a former member** when that account was deleted). The TV shows a notice
+  until you create a new one."; the old address shows
   **This TV link was switched off.** · **Ask the owner for a new one.** with no data. An address that never existed reads the same; the
   board never says whether a workshop exists. The switched-off link is kept as a dead row with who and when; **Create new link** is
   offered only in the switched-off state and gives a different address; the old one stays dead. One link per workshop; any member may

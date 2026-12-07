@@ -5,7 +5,7 @@ type: ui
 priority: Should
 status: Approved
 created: 2026-11-11
-amended: 2026-12-04
+amended: 2026-12-07
 tags:
   - ui-card
 ---
@@ -42,13 +42,15 @@ Board: Inv27TvLink
   with the link sees the board without signing in, including your clients' names and cities. Keep it inside the workshop. Nothing on
   the board can be changed." Buttons **Cancel** and **Create TV link**.
 - **Link active.** The field **Your TV link** (read-only address, number font) with **Copy link**; under it "Created 11 Nov 2026 by
-  Admin. Paste it in the TV's browser and bookmark it there."; the look group (a change saves on its own); the amber note; at the
+  Admin (or **by a former member** when that account was deleted). Paste it in the TV's browser and bookmark it there."; the look group
+  (a change saves on its own); the amber note; at the
   bottom **Switch off link** (outline, red text) on the left, **Close** and **Open board** on the right. **Open board** opens the board
   in a new window.
 - **Confirm.** "Switch off the TV link?" · "The TV shows "This TV link was switched off" until you create a new one. The old link stops
   working for good; it can't be switched on again." · **Keep link** · **Switch off link** (red).
-- **Switched off.** A grey note "The TV link was switched off on 11 Nov 2026 by Admin. The TV shows a notice until you create a new
-  one.", the look group, the amber note, **Cancel** and **Create new link**. A new link is a different address; the old one stays dead.
+- **Switched off.** A grey note "The TV link was switched off on 11 Nov 2026 by Admin (or **by a former member** when that account
+  was deleted). The TV shows a notice until you create a new one.", the look group, the amber note, **Cancel** and **Create new link**.
+  A new link is a different address; the old one stays dead.
 - There is one link per workshop; a new link replaces the old one. A link lives until the owner switches it off; it never expires by
   itself.
 
@@ -130,6 +132,7 @@ the proportions. Nothing is smaller than 20 px.
   · **Cancel** · **Try again** · **Close**.
 - Dialog: **Open on TV** · **Your TV link** · **Look of the board on the TV** · **Light** · **Dark** · **Follow the TV**.
 - Toasts: "TV link created." · "TV link switched off." · "Look of the board updated." · "Link copied."
+- Metadata: **Created {date} by {name}.** · **switched off {date} by {name}.** · **by a former member** when that account was deleted.
 - Board: **Live production** · "units in production" · "<n> batches · <n> products · oldest since <date>" · "Put in stock
   today" · "Updated just now" · "Last update 14:32" · "New orders" · "Waiting" · "Just moved" · "Just started" · "Just arrived" ·
   "On the shelf: all 3 units" · "On the shelf: 1 of 2 units" · "On the shelf: none".
@@ -143,7 +146,8 @@ the proportions. Nothing is smaller than 20 px.
   batches", its cards); then **New orders** and **Waiting**. Same pills and bands, full width. Nothing scrolls sideways; at 320 px a
   one-line card takes two lines.
 
-> [!note] Dialog edge states added 2026-12-04
-> The human approved omitting the workshop name on 2026-12-04; the board header is **Live production**, with no S-46 or name field.
-> The **Open on TV** load-failure and unreadable-link states (the two bullets above) were added on 2026-12-04 and need the human's
-> yes; the card stays `Approved` until then.
+> [!note] Approved 2026-12-04; metadata fallback 2026-12-07
+> The human approved omitting the workshop name and the **Open on TV** load-failure and unreadable-link states on 2026-12-04
+> (`89abdce`); the board header is **Live production**, with no S-46 or name field. The created and switched-off metadata read
+> **Created {date} by {name}.** / **switched off {date} by {name}.**, and **by a former member** when that account was deleted; the
+> human approved this line on 2026-12-07.
