@@ -26,7 +26,7 @@ tags:
 
 ## Pages
 
-Examples: Thursday 30 Oct 2026, 14:32, the batches of the Progress card (B-0146 to B-0152; steps In cutting,
+Examples: Friday 30 Oct 2026, 14:32, the batches of the Progress card (B-0146 to B-0152; steps In cutting,
 Sewing, Finishing). Boards: `Inv27Board` (light, 1920×1080), `Inv27BoardDark`, `Inv27States`, `Inv27TvLink`, `Inv27Phone` (Invory App UI
 canvas). Design spec: INV-27-live-production.
 
@@ -59,7 +59,7 @@ Boards: Inv27Board, Inv27BoardDark
 A bare page: no sidebar, no menu, no button, no link, nothing to focus. Sizes below are for a 1920 px wide screen; a smaller window keeps
 the proportions. Nothing is smaller than 20 px.
 1. **Header.** Small line **Live production**; the headline **26** with "units in production"; under it "7 batches · 2
-   products · oldest since 25 Oct 2026". On the right: **Put in stock today** with **38 units**; the date "Thu 30 Oct 2026" and the clock
+   products · oldest since 25 Oct 2026". On the right: **Put in stock today** with **38 units**; the date "Fri 30 Oct 2026" and the clock
    **14:32**; the status line "● Updated just now".
 2. **Production zone (left).** One column per step in path order: **In cutting**, then the workshop's own phases (Sewing, Finishing …).
    Put in stock is not a column. Each column has a head (the step's name and "7 units · 3 batches") and a card per batch, **oldest
@@ -75,8 +75,9 @@ the proportions. Nothing is smaller than 20 px.
      per product ("Denim Jacket · Indigo S 1 · M 1"; "Leather Tote · Camel 2" for a One size product), a grey line "Ordered 28 Oct ·
      recorded today 14:31 · waiting 2 days", and a shelf line: **On the shelf: all 3 units**, **On the shelf: 1 of 2 units** or **On the
      shelf: none**. "Waiting" counts whole days from the order date ("waiting 1 day", "waiting 2 days"); an order dated today reads
-     "Ordered today · recorded today 14:31" with no waiting. Up to 3 cards, then "and 2 more new orders" (on a busy day); up to 4
-     products on a card, then "and 2 more products".
+     "Ordered today · recorded today 14:31" with no waiting. The recorded time and the day words ("today", "yesterday") follow
+     Invory's clock and day; only the header's date and clock are the TV's. Up to 3 cards, then "and 2 more new orders" (on a busy
+     day); up to 4 products on a card, then "and 2 more products".
    - **Waiting** with "0 older orders": the open orders recorded more than 48 hours ago on which nothing is delivered yet (status Not
      started), **oldest first by order date**, one line each: "<client> · <city> · 120 units · 6 days" (whole days from the order date).
      Up to 3 lines, then "and 5 more waiting" (on a busy day). With none, "No older order is waiting." An order with something
@@ -86,15 +87,17 @@ the proportions. Nothing is smaller than 20 px.
    - Units on an order are the units still **To deliver**; a cancelled or delivered unit is not counted.
    - The shelf line compares each colour and size of the order with the finished stock now, for that order alone. The shelf is not set
      aside, so two orders can both read "all 3 units" from the same 3 units on the shelf.
-4. **Noticing a change, without sound.** A batch that reached its column in the last 2 minutes, and an order recorded in the last 2
-   minutes, get a tint, a Denim outline and a word: **Just moved** (forward or back), **Just started** (a new batch In cutting), **Just
-   arrived** (an order). The word goes at the first refresh after the 2 minutes. Nothing blinks or flashes.
+4. **Noticing a change, without sound.** A **whole** batch that changed step in the last 2 minutes, forward or back, and an order
+   recorded in the last 2 minutes, get a tint, a Denim outline and a word: **Just moved**, **Just started** (a new batch In cutting),
+   **Just arrived** (an order). A unit joining a batch and a batch split off in a step get no pill. The word goes at the first refresh
+   after the 2 minutes. Nothing blinks or flashes.
 5. **Many batches.** When any column holds more than 5 batches, every column switches to one-line cards (number · product · swatch and
    colour · size · units · since), up to 12 in a column, then "and 4 more batches". Oldest first, so the ones left out are the newest.
-   More than 4 steps: the columns narrow and the cards drop the photo; the text sizes don't change.
+   More than 4 steps: the columns narrow and the cards drop the photo; the text sizes don't change. At 5 to 7 steps a one-line card
+   takes two lines: the product name shortened, the units never shortened.
 6. **Look.** Light, Dark or Follow the TV, as chosen on the link; the colours are the app's own.
-7. **Put in stock today.** The units put in stock from Progress since the start of the workshop's day. Undoing the restock of a Put in
-   stock takes its units off the count.
+7. **Put in stock today.** The units put in stock from Progress or from Scan since the start of Invory's day. A manual restock does
+   not count. Undoing the restock of a Put in stock takes its units off the count.
 
 ## States
 
@@ -146,8 +149,11 @@ the proportions. Nothing is smaller than 20 px.
   batches", its cards); then **New orders** and **Waiting**. Same pills and bands, full width. Nothing scrolls sideways; at 320 px a
   one-line card takes two lines.
 
-> [!note] Approved 2026-12-04; metadata fallback 2026-12-07
+> [!note] Approved 2026-12-04; metadata fallback 2026-12-07; counter, pills and compact cards 2026-12-07
 > The human approved omitting the workshop name and the **Open on TV** load-failure and unreadable-link states on 2026-12-04
 > (`89abdce`); the board header is **Live production**, with no S-46 or name field. The created and switched-off metadata read
 > **Created {date} by {name}.** / **switched off {date} by {name}.**, and **by a former member** when that account was deleted; the
 > human approved this line on 2026-12-07.
+> The board's **Put in stock today** counts a Put in stock from Progress or from Scan and follows Invory's day, a unit joining a batch or
+> a batch split off in a step gets no pill, and at 5 to 7 steps a one-line card takes two lines with the units never shortened; the human
+> approved these on 2026-12-07.

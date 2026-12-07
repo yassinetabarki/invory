@@ -1,5 +1,5 @@
 # INV-27 · Live production, a TV board — design spec
-Status: proposal · Designer · 2026-11-11 · Boards: [Invory App UI canvas][canvas], title "Live production, a TV board (INV-27)" —
+Status: proposal · Designer · 2026-11-11, amended 2026-12-07 (pills, Invory's day, narrow one-line cards, the TV's own clock, orders with no client record) · Boards: [Invory App UI canvas][canvas], title "Live production, a TV board (INV-27)" —
 `Inv27Board` (the board, light, 1920×1080), `Inv27BoardDark` (dark), `Inv27States` (connection lost, empty, many batches, seven
 steps, no orders, link switched off, couldn't load, loading), `Inv27TvLink` (Progress › Open on TV and the TV link), `Inv27Phone` (375)
 
@@ -8,11 +8,11 @@ steps, no orders, link switched off, couldn't load, loading), `Inv27TvLink` (Pro
 Designed to the human's decisions of 2026-11-11: one screen with two zones (production large on the left, new orders in a narrower
 column on the right); the board is opened by a **private link with no sign-in**, so it is a bare page with nothing to press; "newly
 arrived orders" are the open orders created in the last 48 hours, newest first, with older not-started orders under **Waiting**;
-finished batches leave the board at once and a **Put in stock today** counter runs; orders show the client's full name and city, no
-phone or address; the page refreshes itself every 15 seconds (the product-owner's default). Example data is the Progress card's
-(today 30 Oct 2026, 14:32; batches B-0146 to B-0152; phases Sewing and Finishing) plus the INV-14 UI card's orders (Amira Ben Salah,
-Not started, is the only new order; Yassine Trabelsi and Boutique Lina have deliveries; Mehdi Jaziri is delivered and Nour Gharbi
-cancelled, so none of them is on the board).
+finished batches leave the board at once and a **Put in stock today** counter runs; orders show the client's full name and city (no
+city when the order has no client record), no phone or address; the page refreshes itself every 15 seconds (the product-owner's
+default). Example data is the Progress card's (today 30 Oct 2026, 14:32; batches B-0146 to B-0152; phases Sewing and Finishing) plus
+the INV-14 UI card's orders (Amira Ben Salah, Not started, is the only new order; Yassine Trabelsi and Boutique Lina have deliveries;
+Mehdi Jaziri is delivered and Nour Gharbi cancelled, so none of them is on the board).
 
 ## Problem and user
 Two readers, one question each:
@@ -50,11 +50,12 @@ A bare page: no sidebar, no breadcrumbs, no Invory header, no button, no link. 4
 the board keeps the same proportions in a smaller window (a 1280 px laptop window reads the same, two thirds the size).
 
 1. **Header** (one row, a 2 px line under it):
-   - left: the small line "Live production · Atelier Nour" (the workshop's name, 24 px, grey); the headline **26** (88 px, number
-     font) **units in production** (40 px); under it "7 batches · 2 products · oldest since 25 Oct 2026" (26 px, grey);
-   - right: **Put in stock today** / **38 units** (52 px number) and, beside it, the date "Thu 30 Oct 2026" with the clock **14:32**
+   - left: the small line "Live production" (24 px, grey); the headline **26** (88 px, number font) **units in production** (40 px);
+     under it "7 batches · 2 products · oldest since 25 Oct 2026" (26 px, grey);
+   - right: **Put in stock today** / **38 units** (52 px number) and, beside it, the date "Fri 30 Oct 2026" with the clock **14:32**
      (52 px) and the status line "● Updated just now" (24 px, grey, a green dot).
-   The headline is the hero: from the door you read one number.
+   The headline is the hero: from the door you read one number. The date and the clock read the TV's own time, so the board shows
+   the room's clock, not the server's.
 2. **Production zone** (left, 1280 px): **one column per step, in path order**: **In cutting** first, then the workshop's own phases
    (Sewing, Finishing, up to six more). Put in stock is not a column; a batch put in stock leaves at the next refresh. Each column:
    - a head: the step's name (36 px bold) and "7 units · 3 batches" (24 px; the figures in the number font), a 3 px line under it;
@@ -69,31 +70,39 @@ the board keeps the same proportions in a smaller window (a 1280 px laptop windo
 3. **Orders zone** (right, 520 px):
    - head **New orders** and "1 in 48 h · 2 units";
    - **a card per open order recorded in Invory in the last 48 hours, newest first**: the client's full name (30 px bold) and city
-     (22 px grey) with the units **2 units** at the right (30 px number); one line per product, "Denim Jacket · Indigo S 1 · M 1"
-     (24 px; the sizes and counts in the number font; a "One size" product reads "Leather Tote · Camel 2"); a grey line "Ordered 28 Oct
-     · recorded today 14:31 · waiting 2 days" (the order date is what the owner typed, often a day or two after the Instagram message;
-     "recorded" is when it entered Invory and what makes it new; "waiting" counts whole days from the order date, which has no time of
-     day: "waiting 1 day", "waiting 2 days"; an order dated today reads "Ordered today · recorded today 14:31" with no waiting part);
+     (22 px grey; an order with no client record shows the name alone, with no city, no dash and no "Unknown") with the units
+     **2 units** at the right (30 px number); one line per product, "Denim Jacket · Indigo S 1 · M 1" (24 px; the sizes and counts in
+     the number font; a "One size" product reads "Leather Tote · Camel 2"); a grey line "Ordered 28 Oct · recorded today 14:31 ·
+     waiting 2 days" (the order date is what the owner typed, often a day or two after the Instagram message; "recorded" is when it
+     entered Invory and what makes it new, worded "recorded today 14:31", "recorded yesterday 14:31" or "recorded 28 Oct 14:31"
+     (Invory's clock and day, not the TV's); "waiting" counts whole days from the order date, which has no time of day:
+     "waiting 1 day", "waiting 2 days"; an order dated today reads "Ordered today · recorded today 14:31" with no waiting part.
+     The words "today" and "yesterday" in these lines follow Invory's day, the same day as Put in stock today);
      and the shelf line (question 4) **On the shelf: all 3 units** (green) · **On the shelf: 1 of 2 units** (amber) · **On the
      shelf: none** (red), the colour never alone, each compared with the shelf alone (not with other orders). Up to 4 products on a
      card, then "and 2 more products"; up to 3 cards, then "and 2 more new orders";
-   - head **Waiting** and "0 older orders": the open orders recorded more than 48 hours ago on which nothing is delivered yet (status
-     "Not started"), oldest first, one line each: "<client> · <city> · 120 units · 6 days". Up to 3 lines, then "and 5 more
-     waiting"; none: "No older order is waiting.". An order with something delivered (Yassine Trabelsi, Boutique Lina: In progress) is
-     not on the board: it is being served. INV-14's example gives exactly one new order (Amira Ben Salah, ordered 28 Oct, recorded today)
-     and nothing waiting.
-4. **Noticing a change without sound.** A batch that reached its column in the last 2 minutes, and an order recorded in the last
-   2 minutes, get the info tint, a Denim outline and a word in a pill: **Just moved** (a batch that moved forward or back), **Just
-   started** (a new batch In cutting), **Just arrived** (an order). The pill goes at the refresh after the two minutes. No animation:
-   the card simply is there at the next refresh (a 300 ms fade-in is acceptable, dropped under reduced motion). Nothing blinks.
+   - head **Waiting** and "0 older orders": the open orders recorded more than 48 hours ago on which nothing is delivered yet (the
+     automatic state "Not started"), oldest first, one line each: "<client> · <city> · 120 units · 6 days" (an order with no client
+     record leaves the city out whole: "<client> · 120 units · 6 days"). Up to 3 lines, then "and 5 more waiting"; none: "No older
+     order is waiting.". An order with something delivered (Yassine Trabelsi, Boutique Lina: In progress) is not on the board: it is
+     being served. INV-14's example gives exactly one new order (Amira Ben Salah, ordered 28 Oct, recorded today) and nothing waiting.
+4. **Noticing a change without sound.** A **whole** batch that changed step in the last 2 minutes, forward or back, and an order
+   recorded in the last 2 minutes, get the info tint, a Denim outline and a word in a pill: **Just moved** (a whole batch changed
+   step, forward or back), **Just started** (a new batch In cutting), **Just arrived** (an order). A unit joining a batch and a batch
+   split off in a step get no pill: the same scan reads the same either way. The pill goes at the refresh after the two minutes. No
+   animation: the card simply is there at the next refresh (a 300 ms fade-in is acceptable, dropped under reduced motion). Nothing
+   blinks.
 5. **Many batches** (board Inv27States, 4): when any column holds more than 5 batches, **every** column switches to one-line cards
    (56 px: number · product · swatch and colour · size · units · since), up to 12 a column, then "and 4 more batches" (the server's
    count). The whole board shares one density so the columns stay comparable. Still oldest first: the batches that fall off are the
-   newest, which the team saw started.
+   newest, which the team saw started. At 5 to 7 steps the columns are narrow (162 px at 7), so a one-line card there takes two lines:
+   the product name shortened with "…" and the units never shortened. The boards do not draw this case; it is checked in the UX
+   review at acceptance.
 6. **Status line and refresh.** The page asks the server for the whole board every 15 seconds and redraws only what changed. "Updated
    just now" is the normal state (the exact second is of no use from 5 m); the clock ticks every minute and is the sign the page is
    alive. When a refresh fails or gets no answer within 15 seconds, the band of state **Connection lost** appears at once under the
-   header and the status line turns amber: "Last update 14:32".
+   header and the status line turns amber: "Last update 14:32". The 14:32 of the status line and of the band is the TV's own time
+   at the last answer that worked.
 7. **Look.** The board takes the look chosen on the link (Light, Dark or Follow the TV); both are drawn with the app's tokens. Dark
    is recommended as the default for a screen that stays on all day (less glare, text reads better from a distance), but the choice
    starts as the owner's own setting so that nothing surprises her (question 6).
@@ -133,7 +142,7 @@ Board: Inv27Phone
 
 | Screen · state | What is on screen (exact words) |
 |---|---|
-| Board · default | As in Layout: "Live production · Atelier Nour" · "26 units in production" · "7 batches · 2 products · oldest since 25 Oct 2026" · "Put in stock today" "38 units" · "Thu 30 Oct 2026" "14:32" · "Updated just now" · columns "In cutting" "7 units · 3 batches", "Sewing" "15 units · 3 batches", "Finishing" "4 units · 1 batch" · cards B-0150 Denim Jacket Indigo · M 4 units 5 days, B-0151 Light wash · L 2 units 1 day, B-0152 Light wash · XL 1 unit today **Just started**; B-0146 Denim Jeans 5-pocket Indigo · S 5 units 4 days, B-0147 Denim Jacket Indigo · S 4 units 3 days, B-0149 Indigo · M 6 units 2 days; B-0148 Indigo · M 4 units today **Just moved** · "New orders" "1 in 48 h · 2 units" · "Amira Ben Salah" "Tunis" "2 units" "Denim Jacket · Indigo S 1 · M 1" "Ordered 28 Oct · recorded today 14:31 · waiting 2 days" **Just arrived** "On the shelf: 1 of 2 units" · "Waiting" "0 older orders" "No older order is waiting." |
+| Board · default | As in Layout: "Live production" · "26 units in production" · "7 batches · 2 products · oldest since 25 Oct 2026" · "Put in stock today" "38 units" · "Fri 30 Oct 2026" "14:32" · "Updated just now" · columns "In cutting" "7 units · 3 batches", "Sewing" "15 units · 3 batches", "Finishing" "4 units · 1 batch" · cards B-0150 Denim Jacket Indigo · M 4 units 5 days, B-0151 Light wash · L 2 units 1 day, B-0152 Light wash · XL 1 unit today **Just started**; B-0146 Denim Jeans 5-pocket Indigo · S 5 units 4 days, B-0147 Denim Jacket Indigo · S 4 units 3 days, B-0149 Indigo · M 6 units 2 days; B-0148 Indigo · M 4 units today **Just moved** · "New orders" "1 in 48 h · 2 units" · "Amira Ben Salah" "Tunis" "2 units" "Denim Jacket · Indigo S 1 · M 1" "Ordered 28 Oct · recorded today 14:31 · waiting 2 days" **Just arrived** "On the shelf: 1 of 2 units" · "Waiting" "0 older orders" "No older order is waiting." |
 | Board · loading (first paint) | The header words at once; grey placeholders for the headline, the counter, the column heads and the first card of each column; no spinner, no words. |
 | Board · nothing in production | Headline "0 units in production" · "No batch in production" · the left zone: "Nothing in production" · "Batches started on Progress show here, phase by phase, as soon as they are cut." (an icon, no button) · the orders zone as usual; the counter and the clock stay. |
 | Board · no new orders | Right column: "New orders" "0 in 48 h · 0 units" · "No new orders" · "Orders of the last 48 hours show here when they arrive." · Waiting as usual; with nothing waiting: "Waiting" "0 older orders" · "No older order is waiting." |
@@ -238,24 +247,26 @@ Board: Inv27Phone
   TVs per workshop, editing from the board, a pause control on the TV, phone numbers or addresses of clients.
 
 ## For the tech-lead
-- **Values the server sends to the board** (one answer per refresh): the workshop's name; the look of the link; the totals (units in
+- **Values the server sends to the board** (one answer per refresh): the look of the link; the totals (units in
   production, batches, products, oldest since date, put in stock today); the steps in path order, each with name, units, batches, and
   its batches oldest first (number, product name and deleted flag, photo address, colour name and swatch, size label and the "One
   size" flag, units, since date, since days, **minutes since its last move** for the pill); the number of batches not sent per column
-  when over 12; the new orders newest first (client name and city, units, lines as "product · colour · size count" words, arrival
-  date (ordered_on) and the recording date-time, **waiting days** as a whole number counted from the order date (0 = no waiting part;
-  "1 day", "2 days"), minutes since recording, the shelf line's figures: units covered by the shelf alone and units ordered); the waiting orders oldest first (client,
-  city, units, waiting days); the counts not sent. The board formats and never adds
-  up; "waiting 2 days" and "5 days" are whole-day numbers from the server, as Progress's `since_days`.
+  when over 12; the new orders newest first (client name and city, the city empty when the order has no client record, units, lines as
+  "product · colour · size count" words, arrival date (ordered_on) and the recording date-time with its words ("today 14:31",
+  "yesterday 14:31", "28 Oct 14:31", on Invory's day and Invory's clock), **waiting days** as a whole number counted from the order
+  date (0 = no waiting part; "1 day", "2 days"), minutes since recording, the shelf line's figures: units covered by the shelf alone
+  and units ordered); the waiting orders oldest first (client, city, units, waiting days); the counts not sent. The board formats and
+  never adds up; "waiting 2 days" and "5 days" are whole-day numbers from the server, as Progress's `since_days`.
 - **The TV link:** one secret address per workshop, long and unguessable, with the look saved on it; created, replaced and switched
   off from Progress (any member; the dialog shows who and when); a switched-off or unknown address answers the same notice without
   naming a workshop; the page it serves is outside the signed-in app (no session, no CSRF, no user; read-only); rate-limit the
   refresh; nothing on it writes.
 - **Costly or risky:** the 15 s refresh is a polling read of the whole board per TV (one TV per workshop in practice; keep the answer
-  small and cached a few seconds); "Put in stock today" needs the workshop's day boundary (its timezone); the "minutes since last
-  move" needs the move timestamp a batch already keeps for "since"; client names on a no-login page is the human's decision, the
-  dialog warns, and the link can be killed; the Progress page gets one more button and a dialog (new shadcn: none; a `RadioGroup` is
-  already in use).
+  small and cached a few seconds); "Put in stock today" needs Invory's day boundary: one clock for the app (UTC today), which the 48 h
+  window and the "today" / "yesterday" words also read (a workshop's own timezone is a later story, INV-41, an Idea, not this card),
+  and it counts both Put in stock paths, Progress and Scan, never a manual restock; the "minutes since last move" needs the move
+  timestamp a batch already keeps for "since"; client names on a no-login page is the human's decision, the dialog warns, and the link
+  can be killed; the Progress page gets one more button and a dialog (new shadcn: none; a `RadioGroup` is already in use).
 - **New shadcn components:** none expected (dialog, radio group, button, toast exist).
 
 ## Questions for the product-owner / human
