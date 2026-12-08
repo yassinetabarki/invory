@@ -5,7 +5,7 @@ type: ui
 priority: Should
 status: Approved
 created: 2026-11-11
-amended: 2026-12-07
+amended: 2026-12-08
 tags:
   - ui-card
 ---
@@ -63,11 +63,12 @@ the proportions. Nothing is smaller than 20 px.
    **14:32**; the status line "● Updated just now".
 2. **Production zone (left).** One column per step in path order: **In cutting**, then the workshop's own phases (Sewing, Finishing …).
    Put in stock is not a column. Each column has a head (the step's name and "7 units · 3 batches") and a card per batch, **oldest
-   first**. A batch card shows: its number ("B-0150") and since ("5 days", "1 day", "today"); the product's photo (64 px, its initials
+   first**. A batch card shows: its number ("B-0150") and since ("5 days", "1 day", "today"); the product's photo (48 px, its initials
    "DJ" on grey when it has none), the product's name and the units ("4 units", the largest number on the card); the colour swatch and
    "Indigo · M" ("Indigo" alone for a One size product, "Indigo · size 38" for a digit size). A deleted product reads "Denim Jacket
    (deleted)". Example: In cutting 7 units · 3 batches (B-0150 Denim Jacket Indigo · M 4 units 5 days, B-0151 Light wash · L 2 units 1
    day, B-0152 Light wash · XL 1 unit today); Sewing 15 units · 3 batches; Finishing 4 units · 1 batch.
+   A column shows up to 3 cards at 3 steps and 2 at 4, then "and N more batches" (one left reads "and 1 more batch"); the ones left out are the newest.
 3. **Orders zone (right).**
    - **New orders** with "1 in 48 h · 2 units": a card per open order **recorded in Invory** in the last 48 hours, **newest first**.
      "New" means recorded in the last 48 hours, not dated in the last 48 hours: the order date is what the owner typed, often a day or
@@ -77,11 +78,11 @@ the proportions. Nothing is smaller than 20 px.
      shelf: none**. "Waiting" counts whole days from the order date ("waiting 1 day", "waiting 2 days"); an order dated today reads
      "Ordered today · recorded today 14:31" with no waiting. The recorded time and the day words ("today", "yesterday") follow
      Invory's clock and day; only the header's date and clock are the TV's. Up to 3 cards, then "and 2 more new orders" (on a busy
-     day); up to 4 products on a card, then "and 2 more products".
+     day); up to 4 products on a card, then "and 2 more products" (one left reads "and 1 more new order" or "and 1 more product").
    - **Waiting** with "0 older orders": the open orders recorded more than 48 hours ago on which nothing is delivered yet (status Not
      started), **oldest first by order date**, one line each: "<client> · <city> · 120 units · 6 days" (whole days from the order date).
-     Up to 3 lines, then "and 5 more waiting" (on a busy day). With none, "No older order is waiting." An order with something
-     already delivered is not on the board: it is being served.
+     Up to 3 lines, then "and 5 more waiting" (on a busy day; one left reads "and 1 more order waiting"). With none, "No older order is
+     waiting." An order with something already delivered is not on the board: it is being served.
    - Example: with the orders of the order-tracker card, only Amira Ben Salah is on the board (ordered 28 Oct, recorded today). Yassine
      Trabelsi and Boutique Lina have deliveries, Mehdi Jaziri is delivered and Nour Gharbi is cancelled.
    - Units on an order are the units still **To deliver**; a cancelled or delivered unit is not counted.
@@ -91,10 +92,16 @@ the proportions. Nothing is smaller than 20 px.
    recorded in the last 2 minutes, get a tint, a Denim outline and a word: **Just moved**, **Just started** (a new batch In cutting),
    **Just arrived** (an order). A unit joining a batch and a batch split off in a step get no pill. The word goes at the first refresh
    after the 2 minutes. Nothing blinks or flashes.
-5. **Many batches.** When any column holds more than 5 batches, every column switches to one-line cards (number · product · swatch and
-   colour · size · units · since), up to 12 in a column, then "and 4 more batches". Oldest first, so the ones left out are the newest.
-   More than 4 steps: the columns narrow and the cards drop the photo; the text sizes don't change. At 5 to 7 steps a one-line card
-   takes two lines: the product name shortened, the units never shortened.
+5. **Many batches.** At 3 to 4 steps, when any column holds more than 5 batches, every column switches to compact cards (number ·
+   product · swatch and colour · size · units · since), up to 3 in a column, then "and 13 more batches" for a column of 16 (one left
+   reads "and 1 more batch"). At 5 to 7 steps every card, whatever the batch count, is the narrow card: a column shows the 3 oldest,
+   then "and 13 more batches" for a column of 16. Oldest first, so the ones left out are the newest. The narrow card is 3 lines in
+   20–24 px type: line 1 the number and the units; line 2 the product name shortened; line 3 the swatch, colour · size and since. At 5 to
+   6 steps it is 96 px (108–118 px with the pill); at 7 steps line 3 wraps, so it is 130 px, 142 px with the pill, up to 162 px when all
+   three cards in the column carry the pill. The pill adds its line, never dropped and never replacing the since; the units and since never
+   shortened. At 5 to 7 steps the step head keeps its full name on two lines; the outer margins are 24 px (40 px at 1 to 4) and the
+   header/head spacing is 20 px tighter, so the busy worst case (a wrapped name, three pills, 3-digit units) is 1,059 px, inside 1080; no
+   step name is shortened.
 6. **Look.** Light, Dark or Follow the TV, as chosen on the link; the colours are the app's own.
 7. **Put in stock today.** The units put in stock from Progress or from Scan since the start of Invory's day. A manual restock does
    not count. Undoing the restock of a Put in stock takes its units off the count.
@@ -118,7 +125,7 @@ the proportions. Nothing is smaller than 20 px.
 - **Board · link switched off or unknown.** Centred, no data: "This TV link was switched off." · "Ask the owner for a new one." An
   address that never existed reads the same.
 - **Board · long content.** A long product name wraps on two lines then ends with "…"; a long client name ends with "…" on one line; big
-  counts fit; a one-line card shortens the name and never the units.
+  counts fit; a compact card shortens the name and never the units or since.
 - **Open on TV · saving.** **Create TV link**, **Create new link** and **Switch off link** keep their label and show a spinner.
 - **Open on TV · errors.** "Couldn't create the TV link. Try again." · "Couldn't switch off the TV link. Try again." · "Couldn't copy the
   link. Select it and copy it yourself." · "Your browser blocked the board's window. Allow pop-ups for Invory, or copy the link and
@@ -149,11 +156,16 @@ the proportions. Nothing is smaller than 20 px.
   batches", its cards); then **New orders** and **Waiting**. Same pills and bands, full width. Nothing scrolls sideways; at 320 px a
   one-line card takes two lines.
 
-> [!note] Approved 2026-12-04; metadata fallback 2026-12-07; counter, pills and compact cards 2026-12-07
+> [!note] Approved 2026-12-04; metadata fallback 2026-12-07; counter, pills and compact cards 2026-12-07; 3–7-step columns 2026-12-08
 > The human approved omitting the workshop name and the **Open on TV** load-failure and unreadable-link states on 2026-12-04
 > (`89abdce`); the board header is **Live production**, with no S-46 or name field. The created and switched-off metadata read
 > **Created {date} by {name}.** / **switched off {date} by {name}.**, and **by a former member** when that account was deleted; the
 > human approved this line on 2026-12-07.
-> The board's **Put in stock today** counts a Put in stock from Progress or from Scan and follows Invory's day, a unit joining a batch or
-> a batch split off in a step gets no pill, and at 5 to 7 steps a one-line card takes two lines with the units never shortened; the human
-> approved these on 2026-12-07.
+> The board's **Put in stock today** counts a Put in stock from Progress or from Scan and follows Invory's day, and a unit joining a
+> batch or a batch split off in a step gets no pill; the human approved these on 2026-12-07. The 3 to 4-step photo card has a 48 px photo
+> (16 px smaller), less padding and a smaller gap; its columns show 3 cards at 3 steps, 2 at 4, then "and N more batches"; the compact
+> card caps at 3 at both (16 → "and 13 more batches"). At 5 to 7 steps every card is the narrow 3-line card whatever the batch count (96 px
+> at 5–6 steps; at 7 steps line 3 wraps, so 130 px, 142 px with the pill, up to 162 px when all three carry it); a column shows up to 3 cards
+> (then "and N more batches") and the pill adds its line, never dropped and never replacing the since; the product name shortened and the
+> units and since never shortened. At 5 to 7 steps the step head keeps its full name; the margins are 24 px and the header/head 20 px
+> tighter, so the busy worst is 1,059 px, inside 1080; corrected on 2026-12-08, after the build, for your validation at acceptance.

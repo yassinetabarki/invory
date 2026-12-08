@@ -31,6 +31,10 @@ that many units; it then stays in the list, marked Undone. A restock never chang
 7. **The product picker, a product's grid and the barcode lookup are JSON routes** (ADR-0009 rule 5). A scanned number finds the
    non-deleted products whose name it stands for (ADR-0020) and whose size list has its size; when the products of that name no
    longer have its colour, or its size, the lookup says so.
+8. **A production restock names its `Stock` move (INV-40, 2026-12-07).** `product_restocks.production_batch_move_id` is a nullable FK to
+   `production_batch_moves` (`restrictOnDelete`, indexed), set by `PutBatchInStock` in the same transaction after the move; a manual
+   restock leaves it null. The live board's daily **Put in stock today** counts production only and drops an undone restock, without
+   matching the free-text note.
 
 ## Consequences
 - Lines point at products with `restrictOnDelete`; products are soft-deleted, so a restock always reads its products, deleted ones

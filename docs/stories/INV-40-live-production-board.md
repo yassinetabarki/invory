@@ -54,7 +54,7 @@ tags:
   **7 batches · 2 products · oldest since 25 Oct 2026**; **Put in stock today** **38 units**; **Fri 30 Oct 2026** **14:32**;
   **● Updated just now**. The production zone is left, one column per step in path order: **In cutting** **7 units · 3 batches**,
   **Sewing** **15 units · 3 batches**, **Finishing** **4 units · 1 batch**; **Put in stock** is not a column. Each column has a card
-  per batch, oldest first: its number **B-0150**, since **5 days** / **1 day** / **today**, the product's photo (64 px, initials
+  per batch, oldest first: its number **B-0150**, since **5 days** / **1 day** / **today**, the product's photo (48 px, initials
   **DJ** on grey when none), the product name, the units **4 units**, the colour swatch and **Indigo · M** (**Indigo** alone for a One
   size product; **Indigo · size 38** for a digit size); a deleted product reads **Denim Jacket (deleted)**. The board shows the current
   batches by phase, including batches split or joined by INV-31/17; it never shows unit codes or per-unit cards. It does not show the
@@ -68,20 +68,23 @@ tags:
   in the last 48 hours, a rolling window by `created_at` (not whole days), newest first, not dated in the last 48 hours; the order date
   is the one the owner typed. Units are the units still
   **To deliver**; a delivered or cancelled unit is not counted. Up to 3 cards, then **and 2 more new orders**; up to 4 products on a
-  card, then **and 2 more products**. A new order dated today reads **Ordered today · recorded today 14:31** with no waiting part;
+  card, then **and 2 more products** (one left reads **and 1 more new order** or **and 1 more product**). A new order dated today reads
+  **Ordered today · recorded today 14:31** with no waiting part;
   waiting counts whole days from the order date. The recorded part reads **today 14:31** for an order recorded today,
   **yesterday 14:31** for one recorded yesterday, and **28 Oct 14:31** before that. (The recorded time and the day words follow Invory's
   clock and day; only the header's date and clock are the TV's.) **Waiting** reads **0 older orders** (or the count):
   the open orders recorded more than 48 hours ago with nothing delivered yet (automatic **Not started**), oldest first, one line each:
-  **Concept Store Nour · Tunis · 120 units · 6 days**; up to 3 lines, then **and 5 more waiting**; with none,
+  **Concept Store Nour · Tunis · 120 units · 6 days**; up to 3 lines, then **and 5 more waiting** (one left reads
+  **and 1 more order waiting**); with none,
   **No older order is waiting.** An order with any delivered unit is being served and shows in neither list; a delivered or cancelled
   order shows nowhere. A partially cancelled order with `delivered = 0` and units still **To deliver** stays open and may appear in either
   list; its cancelled units are not counted. The shelf line compares each colour and size of that order with the finished stock now, for
   that order alone; the shelf is not set aside. The hand-set Order status does not change these rules; the board uses only the automatic
   delivery state.
 - [ ] **AC-4 · It updates by itself, read-only.** The board asks for the whole board every 15 seconds. When B-0148 is moved to
-  Finishing on Progress, within 15 seconds its card is in the Finishing column with **Just moved** for 2 minutes; a new batch In
-  cutting shows **Just started** and a newly recorded order shows **Just arrived**, each for 2 minutes. Nothing blinks or uses sound;
+  Finishing on Progress, within 15 seconds its card is in the Finishing column with **Just moved** for 2 minutes; the whole card gets
+  the info tint and the Denim outline, and the pill its word; a new batch In cutting shows **Just started** and a newly recorded order
+  shows **Just arrived**, each for 2 minutes, with the same tint and outline. Nothing blinks or uses sound;
   the pills leave at the first refresh after the 2 minutes. When B-0148 is put in stock, its card leaves and **Put in stock today**
   rises by 4 units (38 to 42); undoing that restock takes the 4 units off again. The counter counts from the start of Invory's day and
   counts only units put in stock by **Put in stock**, from Progress or from Scan, never a manual restock. A unit label or ticket moved
@@ -90,14 +93,21 @@ tags:
   pill. Moving, starting, recording, putting in stock and changing a status are done on Progress and Orders as today; the board only
   shows them and writes nothing. The look is the one stored on the TV
   link by INV-27; the board renders it.
-- [ ] **AC-5 · Many batches, long content and the orders limits.** When any column holds more than 5 batches, every column switches to
-  one-line cards: number · product · swatch and colour · size · units · since. Up to 12 in a column, then **and 4 more batches**,
-  oldest first, so the batches left out are the newest. With 5 to 7 steps the columns narrow and the cards drop the photo; the text
-  sizes do not change, and a one-line card in a narrow column takes two lines, the product name shortened with **…** and the units
-  never shortened. On the orders side: up to 3 new orders then **and 2 more new orders**; up to 3 waiting lines then **and 5 more
-  waiting**; up to 4 products on a card then **and 2 more products**. A 60-character product name wraps on two lines then ends with
-  **…**; a 100-character client name ends with **…** on one line; 7-digit counts fit; a one-line card shortens the name and never the
-  units. Nothing scrolls sideways.
+- [ ] **AC-5 · Many batches, long content and the orders limits.** At 3 steps a column shows up to 3 photo cards, at 4 steps up to 2,
+  then **and N more batches**, oldest first, so the ones left out are the newest. When any column holds more than 5 batches, every
+  column switches to compact cards: number · product · swatch and colour · size · units · since, up to 3 in a column, then
+  **and 13 more batches** for a column of 16. At 5 to 7 steps every card, whatever the batch count, is a 3-line card in 20–24 px type —
+  line 1 the number and the units; line 2 the product name shortened with **…**; line 3 the swatch, colour · size and the since —
+  96 px tall at 5 to 6 steps (108–118 px with the pill) and 130 px at 7 steps (142 px with the pill), where line 3 wraps; when all three
+  cards in a column carry the pill, a card reaches 162 px. The pill adds its line, never dropped and never replacing the since. A column
+  shows the 3 oldest, then **and 13 more batches** for a column of 16; the columns narrow, the cards drop the photo, the units and
+  since never shortened. At 5 to 7 steps the step head keeps its full name on two lines; the outer margins are 24 px and the header/head
+  spacing is 20 px tighter, so the busy worst case — a wrapped name, three pills and 3-digit units — is 1,059 px, inside 1080; no step
+  name is shortened. On the orders side: up to 3 new orders then
+  **and 2 more new orders**; up to 3 waiting lines then **and 5 more waiting**; up to 4 products on a card then **and 2 more products**
+  (one left reads **and 1 more batch**, **and 1 more new order**, **and 1 more order waiting** or **and 1 more product**).
+  A 60-character product name wraps on two lines then ends with **…**; a 100-character client name ends with **…** on one line;
+  7-digit counts fit; a compact card shortens the name and never the units or since. Nothing scrolls sideways.
 - [ ] **AC-6 · Empty, loading, lost connection and first-load failure.** While loading (first paint), the header words show at once with
   grey placeholders for the headline, the counter, the column heads and the first card of each column; no spinner. With no batch:
   **0 units in production** · **No batch in production** · **Nothing in production** · "Batches started on Progress show here, phase
@@ -110,9 +120,13 @@ tags:
   the page.** (the UI card's example reads **4 minutes**); the band leaves at the first refresh that works. If the board cannot load at
   all: **Couldn't load the board.** · "Trying again every 15 seconds. Check the Wi-Fi of this screen if this stays." Nothing to press.
   The link's switched-off/unknown notice is INV-27's public access; no board content renders for it.
-- [ ] **AC-10 · TV layout, accessibility and auto-refresh.** At 1920×1080 the board is the bare page with 40 px margins and the two
+- [ ] **AC-10 · TV layout, accessibility and auto-refresh.** At 1920×1080 the board is the bare page with 40 px outer margins (24 px at
+  5 to 7 steps) and the two
   zones; at 1440×900 it keeps the same proportions. Every word is at least 20 px on the 1920 screen (headline 88, units 48, step names
-  36, product and client names 30, colour · size 26, other words 24, pills 20). Light and Dark meet 4.5:1 for body text and 3:1 for
+  36, product and client names 30, colour · size 26, other words 24, pills 20; the 5 to 7-step card is the exception, at 20–24 px).
+  At 5 to 6 steps the narrow card is 96 px tall; at 7 steps it is 130 px, 142 px with the pill, up to 162 px when all three cards in the
+  column carry the pill, where line 3 wraps.
+  Light and Dark meet 4.5:1 for body text and 3:1 for
   large text and UI; no colour alone carries a meaning (the highlight has its word, the shelf line is a sentence, the band has its
   sentence and icon, the swatch sits beside the colour's name, the status dot beside its word). The page has one `h1` ("Live
   production"), an `h2` per step and for **New orders** and **Waiting**, a list per column and a list item per batch; the band is an
@@ -142,6 +156,16 @@ tags:
 - **A join and a split are silent on the board (product-owner, 2026-12-07).** The same scan must read the same whether its units joined a
   batch or split one off, so neither carries a pill: only a whole batch changing step reads **Just moved** and only a new batch In cutting
   reads **Just started**. Unit codes and per-unit cards stay off the board (INV-17).
+- **The 3–4-step board: a shorter card, 3/2 normal, 3 compact (product-owner, 2026-12-08).** The photo card loses 16 px of photo and a
+  little padding and gap; a column shows 3 cards at 3 steps (the 3-step example is 1,047 px) and 2 at 4 (963 px), then **and N more
+  batches**. Three 4-step cards would be 1,075 px and their all-long-name worst 1,152, so 4 steps shows 2. The compact card caps at 3 at
+  both step counts, 16 → **and 13 more batches**.
+- **Three cards in a narrow column (product-owner, 2026-12-08).** At 5 to 7 steps every card, whatever the batch count, is the narrow
+  3-line card; at 5–6 steps it is 96 px (108–118 px with the pill), at 7 steps line 3 wraps and it is 130 px, 142 px with the pill, up to
+  162 px when all three cards in the column carry the pill. A column shows the 3 oldest, then **and N more batches**: the 7-step
+  In-cutting normal is 941 px (1,005 all-pill); the busy wrapped-name all-pill worst is 1,111 px, and the 24 px margins at 5 to 7 and the
+  20 px header/head trim bring it to 1,059 px, inside the 1080 screen with no scroll, with the full step names and 3 cards; four
+  cards would not fit, and the pill never replaces the since. The head still counts every unit and batch.
 
 ---
 
@@ -205,10 +229,12 @@ total in its handoff. The exact words of every state and card are the UI card's;
 **Tests**
 - `TvBoardDataTest` (production): the Progress example reads 26 units · 7 batches · 2 products · oldest since 25 Oct 2026; the three
   steps in path order with 7/3, 15/3 and 4/1; each card oldest first with number, product, colour, size, one-size flag, units and since
-  days; a deleted product; an empty step stays with zeros; no batch means zeros and a null oldest; a column over 12 sends 12 and its
-  `more`; any column over 5 sets `compact`; five steps set `narrow`; `put_in_stock_today` counts today's production restocks, drops
-  undone ones and ignores a manual restock; the answer sends exactly the look, the production totals, the steps, the compact flag, the
-  narrow flag and the orders (no clock and no workshop name).
+  days; a deleted product; an empty step stays with zeros; no batch means zeros and a null oldest; a column over the cap sends the cap
+  and its `more`: normal 3 at 1–3 steps and 2 at 4, compact 3 at 1–4, narrow 3 at 5–7. Pinned states: a 3-step column of 4 sends 3 +
+  "and 1 more batch"; a 4-step column of 3 sends 2 + 1; a 3–4-step compact column of 16 sends 3 + 13; a 5–7-step column of 16 sends 3 +
+  13. Any column over 5 sets `compact`; five steps set `narrow`; `put_in_stock_today` counts today's production restocks, drops undone
+  ones and ignores a manual restock; the answer sends exactly the look, the production totals, the steps, the compact flag, the narrow
+  flag and the orders (no clock and no workshop name).
 - `TvBoardDataTest` (pills): a whole batch moved forward or back 90 seconds ago is `moved`; a split or a join target is not; a batch
   started 90 seconds ago and still In cutting is `started`; at 2 minutes 1 second both are null.
 - `TvBoardAccessTest`: the active page sends `data_url` as a path, the dead page null; the data address is 200 for an active link, 404
@@ -286,12 +312,19 @@ total in its handoff. The exact words of every state and card are the UI card's;
 
 **Tests**
 - `board-steps.test`: one column per step in path order (In cutting first, Put in stock never); each head with its units and batches;
-  cards oldest first with number, since, product, 64 px photo or initials, units, swatch and colour · size ("Indigo · M", "Indigo",
-  "Indigo · size 38"); a deleted product reads "(deleted)"; an empty step keeps its column with "Nothing in Pressing"; with no batch the
-  zone reads "Nothing in production" and the sentence.
+  cards oldest first with number, since, product, **48 px photo** or initials, units, swatch and colour · size ("Indigo · M", "Indigo",
+  "Indigo · size 38"); the normal card is `py-2` with an **8 px** card gap; a deleted product reads "(deleted)"; an empty step keeps its
+  column with "Nothing in Pressing"; with no batch the zone reads "Nothing in production" and the sentence.
 - `board-steps.test` (pills and limits): "Just moved" forward and back and "Just started" for a new batch In cutting, none for a split or a
-  join; over 5 in any column switches every column to the one-line card (no photo, the units never shortened) and 12 sends "and N more
-  batches"; five steps narrow the columns and drop the photo.
+  join; over 5 in any column switches every column to the compact card (no photo, the units never shortened). Normal caps: 3 at 1–3
+  steps and 2 at 4 (the 3-step example is **1,047 px**; the 4-step two-card board is **963 px**); one left reads "and 1 more batch". Compact
+  cap 3 at 1–4: 16 → 3 + "and 13 more batches"; 3 cards measure **889 px at 3 steps and 965 px at 4** with the delivered 104/142 px card;
+  12 is impossible. At 5–7 every card is the narrow card at 20–24 px: 3-line **96 px at 5–6** (pill 108–118) and **130 px at 7**
+  (pill 142, line 3 wraps; up to **162** when all three cards carry the pill); 3 cards + "and 13". At 5–7 the page trims to **24 px
+  outer margins, 12 px header and 32 px grid top** (40/24/40 stays at 1–4): the 7-step normal is **941**, the In-cutting all-pill
+  **1,005**, and the permanent busy guard (16 in the wrapped **Hand finishing** column, 120 units, 1/3 pills) is **995 / 1,059**
+  (21 px spare). The guard is **no card >162, content ≤1080 and no sideways**; the busy guard is permanent. Five steps narrow the
+  columns and drop the photo.
 - `board-steps.test` (semantics): an h2 per step, a list per column and a list item per batch, with the batch's words.
 
 > [!example]- Files (6)
@@ -336,8 +369,15 @@ total in its handoff. The exact words of every state and card are the UI card's;
 - `TvBoardGoldenPathTest` (new): the server's data frozen on 30 Oct 2026 and the TV's clock fixed at 30 Oct 2026 14:32, at 1920×1080 in a
   clean context; the board reads the Progress example and the orders, with the header's date and clock the TV's ("Fri 30 Oct 2026 ·
   14:32"); every word is at least 20 px, with the headline 88, step names 36, product and client names 30, colour · size 26 and pills
-  20; one h1 and an h2 per step, New orders and Waiting; no focusable element and Tab does nothing; no sideways scroll; at 1440×900 the
-  same proportions; at 375 px one column; no app chrome and no JavaScript errors.
+  20; one h1 and an h2 per step, New orders and Waiting; no focusable element and Tab does nothing; no app chrome and no JavaScript
+  errors. **Four states each assert `scrollHeight ≤ 1080` and no sideways scroll:** the 3-step example (3 cards, 48 px photo, `py-2`,
+  8 px gap) fits **1,047 px**; the 4-step normal board (2 cards, "and 1 more batch") fits **963 px**; the 3–4-step compact board
+  (3 cards + "and 13 more batches", 104/142 px) fits **889/965**; the 7-step narrow board (3 cards + "and 13 more batches", the
+  just-moved / just-started 4th line at **130/142 px**, 7 cards total) fits **941 normal / 1,005 In-cutting all-pill**, and the busy
+  wrapped-name column (16 in Hand finishing, 120 units, 1/3 pills) fits **995 / 1,059** (21 px spare) with the 5–7 trim **24/12/32**.
+  The guard asserts **no card >162 and content ≤1080**; the busy all-pill content is 1,059, scrollHeight 1,080, no sideways. At
+  1440×900 the same proportions; at 375 px one column. The 7-step `Inv27States` design board still draws the old 12-cap/big card and is
+  **stale for the UX review** (the spec says so); the UX review uses the final A3 states, not that board.
 - `docs/ARCHITECTURE.md`: the two public TV routes (tech-lead).
 
 > [!example]- Files (5)
@@ -384,8 +424,8 @@ export type TvBoardData = {
         name: string; // "In cutting"
         units: number; // 7
         batches: number; // 3: all of them, not only the cards sent
-        more: number; // batches left out, 0 at 12 or fewer
-        batches: {
+        more: number; // 0 at the cap: normal 3 at 1–3 steps and 2 at 4; compact 3 at 1–4; narrow 3 at 5–7
+        cards: {
             number: string; // "B-0150"
             product: { name: string; deleted: boolean; photo_url: string | null };
             colour: { name: string; swatch: string };
@@ -394,10 +434,10 @@ export type TvBoardData = {
             units: number; // 4
             since_days: number; // 0 = today, 5 = "5 days"
             just: 'moved' | 'started' | null; // the 2-minute pill
-        }[]; // oldest first, at most 12
+        }[]; // oldest first; at most 3 (normal 1–3, compact, narrow) or 2 (normal 4); 5–7 card 3 lines at 96 px (5–6) or 130 px (7, line 3 wraps), 20–24 px, pill on a 4th line (108–118 at 5–6, 142 at 7, up to 162 all-pill)
     }[]; // the whole path, empty steps included, In cutting first
-    compact: boolean; // any step holds more than 5 batches: one-line cards everywhere
-    narrow: boolean; // 5 to 7 steps: narrower columns, no photo
+    compact: boolean; // any step holds more than 5 batches: compact cards everywhere, 3 cards a column (1–4 steps)
+    narrow: boolean; // 5 to 7 steps: at most 3 cards; 5–6 3-line 96 px (pill 108–118), 7 130 px (pill 142, up to 162 all-pill, line 3 wraps), 20–24 px, no photo
     orders: {
         new: {
             count: number; // every order in the window
@@ -519,12 +559,36 @@ froze; the browser path needs the whole board. Parity after a and at the end; th
   adds the board's content, one h1, no controls and no app chrome; it must not become a text-only check that would also pass on an empty
   page. The new board test is the real 1920/1440/375 path.
 - **The board must be readable from 6 m and still fit.** The type scale is exact at 1920 and proportional at 1440 with a floor at the
-  phone; the browser test reads the computed sizes and the "all words at least 20 px" rule. The caps bound the content; a busy day (3
-  order cards of 4 products and 3 waiting lines) is the tallest case, so the browser check covers no sideways scroll and the design
-  review covers the height.
-- **The compact one-line card in a narrow column.** At 5–7 steps a column is 162 px; the compact card cannot be one visual line at
-  24 px. It wraps to two lines, truncates the product name and never the units, as the phone layout already allows at 320 px; the design
-  review confirms the look.
+  phone; the browser test reads the computed sizes and the "all words at least 20 px" rule. The caps bound the content; the orders-zone
+  worst case is 3 cards of 4 products and 3 waiting lines, and the production-zone worst case is the 7 steps × 16 batches, 3 cards +
+  "and 13 more batches" in the wrapped-name column (1,059 px). The browser check covers no sideways scroll and no unintended vertical
+  scroll; the design review covers the height.
+- **The card heights and caps are measured (2026-12-08).** The final normal card is **48 px photo**, `py-2`, an **8 px** card gap; the
+  40 px margins stay. The real-DOM table:
+
+  | State | Before | Final |
+  | --- | --- | --- |
+  | 3-step example, 3 cards | 1,080 (64 px photo) | **1,047** (48 px, `py-2`, 8 px gap) |
+  | 4-step normal, 3 cards | 1,155 | **2 cards, 963** |
+  | 3–4 compact, 16 batches | 1,941 / 2,359 (12-cap) | **3 cards, 889 / 965** |
+  | 5–7 narrow, 16 batches | — | **3 + "and 13"; 96/108–118 at 5–6, 130/142 at 7, up to 162 all-pill; 5–7 trim 24/12/32; 941/1,005 In cutting, 995/1,059 busy; no card >162** |
+
+  The 4-step 3-card shorter card is 1,075 and the all-long-name worst 1,152, so 4 steps shows 2; the 3-step example 1,047 and the
+  4-step two-card board 963 have room. The 1–4 layout keeps the 40/24/40 page edges.
+- **The compact cap is 3 at 1–4; 12 is impossible.** The delivered compact card is 104 px at 411 px and 142 px at 302 px; 12 cards
+  measured 1,941/2,359 and even 4 cards are 1,128 at 4 steps; 3 cards are **889/965**. The 56 px one-line card was a design target
+  and is not used.
+- **The narrow card is A3: 3 cards; 96/108–118 at 5–6, 130/142 at 7 (line 3 wraps), up to 162 all-pill; 16 → 3 + "and 13".** At 5–6,
+  3 × 96 + 2 × 8 = 304 px; with one 4-line pill 326 px; plus 576 px of chrome, is 880–902 px. At 7 the **5–7 trim (24 px outer margins,
+  12 px header, 32 px grid top; 40/24/40 at 1–4)** takes the In-cutting normal to **941**, the In-cutting all-pill to **1,005**, and the
+  permanent busy wrapped-name guard (16 in Hand finishing, 120 units, 1/3 pills) to **995 / 1,059** (21 px spare). The 120-unit card is
+  **162 px**; the guard is **no card >162, content ≤1080, no sideways**. The 7-step g state is 3 + "and 13" (7 cards total), with one
+  just-moved / just-started card on the 4th line.
+- **The height guards are permanent.** The example (**1,047**), the 4-step two-card (**963**), the 3–4 compact (**889/965**) and the
+  5–7 narrow (**941 normal / 1,005 In-cutting all-pill / 995 busy normal / 1,059 busy all-pill**, no card >162, content ≤1,080) each
+  assert `scrollHeight ≤ 1080`, and all assert no sideways scroll; the busy wrapped-name guard is permanent. The 7-step `Inv27States`
+  design board still draws the old 12-cap/big card and is **stale for the UX review**; the review uses the final A3 states, not that
+  board.
 - **The 15-second poll and the TV's tab.** A visible TV polls 4 times a minute, well under the 60-a-minute limiter; a sleeping tab can
   drift, but a TV stays on the board. The request has a 12-second timeout so a hung request is a failure before the next tick, and the
   retry never stops.

@@ -1,7 +1,7 @@
 # Invory — Architecture
 
 > Owner: **tech-lead** agent. Any change to this document goes through an ADR in [`docs/adr/`](adr/).
-> Last updated: 2026-10-14 (one workshop per account, S-44/S-45/S-46, [ADR-0013](adr/0013-one-workshop-per-account.md); earlier: reference data in the database, S-21, [ADR-0008](adr/0008-reference-data-in-database.md))
+> Last updated: 2026-12-08 (the public TV routes, INV-27/INV-40, and the restock marker, [ADR-0022](adr/0022-restocks-of-finished-products.md); earlier: one workshop per account, S-44/S-45/S-46, [ADR-0013](adr/0013-one-workshop-per-account.md); earlier: reference data in the database, S-21, [ADR-0008](adr/0008-reference-data-in-database.md))
 
 ## 1. Product in one paragraph
 
@@ -371,21 +371,26 @@ page gets it as `finished_stock`, a deferred prop in its own group `stock`, resc
 
 ### `product_restocks` and `product_restock_lines` (INV-3, [ADR-0022](adr/0022-restocks-of-finished-products.md))
 
-| Table / column                               | Type                          | Rules                                                                                |
-| -------------------------------------------- | ----------------------------- | ------------------------------------------------------------------------------------ |
-| `product_restocks`                           | id, timestamps                | one restock; never edited or deleted; `created_at` is when it was recorded           |
-| `product_restocks.workshop_id`               | FK → workshops                | `restrictOnDelete`; index (`workshop_id`, `restocked_on`, `id`) for newest first     |
-| `product_restocks.restocked_on`              | date                          | not after today                                                                      |
-| `product_restocks.reference`, `note`         | string(64), string(255), null |                                                                                      |
-| `product_restocks.units`                     | unsigned integer              | its total, written once (CHECK ≥ 1 on PostgreSQL)                                    |
-| `product_restocks.user_id`                   | FK → users nullable           | who recorded it (`nullOnDelete`)                                                     |
-| `product_restocks.undone_at`, `undone_by`    | timestamp, FK → users, null   | set by Undo (`undone_by` `nullOnDelete`)                                             |
-| `product_restock_lines`                      | id, timestamps                | one product, colour and size that got units; unique (restock, product, colour, size) |
-| `product_restock_lines.product_restock_id`   | FK → product_restocks         | `cascadeOnDelete` (nothing deletes a restock)                                        |
-| `product_restock_lines.product_id`           | FK → products                 | `restrictOnDelete` (products are soft-deleted); index (`product_id`, restock)        |
-| `product_restock_lines.colour_id`, `size_id` | FK → colours, sizes           | `restrictOnDelete`, indexed                                                          |
-| `product_restock_lines.position`             | unsigned small integer        | the product's place on the restock, from 1                                           |
-| `product_restock_lines.units`                | unsigned integer              | 1 … 1,000,000 (CHECK on PostgreSQL)                                                  |
+| Table / column                               | Type                              | Rules                                                                                                      |
+| -------------------------------------------- | --------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `product_restocks`                           | id, timestamps                    | one restock; never edited or deleted; `created_at` is when it was recorded                                 |
+| `product_restocks.workshop_id`               | FK → workshops                    | `restrictOnDelete`; index (`workshop_id`, `restocked_on`, `id`) for newest first                           |
+| `product_restocks.restocked_on`              | date                              | not after today                                                                                            |
+| `product_restocks.reference`, `note`         | string(64), string(255), null     |                                                                                                            |
+| `product_restocks.units`                     | unsigned integer                  | its total, written once (CHECK ≥ 1 on PostgreSQL)                                                          |
+| `product_restocks.user_id`                   | FK → users nullable               | who recorded it (`nullOnDelete`)                                                                           |
+| `product_restocks.undone_at`, `undone_by`    | timestamp, FK → users, null       | set by Undo (`undone_by` `nullOnDelete`)                                                                   |
+| `product_restocks.production_batch_move_id`  | FK → production_batch_moves, null | the Stock move Put in stock wrote it from (INV-40); null for a manual restock; `restrictOnDelete`, indexed |
+| `product_restock_lines`                      | id, timestamps                    | one product, colour and size that got units; unique (restock, product, colour, size)                       |
+| `product_restock_lines.product_restock_id`   | FK → product_restocks             | `cascadeOnDelete` (nothing deletes a restock)                                                              |
+| `product_restock_lines.product_id`           | FK → products                     | `restrictOnDelete` (products are soft-deleted); index (`product_id`, restock)                              |
+| `product_restock_lines.colour_id`, `size_id` | FK → colours, sizes               | `restrictOnDelete`, indexed                                                                                |
+| `product_restock_lines.position`             | unsigned small integer            | the product's place on the restock, from 1                                                                 |
+| `product_restock_lines.units`                | unsigned integer                  | 1 … 1,000,000 (CHECK on PostgreSQL)                                                                        |
+
+`product_restocks.production_batch_move_id` names the `Stock` move Put in stock wrote the restock from (INV-40, ADR-0022 decision 8); a manual
+restock leaves it null, so the live board's daily **Put in stock today** counts production only and drops an undone restock. The FK is
+`restrictOnDelete` and indexed.
 
 PostgreSQL only: `unique(workshop_id, id)` on restocks and composite keys (`workshop_id`, `product_restock_id`) → product_restocks
 and (`workshop_id`, `product_id`) → products. The shelf count stays in `product_size_stocks`; these tables are the record.
@@ -574,6 +579,19 @@ tests/
 ├── Feature/Materials/ · Feature/Products/ · Feature/Dashboard/
 └── Arch/ArchTest.php               layer rules + Pest presets (php, security, laravel)
 ```
+
+### Public TV routes (no auth, named)
+
+Both routes are guest routes: `throttle:60,1`, `Cache-Control: no-store`, `Referrer-Policy: no-referrer`. The token is the capability; it is
+resolved by its SHA-256 only. An unknown, revoked, rotated or deleted-workshop token gets the dead page (200) or a 404 with no board data; the
+public answer is an allow-list (no workshop name, hand-set order status, delivery city/address, source, phone, price, note or ids). One
+`tv_links` row per workshop (INV-27; active = `revoked_at` null), created, rotated and switched off from Progress, with the look stored on it;
+the board renders that look and writes nothing.
+
+| Method | URI                | Name    | Controller@action          | Answer                                                                                               |
+| ------ | ------------------ | ------- | -------------------------- | ---------------------------------------------------------------------------------------------------- |
+| GET    | `/tv/{token}`      | tv.show | TvBoardController@show     | `tv/board`: the bare **Live production** shell, or the same dead notice for an unknown/revoked token |
+| GET    | `/tv/{token}/data` | tv.data | TvBoardController@__invoke | the `TvBoardData` JSON: the whole board; 404 with no board data when dead                            |
 
 ### Routes (all under `auth` + `verified`, named, resourceful)
 
