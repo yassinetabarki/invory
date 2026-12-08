@@ -5,7 +5,7 @@ type: feature
 phase: Colour × size variants
 priority: Should
 size: M
-status: Planned
+status: Done
 created: 2026-12-04
 tags:
   - story
@@ -27,9 +27,12 @@ tags:
 > order's delivery **City**, **Source**, phone, address, price and note. The board changes nothing: no stock, unit, batch, order,
 > status or price write.
 
-> [!note] Approved 2026-12-04
-> The human approved the split cards and the UI card's **Live production** name omission on 2026-12-04. This board card is `Ready`; the
-> TV link/access card INV-27 is also `Ready`. The tech-lead adds the Technical work later.
+> [!success] Done 2026-12-08
+> Accepted by the human after the click-through. Code a `ef720fd` (the restock marker), b/c `ad7d51a` (data, caps, orders), d/e/f
+> `671b3f9` (the page, production and orders zones), g `52c42a7` (public security and browser); docs `50cbc28`; test fixes `2b3de13`
+> (pgsql barcode) and `7e81301` (product-form flake). The designer's re-review PASS closed the whole-card tint/outline and the 1,059 px
+> busy state. Gates: `composer test` 3,604 (3,493 passed, 111 skipped), pgsql 3,604 (3,600 passed, 4 skipped), browser 17/17 (387
+> assertions), Vitest 1,810, check 445/438, types, build.
 
 > [!info] How it works today
 > **Progress** (INV-5) has the production phases, the phase tiles and a table per product; **Start batch** creates batches, and
@@ -49,7 +52,7 @@ tags:
 
 ## Acceptance criteria
 
-- [ ] **AC-2 · The board and the production zone.** At 1920×1080 (the TV) and 1440×900, the board is a bare page: no sidebar, no menu,
+- [x] **AC-2 · The board and the production zone.** At 1920×1080 (the TV) and 1440×900, the board is a bare page: no sidebar, no menu,
   no breadcrumb, no button, no link, nothing to focus. Header: **Live production**; **26** **units in production**;
   **7 batches · 2 products · oldest since 25 Oct 2026**; **Put in stock today** **38 units**; **Fri 30 Oct 2026** **14:32**;
   **● Updated just now**. The production zone is left, one column per step in path order: **In cutting** **7 units · 3 batches**,
@@ -59,7 +62,8 @@ tags:
   size product; **Indigo · size 38** for a digit size); a deleted product reads **Denim Jacket (deleted)**. The board shows the current
   batches by phase, including batches split or joined by INV-31/17; it never shows unit codes or per-unit cards. It does not show the
   hand-set Order status, the delivery City, Source, phone, price or note. Nothing on the board can be pressed; the board writes nothing.
-- [ ] **AC-3 · New orders and Waiting.** **New orders** reads **1 in 48 h · 2 units** for Amira Ben Salah's order of 28 Oct, recorded
+  ✅ 2026-12-08 · 671b3f9, 52c42a7
+- [x] **AC-3 · New orders and Waiting.** **New orders** reads **1 in 48 h · 2 units** for Amira Ben Salah's order of 28 Oct, recorded
   today at 14:31 (Denim Jacket Indigo S 1 · M 1; the shelf holds Indigo S 2, M 0). Its card reads **Amira Ben Salah · Tunis · 2 units**;
   **Denim Jacket · Indigo S 1 · M 1**; **Ordered 28 Oct · recorded today 14:31 · waiting 2 days**; and the shelf line
   **On the shelf: 1 of 2 units** (otherwise **On the shelf: all 3 units** or **On the shelf: none**). The city is the **client's own
@@ -81,7 +85,8 @@ tags:
   list; its cancelled units are not counted. The shelf line compares each colour and size of that order with the finished stock now, for
   that order alone; the shelf is not set aside. The hand-set Order status does not change these rules; the board uses only the automatic
   delivery state.
-- [ ] **AC-4 · It updates by itself, read-only.** The board asks for the whole board every 15 seconds. When B-0148 is moved to
+  ✅ 2026-12-08 · ad7d51a, 671b3f9
+- [x] **AC-4 · It updates by itself, read-only.** The board asks for the whole board every 15 seconds. When B-0148 is moved to
   Finishing on Progress, within 15 seconds its card is in the Finishing column with **Just moved** for 2 minutes; the whole card gets
   the info tint and the Denim outline, and the pill its word; a new batch In cutting shows **Just started** and a newly recorded order
   shows **Just arrived**, each for 2 minutes, with the same tint and outline. Nothing blinks or uses sound;
@@ -93,7 +98,8 @@ tags:
   pill. Moving, starting, recording, putting in stock and changing a status are done on Progress and Orders as today; the board only
   shows them and writes nothing. The look is the one stored on the TV
   link by INV-27; the board renders it.
-- [ ] **AC-5 · Many batches, long content and the orders limits.** At 3 steps a column shows up to 3 photo cards, at 4 steps up to 2,
+  ✅ 2026-12-08 · ef720fd, ad7d51a, 671b3f9
+- [x] **AC-5 · Many batches, long content and the orders limits.** At 3 steps a column shows up to 3 photo cards, at 4 steps up to 2,
   then **and N more batches**, oldest first, so the ones left out are the newest. When any column holds more than 5 batches, every
   column switches to compact cards: number · product · swatch and colour · size · units · since, up to 3 in a column, then
   **and 13 more batches** for a column of 16. At 5 to 7 steps every card, whatever the batch count, is a 3-line card in 20–24 px type —
@@ -108,7 +114,8 @@ tags:
   (one left reads **and 1 more batch**, **and 1 more new order**, **and 1 more order waiting** or **and 1 more product**).
   A 60-character product name wraps on two lines then ends with **…**; a 100-character client name ends with **…** on one line;
   7-digit counts fit; a compact card shortens the name and never the units or since. Nothing scrolls sideways.
-- [ ] **AC-6 · Empty, loading, lost connection and first-load failure.** While loading (first paint), the header words show at once with
+  ✅ 2026-12-08 · ad7d51a, 671b3f9, 52c42a7
+- [x] **AC-6 · Empty, loading, lost connection and first-load failure.** While loading (first paint), the header words show at once with
   grey placeholders for the headline, the counter, the column heads and the first card of each column; no spinner. With no batch:
   **0 units in production** · **No batch in production** · **Nothing in production** · "Batches started on Progress show here, phase
   by phase, as soon as they are cut." The orders zone, the counter and the clock stay. With no new order: **New orders** ·
@@ -120,7 +127,8 @@ tags:
   the page.** (the UI card's example reads **4 minutes**); the band leaves at the first refresh that works. If the board cannot load at
   all: **Couldn't load the board.** · "Trying again every 15 seconds. Check the Wi-Fi of this screen if this stays." Nothing to press.
   The link's switched-off/unknown notice is INV-27's public access; no board content renders for it.
-- [ ] **AC-10 · TV layout, accessibility and auto-refresh.** At 1920×1080 the board is the bare page with 40 px outer margins (24 px at
+  ✅ 2026-12-08 · 671b3f9, 52c42a7
+- [x] **AC-10 · TV layout, accessibility and auto-refresh.** At 1920×1080 the board is the bare page with 40 px outer margins (24 px at
   5 to 7 steps) and the two
   zones; at 1440×900 it keeps the same proportions. Every word is at least 20 px on the 1920 screen (headline 88, units 48, step names
   36, product and client names 30, colour · size 26, other words 24, pills 20; the 5 to 7-step card is the exception, at 20–24 px).
@@ -135,6 +143,7 @@ tags:
   The date and the clock read the TV's own time, so the screen shows the room's clock. The board refreshes every 15 seconds and the
   clock ticks every minute. No sound, chart, history, flashing, blinking or animation beyond an optional 300 ms fade-in that is dropped
   with reduced motion. The board reads only: no stock, unit, batch, order, status or price write.
+  ✅ 2026-12-08 · 671b3f9, 52c42a7
 
 ## Decisions
 

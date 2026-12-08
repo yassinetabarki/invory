@@ -1,6 +1,6 @@
 # Invory — project status report
 
-> Owner: **product-owner** (updated at every phase boundary and after every accepted story) · Report date: **2026-12-07**
+> Owner: **product-owner** (updated at every phase boundary and after every accepted story) · Report date: **2026-12-08**
 > Sources: every plan in [docs/plans/](plans/README.md), the [backlog archive](archive/backlog-2026-10-14.md) and `git log` on `main`.
 > Gate results: run by the main session on 2026-10-14 for this first report. Later updates quote the tech-lead's latest delivery report
 > (the product-owner never runs gates).
@@ -77,8 +77,10 @@ have the field, and the order and client pages show it read-only; it is a label 
 `3d170f6`; see §2). **INV-38 "The wider Orders grid" is `Done`** (accepted 2026-12-04 after the click-through; a `36b7e6d`, b
 `cc6471b`, c `e79d129`, d `753a2c9`, fix `7ac623a`; docs `146a8f5`, `c4b2c14`, `b1bfb25`, `d502452`; see §2). **INV-27 "TV link and
 access" is `Done`** (accepted 2026-12-07 after the click-through; a `1fb7ed8`, b `136a445`, c `073820b`, d `e5b5900`, e `c147238`,
-fix `f3cfcc8`; docs `6e3b549`, `89abdce`, `4b3a9b7`; see §2). **Next (D-41, split 2026-12-01):** INV-40 "Live production board"
-(`Ready` 2026-12-04), then INV-9 "Print barcode labels" (card `Ready`), then INV-7.
+fix `f3cfcc8`; docs `6e3b549`, `89abdce`, `4b3a9b7`; see §2). **INV-40 "Live production board" is `Done`** (accepted 2026-12-08 after the click-through; code a `ef720fd`, b/c `ad7d51a`, d/e/f
+`671b3f9`, g `52c42a7`; docs `50cbc28`; test fixes `2b3de13`, `7e81301`; the designer's re-review PASS closed the whole-card tint/outline
+and the 1,059 px busy state; gates: `composer test` 3,604 (3,493 passed, 111 skipped), pgsql 3,604 (3,600 passed, 4 skipped), browser
+17/17, Vitest 1,810, check 445/438, types, build). **Next:** INV-9 "Print barcode labels" (card `Ready`), then INV-7.
 **Phase 5: Customer orders** (started 2026-10-15, D-12; on hold since 2026-10-24). **Done:** S-48 (accepted 2026-10-15), and **F-41, S-49
 and S-53** (accepted 2026-10-21 after your one click-through; built in one build and landed on `main` together, `e99615e` … `8ab9df8`,
 closing docs `f803cb1`), **S-50** (accepted 2026-10-22; `ba0a0cd`, `74f05a8`, `a23a5d7`, merged in `0270014`), **S-58**
@@ -100,6 +102,12 @@ Phases 6, 7 and 8 are on hold too (D-20).
 ---
 
 ## 2. Decisions needed from you
+
+**Done on 2026-12-08: INV-40 "Live production board" accepted.** You accepted it after the click-through; the designer's re-review PASS
+closed the two should-fixes (the whole-card tint/outline and the busy 1,059 px state). It landed on `main` (not pushed) as a `ef720fd`,
+b/c `ad7d51a`, d/e/f `671b3f9`, g `52c42a7`; docs `50cbc28`; test fixes `2b3de13`, `7e81301`. All six criteria (AC-2/3/4/5/6/10) are
+ticked on the card. Gates: `composer test` 3,604 (3,493 passed, 111 skipped), pgsql 3,604 (3,600 passed, 4 skipped), browser 17/17
+(387 assertions), Vitest 1,810, check 445/438, types, build. Next: `INV-9`, then `INV-7`.
 
 **Done on 2026-12-07: INV-27 "TV link and access" accepted.** You accepted it after the click-through. It landed on `main` (not
 pushed) as five commits: a `1fb7ed8` (TV link storage), b `136a445` (public page and dead link), c `073820b` (authenticated endpoints
@@ -605,6 +613,7 @@ a PostgreSQL parity suite (last green: 2 604 of 2 604 on 2026-10-31, during INV-
 | **Colour × size variants** | INV-39 order delivery and prices (M, 5 steps a–e + b race fix + UX fix round) | 2026-12-01–02 (a `3fd791b`, b `5bc2087`, c `78746e8`, d `69e95b6`, e `e093725`, fix `7288f51`; UI card `3d170f6`; on `main`, not pushed) | ✅ Done, accepted by the human 2026-12-02 after the click-through. The per-order City/Address and **Deliver to**, the price snapshot and marker, the read-only form prices, the order-page total/partial **No price**, each card's **Unit price**, and the new-client City follow all ship. No stock, unit, sale, note or tracker change. Gates: `composer test` 3,486 (3,377 passed, 109 skipped, 31,494 assertions), Vitest 1,720, `npm run check` 426/419, types 0, build, `composer test:browser` 8/8 (238 assertions), PostgreSQL 3,446/3,446 at a and 3,486/3,486 final. The b stale-marker race and the seven UX findings were fixed (`7288f51`). Next: INV-38 |
 | **Colour × size variants** | INV-38 the wider Orders grid (M, 4 steps a–d + fix round) | 2026-12-03–04 (a `36b7e6d`, b `cc6471b`, c `e79d129`, d `753a2c9`, fix `7ac623a`; docs `146a8f5`, `c4b2c14`, `b1bfb25`, `d502452`; on `main`, not pushed) | ✅ Done, accepted by the human 2026-12-04 after the click-through. The eleven-column grid with phone/source, pinned Date/Full name/actions, labelled sideways scroll, Date/Status sorting, 25/page, the compact 375 card and the states all ship. The fix round kept the grid mounted through loading (focus/`scrollLeft`), added coarse-pointer 44 px targets, let the Total grow (browser `TND 1,234,567,890.345`; unit `123,456,789,012.345`) and added sr-only **Empty**. No stock, unit, sale or tracker change. Gates: `composer test` 3,496 (3,387 passed, 109 skipped), Vitest 1,746 at 50% (known flake), `npm run check` 428/421, types 0, build, `composer test:browser` 8/8 (259 assertions); no PostgreSQL (no DB change); query budget 11. Accepted notes: pagination loading, status-desc Sort select, 12-digit PG visual gap. Next: INV-27 |
 | **Colour × size variants** | INV-27 TV link and access (M, 5 steps a–e + fix round) | 2026-12-04–07 (a `1fb7ed8`, b `136a445`, c `073820b`, d `e5b5900`, e `c147238`, fix `f3cfcc8`; docs `6e3b549`, `89abdce`, `4b3a9b7`; on `main`, not pushed) | ✅ Done, accepted by the human 2026-12-07 after the click-through. The private link, Open on TV dialog, public bare shell, look, switch-off/rotate, security and edge states ship. The fix round closed the five designer should-fixes and the former-member/pgsql notes; accepted notes: two Close names later, browser clean-context internals, clipboard text not read, shell empty until INV-40, ship together. Gates: `composer test` 3,566 (3,455 passed, 111 skipped), Vitest 1,774, `npm run check` 431/424, types 0, build, `composer test:browser` 9/9 (312 assertions), PostgreSQL 3,566 (3,564 passed, 2 skipped, 32,729 assertions) at HEAD. Next: INV-40 |
+| **Colour × size variants** | INV-40 Live production board (M, 7 steps a–g + UX fix) | 2026-12-08 (a `ef720fd`, b/c `ad7d51a`, d/e/f `671b3f9`, g `52c42a7`; docs `50cbc28`; test fixes `2b3de13`, `7e81301`; on `main`) | ✅ Done, accepted by the human 2026-12-08 after the click-through; the designer's re-review PASS. The board, the caps (3/2/3), the states, the whole-card tint/outline and the 1,059 px busy state ship; no card >162, no sideways. Gates: `composer test` 3,604 (3,493 passed, 111 skipped), pgsql 3,604 (3,600 passed, 4 skipped), browser 17/17 (387 assertions), Vitest 1,810, check 445/438, types 0, build. Accepted notes: the spec/canvas doc nits, `leading-none` on line 3, no separate 5–6-step browser measurement. Next: INV-9 |
 
 All phase branches (`phase/1-materials`, `phase/2-ui-first-preview`, `phase/3-performance-spa-data`, `fix/rl-02-product-show-loading`,
 `worktree-fix-hover-prefetch-bug`) are fully merged into `main`. They and the worktree under `.claude/worktrees/` can be deleted (human decision D-6).
@@ -673,7 +682,7 @@ All phase branches (`phase/1-materials`, `phase/2-ui-first-preview`, `phase/3-pe
    the click-through); **INV-38 (the wider Orders grid) is `Done`** (2026-12-04, a `36b7e6d`, b `cc6471b`, c `e79d129`, d `753a2c9`,
    fix `7ac623a`, docs `146a8f5`, `c4b2c14`, `b1bfb25`, `d502452`, accepted after the click-through); **INV-27 (TV link and access) is
    `Done`** (2026-12-07, a `1fb7ed8`, b `136a445`, c `073820b`, d `e5b5900`, e `c147238`, fix `f3cfcc8`, docs `6e3b549`, `89abdce`,
-   `4b3a9b7`, accepted after the click-through); next (D-41) is INV-40 (Live production board; `Ready` 2026-12-04), then INV-9 (card
+   `4b3a9b7`, accepted after the click-through); **INV-40 (the live board) is `Done`** (2026-12-08); next is INV-9 (card
    `Ready`), then INV-7. `composer test:pgsql` is now green and `php artisan migrate`
    has run on `laravel`, closing the items that were owed for INV-21 and INV-31 as well.
 5. Product-owner, at the next grooming: INV-7 (bigger tap targets on the Settings pages, a Could) gets its card when you ask.
