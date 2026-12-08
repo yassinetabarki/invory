@@ -50,6 +50,11 @@ Route::get('tv/{token}', [TvBoardController::class, 'show'])
     ->middleware('throttle:60,1')
     ->name('tv.show');
 
+// The live board's data (INV-40-b): the same public secret, the whole board as one uncacheable JSON answer. Read-only; no write on tv/*.
+Route::get('tv/{token}/data', TvBoardController::class)
+    ->middleware('throttle:60,1')
+    ->name('tv.data');
+
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
 

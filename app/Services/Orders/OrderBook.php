@@ -132,6 +132,17 @@ final readonly class OrderBook
     }
 
     /**
+     * What the live board's order cards read (INV-40-c): the same lines with their products (soft-deleted ones included), colours and
+     * sizes as the Orders list, plus the client record behind the card's own city. Never a second definition of the line relations.
+     *
+     * @return array<array-key, mixed> relation name => its eager-load constraints, as `with()` takes them
+     */
+    public function boardRelations(): array
+    {
+        return [...$this->lineRelations(), 'clientRecord'];
+    }
+
+    /**
      * What the order resources read of the lines, in a fixed number of queries however many orders and lines there are: the lines, their
      * products (narrowed) and the size rows. The sizes' labels and whether the product is One size (`OrderLineSizing`) are subselects
      * of those queries, not queries of their own, so an order page stays within the query budget.

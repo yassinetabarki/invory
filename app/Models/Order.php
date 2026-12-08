@@ -158,6 +158,20 @@ class Order extends Model
     }
 
     /**
+     * Orders the live board still shows as waiting for production (INV-40-c): open (at least one unit To deliver) with nothing delivered
+     * on any line. That is the automatic Not started state plus open, read from the line counts and never the hand-set `order_status`:
+     * a partially cancelled order with units still To deliver stays (its cancelled units are not counted), and a delivered or cancelled
+     * one is left out by {@see open()}.
+     *
+     * @param  Builder<Order>  $query
+     */
+    #[Scope]
+    protected function notStarted(Builder $query): void
+    {
+        $query->open()->whereDoesntHave('lines', fn (Builder $line) => $line->where('order_lines.delivered', '>', 0));
+    }
+
+    /**
      * Delivered orders: nothing left to deliver and at least one unit delivered.
      *
      * @param  Builder<Order>  $query

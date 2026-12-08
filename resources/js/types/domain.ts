@@ -1342,3 +1342,84 @@ export type TvLinkSaved = { link: TvLink };
 export type TvLinkStoreData = { look: TvLook; version?: number }; // POST: version when a row already exists (rotate)
 export type TvLinkLookData = { look: TvLook; version: number }; // PATCH look
 export type TvLinkDestroyData = { version: number }; // DELETE
+
+/** `GET tv/{token}` (INV-27, INV-40-b): the public TV shell's props; `data_url` is the board's JSON address, active only. */
+export type TvBoardPageProps = {
+    state: 'active' | 'dead';
+    token: string | null;
+    look: TvLook;
+    data_url: string | null; // active only: the board's JSON address
+};
+
+/** `GET tv/{token}/data` (INV-40-b): the whole live board, computed on the server; no clock, no workshop name. */
+export type TvBoardData = {
+    look: TvLook; // the link's look now; the page re-applies it on every answer
+    production: {
+        units: number; // 26
+        batches: number; // 7
+        products: number; // 2
+        oldest_since: string | null; // 'YYYY-MM-DD', null with no batch
+        put_in_stock_today: number; // 38
+    };
+    steps: {
+        ref: 'cutting' | number; // the path step, a stable key
+        name: string; // "In cutting"
+        units: number; // 7
+        batches: number; // 3: all of them, not only the cards sent
+        more: number; // batches left out, 0 at the cap (3, or 2 at 4 steps until compact)
+        cards: {
+            number: string; // "B-0150"
+            product: {
+                name: string;
+                deleted: boolean;
+                photo_url: string | null;
+            };
+            colour: { name: string; swatch: string };
+            size: { label: string }; // "M", "38", "One size"
+            one_size: boolean;
+            units: number; // 4
+            since_days: number; // 0 = today, 5 = "5 days"
+            just: 'moved' | 'started' | null; // the 2-minute pill
+        }[]; // oldest first, at most 3 (2 at 4 steps until compact)
+    }[]; // the whole path, empty steps included, In cutting first
+    compact: boolean; // any step holds more than 5 batches: 1–4 compact; 5–7 narrow
+    narrow: boolean; // 5 to 7 steps: narrower columns, at most 3 cards, no photo
+    orders: {
+        new: {
+            count: number; // every order in the window
+            units: number; // every unit still to deliver in it
+            cards: {
+                client: string;
+                city: string | null; // her own city, never the delivery city
+                units: number;
+                products: {
+                    name: string;
+                    deleted: boolean;
+                    one_size: boolean;
+                    colours: {
+                        name: string;
+                        units: number;
+                        sizes: { label: string; units: number }[];
+                    }[];
+                }[]; // at most 4, in the order entered; sizes is [] for One size
+                more_products: number;
+                ordered_label: string; // "28 Oct" or "today"
+                recorded_label: string; // "today 14:31", "yesterday 14:31", "28 Oct 14:31"
+                waiting_days: number; // 0 = no waiting part
+                just_arrived: boolean; // recorded within 2 minutes (inclusive)
+                shelf: { covered: number; ordered: number }; // "all 3", "1 of 2", "none"
+            }[]; // at most 3, newest first
+            more: number;
+        };
+        waiting: {
+            count: number; // every older order
+            lines: {
+                client: string;
+                city: string | null;
+                units: number;
+                waiting_days: number;
+            }[]; // at most 3, oldest first
+            more: number;
+        };
+    };
+};

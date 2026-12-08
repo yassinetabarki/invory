@@ -36,7 +36,7 @@ beforeEach(function () {
     Cache::flush();
 });
 
-it('serves the bare active shell with the link look, overriding the appearance cookie (AC-1, AC-7)', function () {
+it('serves the bare active shell with the link look, overriding the appearance cookie (AC-1, AC-2, AC-7)', function () {
     $actor = User::factory()->create();
     $link = createTvLinkFor($actor, TvLook::Dark);
     $client = Client::factory()->create(['name' => 'Zed Secret Client', 'phone' => '20 000 999']);
@@ -48,13 +48,13 @@ it('serves the bare active shell with the link look, overriding the appearance c
         ->where('state', 'active')
         ->where('token', $link->token)
         ->where('look', 'dark')
+        ->where('data_url', '/tv/'.$link->token.'/data')
         ->missing('batches')
         ->missing('orders')
         ->missing('clients')
         ->missing('counts')
         ->missing('units')
-        ->missing('put_in_stock_today')
-        ->missing('data_url'));
+        ->missing('put_in_stock_today'));
 
     // The link's look wins over the owner's appearance cookie; the client stays off the public page.
     expect($response->getContent())->toMatch('/<html[^>]*class="dark"/')
@@ -79,6 +79,7 @@ it('serves the dead page with a 200 for an unknown, malformed, revoked or rotate
             ->component('tv/board')
             ->where('state', 'dead')
             ->where('token', null)
+            ->where('data_url', null)
             ->missing('batches')
             ->missing('orders')
             ->missing('clients')
@@ -108,6 +109,7 @@ it('serves the dead page for a link whose workshop was deleted (SQLite only, AC-
         ->component('tv/board')
         ->where('state', 'dead')
         ->where('token', null)
+        ->where('data_url', null)
         ->missing('batches')
         ->missing('orders'));
 });
@@ -121,6 +123,52 @@ it('marks the active and dead pages no-store and no-referrer (AC-1, AC-8)', func
     // Symfony's response header bag appends `private` to a no-store response (its conservative default): both still mean no store.
     expect($active->headers->get('Cache-Control'))->toContain('no-store')->not->toContain('public')
         ->and($dead->headers->get('Cache-Control'))->toContain('no-store')->not->toContain('public');
+});
+
+it('serves the board data for an active link and a 404 with no data for every dead token (AC-2, AC-6)', function () {
+    $owner = User::factory()->create();
+    $link = createTvLinkFor($owner, TvLook::Dark);
+    $rotatedFrom = $link->token;
+
+    app(ManageTvLink::class)->revoke($owner, $link, 1);
+    app(ManageTvLink::class)->create($owner, TvLook::Dark, 2);
+    $active = TvLink::query()->where('workshop_id', $owner->workshop_id)->sole();
+
+    $revokedOwner = User::factory()->create(['workshop_id' => Workshop::factory()->create()->id]);
+    $revoked = createTvLinkFor($revokedOwner, TvLook::Light);
+    app(ManageTvLink::class)->revoke($revokedOwner, $revoked, 1);
+
+    $response = get(route('tv.data', $active->token))->assertOk()->assertHeader('Referrer-Policy', 'no-referrer');
+    expect($response->headers->get('Cache-Control'))->toContain('no-store')->not->toContain('public')
+        ->and($response->json('look'))->toBe('dark');
+
+    foreach ([str_repeat('a', 64), 'not-a-token', $revoked->token, $rotatedFrom] as $token) {
+        $dead = get(route('tv.data', $token))->assertNotFound()->assertHeader('Referrer-Policy', 'no-referrer');
+
+        expect($dead->headers->get('Cache-Control'))->toContain('no-store')->not->toContain('public')
+            ->and($dead->json())->toBe([])
+            ->and($dead->getContent())->not->toContain('production')
+            ->and($dead->getContent())->not->toContain('steps');
+    }
+});
+
+it('serves 404 for the data of a link whose workshop was deleted (SQLite only, AC-6)', function () {
+    if (DB::getDriverName() === 'pgsql') {
+        $this->markTestSkipped('The tv_links workshop FK makes an orphaned link impossible on PostgreSQL; this guard is defensive.');
+    }
+
+    $actor = User::factory()->create();
+    $link = createTvLinkFor($actor);
+    $token = $link->token;
+    $workshopId = $actor->workshop_id;
+
+    DB::statement('PRAGMA defer_foreign_keys = ON');
+    DB::table('workshops')->where('id', $workshopId)->delete();
+
+    $dead = get(route('tv.data', $token))->assertNotFound();
+
+    expect($dead->getContent())->not->toContain('production')
+        ->and($dead->getContent())->not->toContain('steps');
 });
 
 it('allows 60 requests a minute and refuses the 61st with no data (AC-8)', function () {
@@ -169,8 +217,9 @@ it('keeps the TV page public and the rest of the app signed in (AC-1, AC-8)', fu
 
     get(route('tv.show', $token))->assertOk();
     get(route('progress.index'))->assertRedirect(route('login'));
-    get(route('tv.show', $token).'/data')->assertNotFound();
+    get(route('tv.data', $token))->assertOk();
     post(route('tv.show', $token))->assertStatus(405);
+    post(route('tv.data', $token))->assertStatus(405);
 });
 
 it('serves exactly the state, token and look, with no board data or client details (AC-1, AC-9)', function () {
@@ -187,7 +236,7 @@ it('serves exactly the state, token and look, with no board data or client detai
     $keys = array_keys($props);
     sort($keys);
 
-    expect($keys)->toBe(['app', 'auth', 'errors', 'look', 'name', 'sidebarOpen', 'state', 'token'])
+    expect($keys)->toBe(['app', 'auth', 'data_url', 'errors', 'look', 'name', 'sidebarOpen', 'state', 'token'])
         ->and(json_encode($props))->not->toContain('Zed Secret Client')
         ->and(json_encode($props))->not->toContain('Zed secret note')
         ->and(json_encode($props))->not->toContain($client->phone)

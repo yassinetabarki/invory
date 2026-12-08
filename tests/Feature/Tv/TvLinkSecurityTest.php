@@ -46,7 +46,7 @@ it('keeps every application route behind auth, except the public TV page, and gu
         $isApplicationRoute = str_starts_with($action, 'App\\Http\\Controllers\\') || ($action === 'Inertia\Controller' && $route->getName() !== 'home');
         $behindAuth = array_filter($route->gatherMiddleware(), static fn (mixed $middleware): bool => is_string($middleware) && preg_match('/^auth(:|$)/', $middleware) === 1);
 
-        if ($isApplicationRoute && $behindAuth === [] && $route->getName() !== 'tv.show') {
+        if ($isApplicationRoute && $behindAuth === [] && ! in_array($route->getName(), ['tv.show', 'tv.data'], true)) {
             $unprotected[] = implode('|', $route->methods()).' /'.$route->uri();
         }
     }
@@ -65,6 +65,12 @@ it('keeps every application route behind auth, except the public TV page, and gu
     expect($public)->not->toBeNull()
         ->and($public->gatherMiddleware())->not->toContain('auth')
         ->and($public->methods())->toBe(['GET', 'HEAD']);
+
+    $data = Route::getRoutes()->getByName('tv.data');
+
+    expect($data)->not->toBeNull()
+        ->and($data->gatherMiddleware())->not->toContain('auth')
+        ->and($data->methods())->toBe(['GET', 'HEAD']);
 });
 
 it('refuses guests and unverified members on the link endpoints (AC-1, AC-8)', function () {
@@ -88,14 +94,16 @@ it('refuses guests and unverified members on the link endpoints (AC-1, AC-8)', f
     }
 });
 
-it('accepts no public write and has no board data route (AC-1, AC-8)', function () {
+it('accepts no public write on either TV route (AC-1, AC-8)', function () {
     $link = makeTvLinkForSecurity(User::factory()->create());
 
-    foreach (['post', 'put', 'patch', 'delete'] as $method) {
-        $this->{$method}(route('tv.show', $link->token))->assertStatus(405);
+    foreach (['tv.show', 'tv.data'] as $name) {
+        foreach (['post', 'put', 'patch', 'delete'] as $method) {
+            $this->{$method}(route($name, $link->token))->assertStatus(405);
+        }
     }
 
-    get(route('tv.show', $link->token).'/data')->assertNotFound();
+    get(route('tv.data', $link->token))->assertOk();
 });
 
 it('serves the same dead page for unknown, revoked, rotated and changed tokens (AC-1, AC-8)', function () {
@@ -166,14 +174,19 @@ it('shows the dead page to another workshop, and its policy is a 404 (ADR-0013)'
         ->and(Gate::forUser($stranger)->inspect('delete', $link)->status())->toBe(404);
 });
 
-it('marks the public page no-store and no-referrer in both states (AC-1, AC-8)', function () {
+it('marks the public page and its data no-store and no-referrer in both states (AC-1, AC-8)', function () {
     $link = makeTvLinkForSecurity(User::factory()->create());
 
     $active = get(route('tv.show', $link->token))->assertOk()->assertHeader('Referrer-Policy', 'no-referrer');
     $dead = get(route('tv.show', 'not-a-token'))->assertOk()->assertHeader('Referrer-Policy', 'no-referrer');
+    $data = get(route('tv.data', $link->token))->assertOk()->assertHeader('Referrer-Policy', 'no-referrer');
+    $noData = get(route('tv.data', 'not-a-token'))->assertNotFound()->assertHeader('Referrer-Policy', 'no-referrer');
 
+    // Symfony's response header bag appends `private` to a no-store response (its conservative default): both still mean no store.
     expect($active->headers->get('Cache-Control'))->toContain('no-store')->not->toContain('public')
-        ->and($dead->headers->get('Cache-Control'))->toContain('no-store')->not->toContain('public');
+        ->and($dead->headers->get('Cache-Control'))->toContain('no-store')->not->toContain('public')
+        ->and($data->headers->get('Cache-Control'))->toContain('no-store')->not->toContain('public')
+        ->and($noData->headers->get('Cache-Control'))->toContain('no-store')->not->toContain('public');
 });
 
 it('allows 60 requests a minute and refuses the 61st with no data (AC-8)', function () {
@@ -215,10 +228,11 @@ it('exposes no board data or client details on the public page (AC-1, AC-9)', fu
     $keys = array_keys($props);
     sort($keys);
 
-    expect($keys)->toBe(['app', 'auth', 'errors', 'look', 'name', 'sidebarOpen', 'state', 'token'])
+    expect($keys)->toBe(['app', 'auth', 'data_url', 'errors', 'look', 'name', 'sidebarOpen', 'state', 'token'])
         ->and($props['state'])->toBe('active')
         ->and($props['token'])->toBe($link->token)
         ->and($props['look'])->toBe('dark')
+        ->and($props['data_url'])->toBe('/tv/'.$link->token.'/data')
         ->and(json_encode($props))->not->toContain('Zed Secret Client')
         ->and(json_encode($props))->not->toContain('Zed secret note')
         ->and(json_encode($props))->not->toContain($client->phone)
