@@ -41,7 +41,7 @@ it('keeps a number once per workshop, one barcode per name, colour and size, and
     $barcode($other->id, '2000000000015', $otherWhite, $otherSmall);
 
     // A savepoint, so the rejected row doesn't abort the surrounding transaction; the message names what fired.
-    expect(fn () => DB::transaction(fn () => $write($mine->id, $first, $barcode, $name, $white, $ecru, $small, $medium, $other->id)))
+    expect(fn () => DB::transaction(fn () => $write($mine->id, $first, $barcode, $name, $white, $ecru, $small, $medium, $other->id, $otherWhite, $otherSmall)))
         ->toThrow(QueryException::class, DB::getDriverName() === 'pgsql' ? $postgres : $sqlite);
 })->with([
     'the same number twice in one workshop' => [
@@ -60,7 +60,7 @@ it('keeps a number once per workshop, one barcode per name, colour and size, and
         null,
     ],
     'a name of another workshop pointing at a number of this one' => [
-        fn (int $workshop, int $first, Closure $barcode, Closure $name, int $white, int $ecru, int $small, int $medium, int $other) => $name($other, $first, 'denim jacket', $white, $small),
+        fn (int $workshop, int $first, Closure $barcode, Closure $name, int $white, int $ecru, int $small, int $medium, int $other, int $otherWhite, int $otherSmall) => $name($other, $first, 'denim jacket', $otherWhite, $otherSmall),
         'barcode_names_barcode_colour_size_foreign',
         null,
     ],
