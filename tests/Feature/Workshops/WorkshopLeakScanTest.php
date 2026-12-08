@@ -221,7 +221,8 @@ it('puts every page and endpoint of the application behind auth, except the publ
     $unprotected = [];
 
     // INV-27-b: the public TV page is deliberately open; it resolves only the link by its token hash and exposes no board or client data.
-    $public = ['tv.show'];
+    // INV-40-b: its board data address is the same secret, read-only and uncacheable.
+    $public = ['tv.show', 'tv.data'];
 
     foreach (Route::getRoutes()->getRoutes() as $route) {
         $action = $route->getActionName();

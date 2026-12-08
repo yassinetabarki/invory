@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Restocks\RecordRestock;
 use App\Models\Product;
 use App\Models\ProductRestock;
 use App\Models\ProductRestockLine;
@@ -7,6 +8,7 @@ use App\Models\Workshop;
 use App\Services\Workshops\CurrentWorkshop;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /*
 |--------------------------------------------------------------------------
@@ -87,4 +89,44 @@ it('reads a line\'s product after the product is deleted', function () {
     $line->product->delete();
 
     expect($line->fresh()?->product?->trashed())->toBeTrue();
+});
+
+it('names a production move with a nullable, indexed foreign key to the batch moves (INV-40-a)', function () {
+    $column = collect(Schema::getColumns('product_restocks'))->firstWhere('name', 'production_batch_move_id');
+    $foreign = collect(Schema::getForeignKeys('product_restocks'))
+        ->first(fn (array $key): bool => $key['columns'] === ['production_batch_move_id']);
+
+    expect($column)->not->toBeNull()
+        ->and($column['nullable'])->toBeTrue()
+        ->and($foreign)->not->toBeNull()
+        ->and($foreign['foreign_table'])->toBe('production_batch_moves')
+        ->and($foreign['on_delete'])->toBe('restrict')
+        ->and(Schema::hasIndex('product_restocks', ['production_batch_move_id']))->toBeTrue();
+});
+
+it('leaves a manual restock without a production move, even with the note "From production" (INV-40-a)', function () {
+    $user = prepareDemo($this);
+    $product = demoProduct('PRD-JKT-001');
+    $units = [];
+
+    foreach ($product->colours()->get() as $colour) {
+        foreach (sizesOf($product) as $size) {
+            $units[$colour->id][$size->id] = 0;
+        }
+    }
+
+    $colourId = array_key_first($units);
+    $sizeId = array_key_first($units[$colourId]);
+    $units[$colourId][$sizeId] = 2;
+
+    $restock = app(RecordRestock::class)->handle([
+        'restocked_on' => now()->toDateString(),
+        'reference' => 'B-0148',
+        'note' => 'From production',
+        'products' => [['product_id' => $product->id, 'units' => $units]],
+    ], $user);
+
+    expect($restock->note)->toBe('From production')
+        ->and($restock->production_batch_move_id)->toBeNull()
+        ->and($restock->fresh()?->production_batch_move_id)->toBeNull();
 });

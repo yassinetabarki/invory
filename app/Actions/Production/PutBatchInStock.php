@@ -24,8 +24,9 @@ use Illuminate\Validation\ValidationException;
 /**
  * Put in stock (INV-5-e, AC-6, ADR-0023 decision 4): adds units of a batch at the end of its path to the finished stock, through
  * {@see RecordRestock} (today, Reference = the batch number, Note "From production"), so the shelf, Restocks, Undo restock and the
- * 1,000,000 limit have one writer. All its units: the batch leaves Progress. Part of them: it keeps the rest, its number and its
- * phase. Lock order: the production lock, the batch, then the product (inside RecordRestock). Materials never change.
+ * 1,000,000 limit have one writer. The restock names the `Stock` move it writes (INV-40-a). All its units: the batch leaves Progress.
+ * Part of them: it keeps the rest, its number and its phase. Lock order: the production lock, the batch, then the product (inside
+ * RecordRestock). Materials never change.
  */
 final readonly class PutBatchInStock
 {
@@ -114,6 +115,10 @@ final readonly class PutBatchInStock
                 'scanned' => $scanned,
             ]);
             $entry->forceFill(['workshop_id' => $locked->workshop_id, 'user_id' => $actor->id, 'production_unit_id' => $unit?->id])->save();
+
+            // INV-40-a: the restock names the Stock move that made it (the board's daily counter counts production only); a manual
+            // restock keeps the column null. Same transaction, after the move is saved.
+            $restock->forceFill(['production_batch_move_id' => $entry->id])->save();
 
             return ['message' => ProductionMessages::putInStock($units, $this->names->what($locked)), 'restock' => $restock];
         });

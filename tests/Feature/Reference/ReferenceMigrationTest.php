@@ -44,6 +44,7 @@ function referenceMigration(): Migration
         startsAndJoinsMigration()->down();
         labelSettingsMigration()->down();
         ticketCodesMigration()->down();
+        restockProductionMoveMigration()->down();
         productionMigration()->down();
         productRestocksMigration()->down();
         clientsMigration()->down();

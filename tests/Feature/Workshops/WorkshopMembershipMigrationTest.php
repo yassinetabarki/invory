@@ -22,13 +22,15 @@ function workshopsMigration(): Migration
 }
 
 /**
- * The S-44-b migration points at `workshops` from five tables, and the tv_links table (INV-27) points at `workshops` and `users`, so
- * the newest dependents are rolled back first and forward last (newest first, as `migrate:rollback` does).
+ * The S-44-b migration points at `workshops` from five tables, the tv_links table (INV-27) points at `workshops` and `users`, and the
+ * production restock move (INV-40-a) points at the restocks and the production tables, so the newest dependents are rolled back first and
+ * forward last (newest first, as `migrate:rollback` does).
  */
 function rollBackWorkshops(): void
 {
-    // Newer migrations that depend on `(workshop_id, id)` (orders) must be rolled back first, and the colours and tv_links point at
-    // `workshops`: tv_links goes first, before `workshops` and `users` change.
+    // Newest first: the production restock move depends on the production and restock tables; tv_links goes before `workshops` and `users`
+    // change.
+    restockProductionMoveMigration()->down();
     tvLinksMigration()->down();
     sizesPerWorkshopMigration()->down();
     deliveryCountsMigration()->down();
@@ -77,6 +79,7 @@ function migrateWorkshops(): void
     deliveryCountsMigration()->up();
     sizesPerWorkshopMigration()->up();
     tvLinksMigration()->up();
+    restockProductionMoveMigration()->up();
 }
 
 it('puts every existing account in one workshop, and creates none for an empty database', function (int $accounts, int $workshops) {

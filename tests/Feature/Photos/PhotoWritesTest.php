@@ -181,6 +181,7 @@ it('adds and removes materials.photo_path with its migration, keeping the rows a
     startsAndJoinsMigration()->down();
     labelSettingsMigration()->down();
     ticketCodesMigration()->down();
+    restockProductionMoveMigration()->down();
     productionMigration()->down();
     productRestocksMigration()->down();
     clientsMigration()->down();
@@ -212,6 +213,7 @@ it('adds and removes materials.photo_path with its migration, keeping the rows a
     clientsMigration()->up();
     productRestocksMigration()->up();
     productionMigration()->up();
+    restockProductionMoveMigration()->up();
     ticketCodesMigration()->up();
     labelSettingsMigration()->up();
     startsAndJoinsMigration()->up();

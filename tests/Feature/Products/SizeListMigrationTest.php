@@ -69,6 +69,7 @@ it('gives every category the right list, by code, and keeps every product in its
     startsAndJoinsMigration()->down();
     labelSettingsMigration()->down();
     ticketCodesMigration()->down();
+    restockProductionMoveMigration()->down();
     productionMigration()->down();
     productRestocksMigration()->down();
     clientsMigration()->down();
@@ -104,6 +105,7 @@ it('round-trips: down takes the lists away and leaves the rest, up gives the sam
     startsAndJoinsMigration()->down();
     labelSettingsMigration()->down();
     ticketCodesMigration()->down();
+    restockProductionMoveMigration()->down();
     productionMigration()->down();
     productRestocksMigration()->down();
     clientsMigration()->down();
@@ -156,6 +158,7 @@ describe('the partial name index of product categories survives the table rebuil
         startsAndJoinsMigration()->down();
         labelSettingsMigration()->down();
         ticketCodesMigration()->down();
+        restockProductionMoveMigration()->down();
         productionMigration()->down();
         productRestocksMigration()->down();
         clientsMigration()->down();
@@ -178,6 +181,7 @@ describe('the partial name index of product categories survives the table rebuil
         startsAndJoinsMigration()->down();
         labelSettingsMigration()->down();
         ticketCodesMigration()->down();
+        restockProductionMoveMigration()->down();
         productionMigration()->down();
         productRestocksMigration()->down();
         clientsMigration()->down();
@@ -201,6 +205,7 @@ describe('the partial name index of product categories survives the table rebuil
         startsAndJoinsMigration()->down();
         labelSettingsMigration()->down();
         ticketCodesMigration()->down();
+        restockProductionMoveMigration()->down();
         productionMigration()->down();
         productRestocksMigration()->down();
         clientsMigration()->down();

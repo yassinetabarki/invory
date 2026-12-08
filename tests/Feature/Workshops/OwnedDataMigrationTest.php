@@ -73,6 +73,7 @@ it('moves today\'s data into the one workshop of its accounts, and back, losing 
         startsAndJoinsMigration()->down();
         labelSettingsMigration()->down();
         ticketCodesMigration()->down();
+        restockProductionMoveMigration()->down();
         productionMigration()->down();
         productRestocksMigration()->down();
         clientsMigration()->down();
@@ -102,6 +103,7 @@ it('moves today\'s data into the one workshop of its accounts, and back, losing 
         clientsMigration()->up();
         productRestocksMigration()->up();
         productionMigration()->up();
+        restockProductionMoveMigration()->up();
         ticketCodesMigration()->up();
         labelSettingsMigration()->up();
         startsAndJoinsMigration()->up();
@@ -137,6 +139,7 @@ it('gives every owned table a NOT NULL workshop and per-workshop indexes, and cr
     startsAndJoinsMigration()->down();
     labelSettingsMigration()->down();
     ticketCodesMigration()->down();
+    restockProductionMoveMigration()->down();
     productionMigration()->down();
     productRestocksMigration()->down();
     clientsMigration()->down();
@@ -161,6 +164,7 @@ it('gives every owned table a NOT NULL workshop and per-workshop indexes, and cr
     clientsMigration()->up();
     productRestocksMigration()->up();
     productionMigration()->up();
+    restockProductionMoveMigration()->up();
     ticketCodesMigration()->up();
     labelSettingsMigration()->up();
     startsAndJoinsMigration()->up();

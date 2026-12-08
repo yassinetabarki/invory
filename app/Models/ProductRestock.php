@@ -29,6 +29,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int|null $user_id Who recorded it; null once that account is deleted. Never mass-assignable.
  * @property CarbonInterface|null $undone_at
  * @property int|null $undone_by Who undid it; null while it isn't undone, or once that account is deleted.
+ * @property int|null $production_batch_move_id The `Stock` move Put in stock wrote it from (INV-40-a); null for a manual restock. Never mass-assignable.
  * @property CarbonInterface $created_at When it was recorded.
  * @property CarbonInterface $updated_at
  */
@@ -60,6 +61,12 @@ class ProductRestock extends Model
     public function undoer(): BelongsTo
     {
         return $this->belongsTo(User::class, 'undone_by');
+    }
+
+    /** @return BelongsTo<ProductionBatchMove, $this> the `Stock` move Put in stock wrote it from (INV-40-a); null for a manual restock */
+    public function productionBatchMove(): BelongsTo
+    {
+        return $this->belongsTo(ProductionBatchMove::class);
     }
 
     public function isUndone(): bool

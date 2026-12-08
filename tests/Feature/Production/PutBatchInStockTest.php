@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Production\PutBatchInStock;
 use App\Enums\ProductionBatchMoveKind;
 use App\Enums\ProductionBatchStatus;
 use App\Models\Material;
@@ -54,18 +55,42 @@ it('puts a whole batch in stock as a restock "From production"; it leaves Progre
         ->and(Material::query()->orderBy('id')->pluck('quantity_on_hand')->all())->toBe($materials);
 
     $b148->refresh();
+    $move = $b148->moves()->sole();
+
     expect([$b148->status, $b148->phase_id, $b148->product_restock_id, $b148->units])->toBe([ProductionBatchStatus::InStock, null, $restock->id, 4])
         ->and($b148->finished_at)->not->toBeNull()
-        ->and($b148->moves()->sole()->only(['kind', 'from_label', 'to_label']))
-        ->toBe(['kind' => ProductionBatchMoveKind::Stock, 'from_label' => 'Finishing', 'to_label' => 'Put in stock']);
+        ->and($move->only(['kind', 'from_label', 'to_label']))
+        ->toBe(['kind' => ProductionBatchMoveKind::Stock, 'from_label' => 'Finishing', 'to_label' => 'Put in stock'])
+        ->and($restock->production_batch_move_id)->toBe($move->id)
+        ->and($move->scanned)->toBeFalse();
 });
 
-it('puts part of a batch in stock: the rest keeps its number and its phase (AC-6)', function () {
+it('puts part of a batch in stock: the rest keeps its number and its phase, and the restock names its move (AC-6)', function () {
     putInStock($this, $this->batches['B-0148'], $this->finishing->id, 3)->assertSessionHasNoErrors();
+
+    $restock = ProductRestock::query()->sole();
 
     expect(shelfByColour($this->jacket)['Indigo']['M'])->toBe(3)
         ->and($this->batches['B-0148']->fresh()->only(['units', 'phase_id', 'number']))
-        ->toBe(['units' => 1, 'phase_id' => $this->finishing->id, 'number' => 148]);
+        ->toBe(['units' => 1, 'phase_id' => $this->finishing->id, 'number' => 148])
+        ->and($restock->production_batch_move_id)->toBe($this->batches['B-0148']->fresh()->moves()->sole()->id);
+});
+
+it('names the Stock move it writes, scanned from Scan but not from Progress (AC-4)', function () {
+    $b148 = $this->batches['B-0148'];
+
+    putInStock($this, $b148, $this->finishing->id, 1)->assertSessionHasNoErrors();
+    $progress = ProductRestock::query()->sole();
+    $progressMove = $b148->fresh()->moves()->sole();
+
+    expect([$progress->production_batch_move_id, $progressMove->scanned])->toBe([$progressMove->id, false]);
+
+    CurrentWorkshop::run($this->user->workshop_id, fn () => app(PutBatchInStock::class)->handle($b148, $this->finishing->id, 1, $this->user, scanned: true));
+
+    $scan = ProductRestock::query()->latest('id')->firstOrFail();
+    $scanMove = $b148->fresh()->moves()->latest('id')->firstOrFail();
+
+    expect([$scan->production_batch_move_id, $scanMove->scanned])->toBe([$scanMove->id, true]);
 });
 
 it('puts a batch in stock from In cutting when the workshop has no phase of its own', function () {

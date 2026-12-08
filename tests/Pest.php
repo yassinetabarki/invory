@@ -1096,6 +1096,17 @@ function tvLinksMigration(): Migration
 }
 
 /**
+ * The production restock move migration object (INV-40-a): `product_restocks.production_batch_move_id`, a nullable FK to
+ * `production_batch_moves`. It is newer than every hand-kept helper above, and it depends on both the restocks and the production
+ * tables, so a test that rolls either back rolls this one back first (newest first, as `migrate:rollback` does) and brings it back up
+ * last, after them (F-60).
+ */
+function restockProductionMoveMigration(): Migration
+{
+    return require database_path('migrations/2026_12_07_100000_add_production_batch_move_to_product_restocks.php');
+}
+
+/**
  * Puts the finished stock of a product on the shelf, per colour (INV-2-a): `setFinishedStock($jacket, ['Black' => [1, 0, 2, 1], 'Indigo' => [2, 0, 3, 1]])`
  * is each colour's NAME → units per size in the order of the product's size list. It replaces every row of the product, links each
  * named colour to the product when it isn't (a colour at 0 is linked too, with no row), and leaves the product's other colours alone.

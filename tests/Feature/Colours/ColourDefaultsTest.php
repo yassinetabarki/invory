@@ -54,6 +54,7 @@ it('writes the 20 defaults into every workshop that exists, in order, and none i
     startsAndJoinsMigration()->down();
     labelSettingsMigration()->down();
     ticketCodesMigration()->down();
+    restockProductionMoveMigration()->down();
     productionMigration()->down();
     productRestocksMigration()->down();
     clientsMigration()->down();
@@ -71,6 +72,7 @@ it('writes the 20 defaults into every workshop that exists, in order, and none i
     clientsMigration()->up();
     productRestocksMigration()->up();
     productionMigration()->up();
+    restockProductionMoveMigration()->up();
     ticketCodesMigration()->up();
     labelSettingsMigration()->up();
     startsAndJoinsMigration()->up();

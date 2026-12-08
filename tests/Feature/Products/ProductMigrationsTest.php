@@ -233,6 +233,7 @@ describe('up, down, up', function () {
         startsAndJoinsMigration()->down();
         labelSettingsMigration()->down();
         ticketCodesMigration()->down();
+        restockProductionMoveMigration()->down();
         productionMigration()->down();
         productRestocksMigration()->down();
         clientsMigration()->down();
@@ -274,6 +275,7 @@ describe('up, down, up', function () {
         clientsMigration()->up();
         productRestocksMigration()->up();
         productionMigration()->up();
+        restockProductionMoveMigration()->up();
         ticketCodesMigration()->up();
         labelSettingsMigration()->up();
         startsAndJoinsMigration()->up();
@@ -303,6 +305,7 @@ describe('up, down, up', function () {
         startsAndJoinsMigration()->down();
         labelSettingsMigration()->down();
         ticketCodesMigration()->down();
+        restockProductionMoveMigration()->down();
         productionMigration()->down();
         productRestocksMigration()->down();
         clientsMigration()->down();
@@ -337,6 +340,7 @@ describe('up, down, up', function () {
         startsAndJoinsMigration()->down();
         labelSettingsMigration()->down();
         ticketCodesMigration()->down();
+        restockProductionMoveMigration()->down();
         productionMigration()->down();
         productRestocksMigration()->down();
         clientsMigration()->down();
@@ -367,6 +371,7 @@ describe('up, down, up', function () {
         clientsMigration()->up();
         productRestocksMigration()->up();
         productionMigration()->up();
+        restockProductionMoveMigration()->up();
         ticketCodesMigration()->up();
         labelSettingsMigration()->up();
         startsAndJoinsMigration()->up();
