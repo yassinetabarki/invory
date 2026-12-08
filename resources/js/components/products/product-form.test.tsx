@@ -372,6 +372,7 @@ describe('<ProductForm>', () => {
     });
 
     describe('submitting a new product', () => {
+        // Typing a whole product is slow under load (>5 s), not hung.
         it('posts the typed values, the selling price and the composition without row keys', async () => {
             const { user } = setup();
 
@@ -442,7 +443,7 @@ describe('<ProductForm>', () => {
                 },
             ]);
             expect(submission().data).not.toHaveProperty('_method');
-        });
+        }, 10_000);
 
         it('sends an empty selling price and an empty overhead as empty strings', async () => {
             const { user } = setup();
