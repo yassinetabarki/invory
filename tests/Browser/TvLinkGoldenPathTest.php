@@ -4,14 +4,11 @@ declare(strict_types=1);
 
 use App\Models\Client;
 use App\Models\Order;
+use App\Models\ProductionBatch;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
-use Pest\Browser\Api\AwaitableWebpage;
-use Pest\Browser\Playwright\Browser;
-use Pest\Browser\Playwright\Client as PlaywrightClient;
-use Pest\Browser\Playwright\Context;
-use Pest\Browser\Playwright\InitScript;
 use Tests\Browser\Support\GoldenPathStep;
+use Tests\Browser\Support\PublicTvPage;
 
 /*
 |--------------------------------------------------------------------------
@@ -26,53 +23,8 @@ use Tests\Browser\Support\GoldenPathStep;
 | shell. Runs on the throwaway database of RefreshDatabase, like the other browser tests.
 */
 
-function tvLinkOrigin(string $url): string
-{
-    $parts = parse_url($url);
-    $scheme = $parts['scheme'] ?? 'http';
-    $host = $parts['host'] ?? '127.0.0.1';
-    $port = isset($parts['port']) ? ':'.$parts['port'] : '';
-
-    return $scheme.'://'.$host.$port;
-}
-
-/**
- * A context with no inherited session or storage. The plugin's launch-server allows one browser, so this is a new
- * context of the running browser, not a second browser; clearing its cookies removes anything the browser copied
- * from the signed-in context. The context is cookie-free before its first public document.
- *
- * @return array{0: AwaitableWebpage, 1: Context}
- */
-function tvLinkCleanContext(Browser $browser, string $url): array
-{
-    $context = $browser->newContext([
-        'storageState' => ['cookies' => [], 'origins' => []],
-        'viewport' => ['width' => 1280, 'height' => 900],
-        'locale' => 'en-US',
-        'timezoneId' => 'UTC',
-        'colorScheme' => 'light',
-        'bypassCSP' => true,
-    ]);
-
-    $guid = new ReflectionProperty($context, 'guid');
-    $guid->setAccessible(true);
-
-    $response = PlaywrightClient::instance()->execute((string) $guid->getValue($context), 'clearCookies');
-
-    foreach ($response as $message) {
-        // Consume the protocol response before navigating.
-    }
-
-    $context->addInitScript(InitScript::get());
-    $context->addInitScript('try { window.localStorage.clear(); window.sessionStorage.clear(); } catch (error) {}');
-
-    $page = new AwaitableWebpage($context->newPage()->goto($url), $url);
-
-    return [$page, $context];
-}
-
-/** The body, frame, theme, storage and PII checks shared by every public page state. */
-function tvLinkShell(string $expected, string $look = 'dark'): string
+/** The dead notice: exact words, no controls, the link's look, no app appearance and no PII. */
+function tvLinkDeadShell(string $expected, string $look = 'follow'): string
 {
     return str_replace(
         ['__EXPECTED__', '__MARKERS__', '__LOOK__', '__DARK__'],
@@ -90,13 +42,14 @@ function tvLinkShell(string $expected, string $look = 'dark'): string
             const text = document.body.innerText.replace(/\s+/g, ' ').trim();
             if (text !== __EXPECTED__) return 'text: ' + text;
 
-            const controls = document.querySelectorAll('a,button,input,select,textarea,form,nav,aside,header');
+            const main = document.querySelector('main');
+            if (!main) return 'no main';
+            const controls = main.querySelectorAll('a,button,input,select,textarea,form,summary,[tabindex]');
             if (controls.length > 0) return 'controls: ' + controls.length;
 
             const dark = document.documentElement.classList.contains('dark');
             if (dark !== __DARK__) return 'dark: ' + dark;
-            const main = document.querySelector('main');
-            if (main?.getAttribute('data-look') !== __LOOK__) return 'look: ' + main?.getAttribute('data-look');
+            if (main.getAttribute('data-look') !== __LOOK__) return 'look: ' + main.getAttribute('data-look');
             if (localStorage.getItem('appearance') !== null) return 'app appearance';
 
             const html = document.documentElement.outerHTML;
@@ -108,34 +61,47 @@ function tvLinkShell(string $expected, string $look = 'dark'): string
     );
 }
 
-function tvLinkHeaders(): string
+/**
+ * The active board shell (INV-40-g): one h1, a headline, a step, no app chrome and no control (the board's semantic `<header>` is
+ * allowed, so it is not in the control query), the link's look, no app appearance and no PII (the client's name and city are shown).
+ */
+function tvLinkBoardShell(string $look = 'dark'): string
 {
-    return <<<'JS'
-    (async () => {
-        const response = await fetch(location.href, { method: 'HEAD', cache: 'no-store' });
-        const cache = response.headers.get('cache-control') ?? '';
-        const referrer = response.headers.get('referrer-policy') ?? '';
+    return str_replace(
+        ['__MARKERS__', '__LOOK__', '__DARK__'],
+        [
+            json_encode(
+                ['20 000 999', 'Zed secret note', 'Deliveryville', '1 Secret Street', 'instagram'],
+                JSON_THROW_ON_ERROR,
+            ),
+            json_encode($look, JSON_THROW_ON_ERROR),
+            $look === 'dark' ? 'true' : 'false',
+        ],
+        <<<'JS'
+        (() => {
+            const main = document.querySelector('main');
+            if (!main) return 'no main';
 
-        if (response.status !== 200) return 'status ' + response.status;
-        if (!cache.includes('no-store') || cache.includes('public')) return 'cache ' + cache;
-        if (referrer !== 'no-referrer') return 'referrer ' + referrer;
+            const h1 = document.querySelectorAll('h1');
+            if (h1.length !== 1 || h1[0].textContent.trim() !== 'Live production') return 'h1: ' + h1.length + ' ' + h1[0]?.textContent;
+            if (!main.textContent.includes('units in production')) return 'no headline';
+            if (document.querySelectorAll('[data-slot="step"]').length < 1) return 'no steps';
 
-        return 'ok';
-    })()
-    JS;
-}
+            const controls = main.querySelectorAll('a,button,input,select,textarea,form,summary,nav,aside,[tabindex]');
+            if (controls.length > 0) return 'controls: ' + controls.length;
 
-function tvLinkNoSideways(): string
-{
-    return <<<'JS'
-    (() => {
-        const root = document.documentElement;
-        if (root.scrollWidth > window.innerWidth) return 'root ' + root.scrollWidth + ' > ' + window.innerWidth;
-        if (document.body.scrollWidth > window.innerWidth) return 'body ' + document.body.scrollWidth + ' > ' + window.innerWidth;
+            const dark = document.documentElement.classList.contains('dark');
+            if (dark !== __DARK__) return 'dark: ' + dark;
+            if (main.getAttribute('data-look') !== __LOOK__) return 'look: ' + main.getAttribute('data-look');
+            if (localStorage.getItem('appearance') !== null) return 'app appearance';
 
-        return 'ok';
-    })()
-    JS;
+            const html = document.documentElement.outerHTML;
+            const found = __MARKERS__.filter((marker) => html.includes(marker));
+
+            return found.length === 0 ? 'ok' : 'markers: ' + found.join(', ');
+        })()
+        JS,
+    );
 }
 
 /** The sheet trigger at `$width`: a 44 px row that fills the header actions. */
@@ -302,7 +268,7 @@ function tvLinkDeadFonts(int $title, int $body): string
     );
 }
 
-/** The Open board popup: a real popup tab, read from the wrapper installed on the authenticated page. */
+/** The Open board popup: a real popup tab, read from the wrapper installed on the authenticated page, now on the board. */
 function tvLinkPopup(string $path): string
 {
     return str_replace(
@@ -316,14 +282,17 @@ function tvLinkPopup(string $path): string
                 if (tab.location.pathname !== __PATH__) return 'waiting ' + tab.location.pathname;
                 if (!tab.document.documentElement.classList.contains('dark')) return 'popup not dark';
 
-                const text = tab.document.body.innerText.replace(/\s+/g, ' ').trim();
-                if (text !== 'Live production') return 'popup text: ' + text;
+                const h1 = tab.document.querySelectorAll('h1');
+                if (h1.length !== 1 || h1[0].textContent.trim() !== 'Live production') return 'popup h1: ' + h1.length + ' ' + h1[0]?.textContent;
+                if (tab.document.querySelectorAll('[data-slot="step"]').length < 1) return 'waiting';
 
-                const controls = tab.document.querySelectorAll('a,button,input,select,textarea,form,nav,aside,header');
+                const main = tab.document.querySelector('main');
+                if (!main) return 'waiting';
+                const controls = main.querySelectorAll('a,button,input,select,textarea,form,summary,[tabindex]');
                 if (controls.length > 0) return 'popup controls: ' + controls.length;
 
                 const html = tab.document.documentElement.outerHTML;
-                const markers = ['Zed Secret Client', '20 000 999', 'Zed secret note'];
+                const markers = ['20 000 999', 'Zed secret note', 'Deliveryville', '1 Secret Street', 'instagram'];
                 const found = markers.filter((marker) => html.includes(marker));
                 if (found.length > 0) return 'popup markers: ' + found.join(', ');
 
@@ -344,6 +313,7 @@ it('creates, opens, switches off and rotates the TV link with no public session'
     });
 
     $user = User::factory()->create();
+    ProductionBatch::factory()->create(['units' => 3]);
     $client = Client::factory()->create([
         'name' => 'Zed Secret Client',
         'phone' => '20 000 999',
@@ -422,7 +392,7 @@ it('creates, opens, switches off and rotates the TV link with no public session'
         return $url;
     }, $page);
 
-    $origin = tvLinkOrigin($page->url());
+    $origin = PublicTvPage::origin($page->url());
     $linkPath = (string) parse_url($linkUrl, PHP_URL_PATH);
     $publicUrl = $origin.$linkPath;
 
@@ -505,43 +475,44 @@ it('creates, opens, switches off and rotates the TV link with no public session'
     // A clean context of the same browser: empty storage state, cleared cookies and cleared local/session storage
     // before every public document. Logging out means no session is left to inherit.
     $cleanContext = null;
-    $clean = GoldenPathStep::run('public: a clean context shows the active new shell', function () use ($page, $newPublicUrl, $newPath, $publicUrl, &$cleanContext) {
-        [$clean, $cleanContext] = tvLinkCleanContext($page->page()->context()->browser(), $newPublicUrl);
+    $clean = GoldenPathStep::run('public: a clean context shows the active board', function () use ($page, $newPublicUrl, $newPath, $publicUrl, &$cleanContext) {
+        [$clean, $cleanContext] = PublicTvPage::cleanContext($page->page()->context()->browser(), $newPublicUrl);
 
         $clean->assertPathIs($newPath);
         $clean->assertSee('Live production');
-        $clean->assertScript(tvLinkShell('Live production'), 'ok');
-        $clean->assertScript(tvLinkHeaders(), 'ok');
+        $clean->assertSee('In cutting');
+        $clean->assertScript(tvLinkBoardShell(), 'ok');
+        $clean->assertScript(PublicTvPage::headers(), 'ok');
 
         app('auth')->forgetGuards();
         $clean->navigate('/progress');
         $clean->assertPathIs('/login');
         $clean->navigate($newPublicUrl);
         $clean->assertPathIs($newPath);
-        $clean->assertScript(tvLinkShell('Live production'), 'ok');
-        $clean->assertScript(tvLinkHeaders(), 'ok');
+        $clean->assertScript(tvLinkBoardShell(), 'ok');
+        $clean->assertScript(PublicTvPage::headers(), 'ok');
 
         // The pre-rotation address is now unknown: the dead notice, Follow look, no data.
         $clean->navigate($publicUrl);
         $clean->assertSee('This TV link was switched off.');
         $clean->assertSee('Ask the owner for a new one.');
-        $clean->assertScript(tvLinkShell('This TV link was switched off. Ask the owner for a new one.', 'follow'), 'ok');
-        $clean->assertScript(tvLinkHeaders(), 'ok');
+        $clean->assertScript(tvLinkDeadShell('This TV link was switched off. Ask the owner for a new one.', 'follow'), 'ok');
+        $clean->assertScript(PublicTvPage::headers(), 'ok');
 
         $clean->resize(1920, 1080);
         $clean->assertScript(tvLinkDeadFonts(48, 30), 'ok');
         $clean->resize(375, 812);
         $clean->assertScript(tvLinkDeadFonts(24, 20), 'ok');
-        $clean->assertScript(tvLinkNoSideways(), 'ok');
+        $clean->assertScript(PublicTvPage::noSideways(), 'ok');
 
         $clean->navigate($newPublicUrl);
         $clean->assertPathIs($newPath);
-        $clean->assertScript(tvLinkShell('Live production'), 'ok');
-        $clean->assertScript(tvLinkHeaders(), 'ok');
+        $clean->assertScript(tvLinkBoardShell(), 'ok');
+        $clean->assertScript(PublicTvPage::headers(), 'ok');
 
         $clean->resize(375, 812);
-        $clean->assertScript(tvLinkShell('Live production'), 'ok');
-        $clean->assertScript(tvLinkNoSideways(), 'ok');
+        $clean->assertScript(tvLinkBoardShell(), 'ok');
+        $clean->assertScript(PublicTvPage::noSideways(), 'ok');
         $clean->assertNoJavaScriptErrors();
 
         return $clean;
