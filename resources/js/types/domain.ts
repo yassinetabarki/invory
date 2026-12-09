@@ -1163,16 +1163,18 @@ export type ProgressProductCard = {
     product: RestockProductRef;
     units: number;
     batches: number;
+    pieces: number; // the piece records of the product in production (INV-42); `units` includes their units
     one_size: boolean;
     rows: ProgressRow[]; // colours in list order, sizes in size order; only what is in production
     total: { by_phase: number[]; in_production: number };
 };
 /** The batch of a start already in a step: the join target of a move there (INV-31). */
 export type BatchJoin = { number: string; units: number }; // "B-0153", 3
-/** One row of a phase's table (a batch): "26 Oct 2026" · "4 days" · B-0146 · … */
+/** One row of a phase's table (a batch, or a piece): "26 Oct 2026" · "4 days" · B-0146 · … */
 export type ProgressBatch = {
     id: number;
-    number: string; // "B-0146"
+    number: string; // "B-0146"; "P-0007" for a piece
+    piece: boolean; // true: a piece (INV-42): one unit, no split, start line or unit codes; joins both null
     product: RestockProductRef; // deleted: "Denim Jacket (deleted)", no link, no Put in stock
     colour: Colour;
     size: Size;
@@ -1193,6 +1195,7 @@ export type ProgressPhaseView = {
     next: ProgressStep | null; // "Next: Finishing."; null = the last step: its forward button is "Put in stock"
     units: number;
     batch_count: number;
+    piece_count: number; // the pieces in the phase (records, not units)
     product_count: number;
     oldest_since: string | null;
     batches: Paginated<ProgressBatch>; // oldest first, 25 a page

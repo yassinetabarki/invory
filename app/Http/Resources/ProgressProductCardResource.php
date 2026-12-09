@@ -12,9 +12,9 @@ use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
  * `ProgressProductCard` in resources/js/types/domain.ts (INV-5-f, AC-3): one product's card on Progress, "All phases". Built from
- * `ProgressBook::products()`; it only renders.
+ * `ProgressBook::products()`; it only renders. `batches` and `pieces` count records, apart (INV-42, ADR-0034).
  *
- * @property array{product: Product, units: int, batches: int, one_size: bool, rows: list<array{colour: Colour, size: Size|null, by_phase: list<int>, in_production: int, on_shelf: int|null}>, total: array{by_phase: list<int>, in_production: int}} $resource
+ * @property array{product: Product, units: int, batches: int, pieces: int, one_size: bool, rows: list<array{colour: Colour, size: Size|null, by_phase: list<int>, in_production: int, on_shelf: int|null}>, total: array{by_phase: list<int>, in_production: int}} $resource
  */
 final class ProgressProductCardResource extends JsonResource
 {
@@ -25,6 +25,7 @@ final class ProgressProductCardResource extends JsonResource
             'product' => (new RestockProductRefResource($this->resource['product']))->resolve($request),
             'units' => $this->resource['units'],
             'batches' => $this->resource['batches'],
+            'pieces' => $this->resource['pieces'],
             'one_size' => $this->resource['one_size'],
             'rows' => array_map(static fn (array $row): array => [
                 'colour' => (new ColourResource($row['colour']))->resolve($request),

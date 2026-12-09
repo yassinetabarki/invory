@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Production;
 
+use App\Enums\ProductionItemKind;
 use App\Enums\ProductionUnitStatus;
 use App\Models\Colour;
 use App\Models\Product;
@@ -20,7 +21,8 @@ use Illuminate\Support\Collection;
  * The read side of Progress (INV-5-f, AC-3 and AC-4): the tiles, the product cards of "All phases" and the view of one phase. Read-only;
  * the workshop scope limits every query to the current workshop. Every figure is added up here, never on the page. Whole units only.
  *
- * Filters: `product` and `colour` (ids, or null). Only batches in production count; finished and undone batches never show.
+ * Filters: `product` and `colour` (ids, or null). Only production records in production count — batches and pieces alike (INV-42,
+ * ADR-0034); finished and undone ones never show. A piece is a record of its own, counted apart from the batches wherever they are.
  */
 final readonly class ProgressBook
 {
@@ -56,7 +58,7 @@ final readonly class ProgressBook
         return (int) $this->filtered($product, $colour)->sum('units');
     }
 
-    /** True when the workshop has any batch in production: tells "Nothing in production" from no match. */
+    /** True when the workshop has any production record in production (a batch or a piece): tells "Nothing in production" from no match. */
     public function hasBatches(): bool
     {
         return ProductionBatch::query()->inProduction()->exists();
@@ -64,9 +66,10 @@ final readonly class ProgressBook
 
     /**
      * The product cards of "All phases" (AC-3): the products with units in production, A → Z, 10 a page, each with its rows per colour
-     * (a subtotal row, then a row per size in production) and its Total. Five queries for a page, whatever its size.
+     * (a subtotal row, then a row per size in production) and its Total. Five queries for a page, whatever its size. Its units and rows
+     * include a piece's unit; `batches` counts batches only and `pieces` the piece records (INV-42, ADR-0034).
      *
-     * @return LengthAwarePaginator<int, array{product: Product, units: int, batches: int, one_size: bool, rows: list<array{colour: Colour, size: Size|null, by_phase: list<int>, in_production: int, on_shelf: int|null}>, total: array{by_phase: list<int>, in_production: int}}>
+     * @return LengthAwarePaginator<int, array{product: Product, units: int, batches: int, pieces: int, one_size: bool, rows: list<array{colour: Colour, size: Size|null, by_phase: list<int>, in_production: int, on_shelf: int|null}>, total: array{by_phase: list<int>, in_production: int}}>
      */
     public function products(ProductionPath $path, ?int $product, ?int $colour): LengthAwarePaginator
     {
@@ -83,7 +86,12 @@ final readonly class ProgressBook
             ->whereIn('product_id', $ids)
             ->groupBy('product_id', 'colour_id', 'size_id', 'phase_id')
             ->toBase()
-            ->selectRaw('product_id, colour_id, size_id, phase_id, SUM(units) as units, COUNT(*) as batches')
+            ->selectRaw(
+                'product_id, colour_id, size_id, phase_id, SUM(units) as units,'
+                .' SUM(CASE WHEN kind = ? THEN 1 ELSE 0 END) as batches,'
+                .' SUM(CASE WHEN kind = ? THEN 1 ELSE 0 END) as pieces',
+                [ProductionItemKind::Batch->value, ProductionItemKind::Piece->value],
+            )
             ->get();
 
         $colours = Colour::query()->whereIn('id', $groups->pluck('colour_id')->unique()->all())->ordered()->get()->keyBy('id');
@@ -146,6 +154,7 @@ final readonly class ProgressBook
                 'product' => $product,
                 'units' => array_sum($total),
                 'batches' => (int) $mine->sum('batches'),
+                'pieces' => (int) $mine->sum('pieces'),
                 'one_size' => $oneSize,
                 'rows' => $rows,
                 'total' => ['by_phase' => array_values($total), 'in_production' => array_sum($total)],
@@ -154,18 +163,26 @@ final readonly class ProgressBook
     }
 
     /**
-     * The view of one phase (AC-4): its batches, oldest first (the day they got there, then the batch), 25 a page, each with "days
-     * since" and what its colour and size has on the shelf; and the heading's figures. Each batch also carries who it was split from,
-     * its start line and the batch of its start in the next and the previous step (INV-31, ADR-0030 section 3).
+     * The view of one phase (AC-4): its records, oldest first (the day they got there, then the batch), 25 a page, each with "days
+     * since" and what its colour and size has on the shelf; and the heading's figures. A piece (INV-42, ADR-0034) is a row of its own,
+     * mixed in, and the heading counts batches and pieces apart. Each batch also carries who it was split from, its start line and the
+     * batch of its start in the next and the previous step (INV-31, ADR-0030 section 3).
      *
-     * @return array{units: int, batch_count: int, product_count: int, oldest_since: string|null, batches: LengthAwarePaginator<int, array{batch: ProductionBatch, one_size: bool, since_days: int, on_shelf: int, split_from: string|null, start_line: string|null, unit_codes: array{coded: int, units: int}|null, joins: array{forward: array{number: string, units: int}|null, back: array{number: string, units: int}|null}}>}
+     * @return array{units: int, batch_count: int, piece_count: int, product_count: int, oldest_since: string|null, batches: LengthAwarePaginator<int, array{batch: ProductionBatch, one_size: bool, since_days: int, on_shelf: int, split_from: string|null, start_line: string|null, unit_codes: array{coded: int, units: int}|null, joins: array{forward: array{number: string, units: int}|null, back: array{number: string, units: int}|null}}>}
      */
     public function phase(string|int $ref, ?int $product, ?int $colour): array
     {
         $inPhase = fn (): Builder => $this->filtered($product, $colour)->where('phase_id', ProductionPath::phaseIdOf($ref));
 
+        // The two kinds counted in the one stats query, on SQLite and PostgreSQL alike; units, products and the oldest day read both.
         $stats = $inPhase()->toBase()
-            ->selectRaw('COALESCE(SUM(units), 0) as units, COUNT(*) as batches, COUNT(DISTINCT product_id) as products, MIN(phase_since) as oldest')
+            ->selectRaw(
+                'COALESCE(SUM(units), 0) as units,'
+                .' SUM(CASE WHEN kind = ? THEN 1 ELSE 0 END) as batches,'
+                .' SUM(CASE WHEN kind = ? THEN 1 ELSE 0 END) as pieces,'
+                .' COUNT(DISTINCT product_id) as products, MIN(phase_since) as oldest',
+                [ProductionItemKind::Batch->value, ProductionItemKind::Piece->value],
+            )
             ->first();
 
         $page = $inPhase()
@@ -192,6 +209,7 @@ final readonly class ProgressBook
         return [
             'units' => (int) ($stats->units ?? 0),
             'batch_count' => (int) ($stats->batches ?? 0),
+            'piece_count' => (int) ($stats->pieces ?? 0),
             'product_count' => (int) ($stats->products ?? 0),
             'oldest_since' => $stats?->oldest === null ? null : substr((string) $stats->oldest, 0, 10),
             'batches' => $page->through(fn (ProductionBatch $batch): array => [
@@ -232,7 +250,7 @@ final readonly class ProgressBook
         return $counts;
     }
 
-    /** @return Builder<ProductionBatch> the batches in production, with the filters */
+    /** @return Builder<ProductionBatch> the production records in production (batches and pieces), with the filters */
     private function filtered(?int $product, ?int $colour): Builder
     {
         return ProductionBatch::query()

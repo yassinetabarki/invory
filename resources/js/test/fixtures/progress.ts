@@ -44,6 +44,7 @@ export const jacketCard: ProgressProductCard = {
     product: jacketRef,
     units: 21,
     batches: 6,
+    pieces: 0,
     one_size: false,
     rows: [
         row('Indigo', null, [4, 10, 4], null),
@@ -60,6 +61,7 @@ export const jeansCard: ProgressProductCard = {
     product: jeansRef,
     units: 5,
     batches: 1,
+    pieces: 0,
     one_size: false,
     rows: [
         row('Indigo', null, [0, 5, 0], null),
@@ -87,6 +89,7 @@ export function progressBatch(
     return {
         id: Number(number.slice(2)),
         number,
+        piece: false,
         product,
         colour: colourNamed(colour),
         size,
@@ -156,6 +159,7 @@ export const sewingView: ProgressPhaseView = {
     next: finishing,
     units: 15,
     batch_count: 3,
+    piece_count: 0,
     product_count: 2,
     oldest_since: '2026-10-26',
     batches: paginate([b0146, b0147, b0149]),
@@ -167,6 +171,7 @@ export const finishingView: ProgressPhaseView = {
     next: null,
     units: 4,
     batch_count: 1,
+    piece_count: 0,
     product_count: 1,
     oldest_since: '2026-10-29',
     batches: paginate([b0148]),
@@ -178,6 +183,7 @@ export const cuttingView: ProgressPhaseView = {
     next: sewing,
     units: 7,
     batch_count: 3,
+    piece_count: 0,
     product_count: 1,
     oldest_since: '2026-10-25',
     batches: paginate([b0150]),

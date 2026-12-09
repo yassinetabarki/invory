@@ -10,6 +10,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
  * `ProgressBatch` in resources/js/types/domain.ts (INV-5-f, AC-4): one row of a phase's table. Built from `ProgressBook::phase()`.
+ * `piece` is true for a piece (INV-42, ADR-0034): its number is P-0007, one unit, no split, start line or unit codes, no joins.
  *
  * @property array{batch: ProductionBatch, one_size: bool, since_days: int, on_shelf: int, split_from: string|null, start_line: string|null, unit_codes: array{coded: int, units: int}|null, joins: array{forward: array{number: string, units: int}|null, back: array{number: string, units: int}|null}} $resource
  */
@@ -23,6 +24,7 @@ final class ProgressBatchResource extends JsonResource
         return [
             'id' => $batch->id,
             'number' => $batch->label,
+            'piece' => $batch->isPiece(),
             'product' => (new RestockProductRefResource($batch->product))->resolve($request),
             'colour' => (new ColourResource($batch->colour))->resolve($request),
             'size' => ['id' => $batch->size->id, 'label' => $batch->size->label],

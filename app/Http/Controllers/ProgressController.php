@@ -17,8 +17,8 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Progress (INV-5-f, AC-3 and AC-4, ADR-0023): the batches the workshop is making for its shelf. Without `?phase=` the tiles and a card
- * per product ("All phases"); with it, the view of that phase. An unknown phase is a 404.
+ * Progress (INV-5-f, AC-3 and AC-4, ADR-0023): the production records the workshop is making for its shelf (batches, and pieces since
+ * INV-42). Without `?phase=` the tiles and a card per product ("All phases"); with it, the view of that phase. An unknown phase is a 404.
  */
 final class ProgressController extends Controller
 {
@@ -64,6 +64,7 @@ final class ProgressController extends Controller
             'next' => $step($path->next($phase)),
             'units' => $view['units'],
             'batch_count' => $view['batch_count'],
+            'piece_count' => $view['piece_count'],
             'product_count' => $view['product_count'],
             'oldest_since' => $view['oldest_since'],
             'batches' => ProgressBatchResource::collection($view['batches'])->response()->getData(true),

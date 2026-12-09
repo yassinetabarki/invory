@@ -666,6 +666,7 @@ describe('progress/index, one phase (INV-5, AC-4)', () => {
             ...sewingView,
             units: 0,
             batch_count: 0,
+            piece_count: 0,
             product_count: 0,
             oldest_since: null,
             batches: { ...sewingView.batches, data: [] },
