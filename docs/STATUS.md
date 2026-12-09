@@ -80,7 +80,7 @@ access" is `Done`** (accepted 2026-12-07 after the click-through; a `1fb7ed8`, b
 fix `f3cfcc8`; docs `6e3b549`, `89abdce`, `4b3a9b7`; see §2). **INV-40 "Live production board" is `Done`** (accepted 2026-12-08 after the click-through; code a `ef720fd`, b/c `ad7d51a`, d/e/f
 `671b3f9`, g `52c42a7`; docs `50cbc28`; test fixes `2b3de13`, `7e81301`; the designer's re-review PASS closed the whole-card tint/outline
 and the 1,059 px busy state; gates: `composer test` 3,604 (3,493 passed, 111 skipped), pgsql 3,604 (3,600 passed, 4 skipped), browser
-17/17, Vitest 1,810, check 445/438, types, build). **Next:** INV-42 "Start production from an order" (the human placed it first on 2026-12-08; the UI card and the development card were approved 2026-12-09; the tech-lead's Technical work is next), then INV-9 "Print barcode labels" (card `Ready`), then INV-7.
+17/17, Vitest 1,810, check 445/438, types, build). **Next:** INV-42 "Start production from an order" (the human placed it first on 2026-12-08; the cards and the Technical work were approved 2026-12-09; the build is next), then INV-9 "Print barcode labels" (card `Ready`), then INV-7.
 **Phase 5: Customer orders** (started 2026-10-15, D-12; on hold since 2026-10-24). **Done:** S-48 (accepted 2026-10-15), and **F-41, S-49
 and S-53** (accepted 2026-10-21 after your one click-through; built in one build and landed on `main` together, `e99615e` … `8ab9df8`,
 closing docs `f803cb1`), **S-50** (accepted 2026-10-22; `ba0a0cd`, `74f05a8`, `a23a5d7`, merged in `0270014`), **S-58**
@@ -107,7 +107,7 @@ Phases 6, 7 and 8 are on hold too (D-20).
 closed the two should-fixes (the whole-card tint/outline and the busy 1,059 px state). It landed on `main` (not pushed) as a `ef720fd`,
 b/c `ad7d51a`, d/e/f `671b3f9`, g `52c42a7`; docs `50cbc28`; test fixes `2b3de13`, `7e81301`. All six criteria (AC-2/3/4/5/6/10) are
 ticked on the card. Gates: `composer test` 3,604 (3,493 passed, 111 skipped), pgsql 3,604 (3,600 passed, 4 skipped), browser 17/17
-(387 assertions), Vitest 1,810, check 445/438, types, build. Next: `INV-42` (placed first on 2026-12-08; UI card and development card approved 2026-12-09; Technical work next), then `INV-9`, `INV-7`.
+(387 assertions), Vitest 1,810, check 445/438, types, build. Next: `INV-42` (placed first on 2026-12-08; cards and Technical work approved 2026-12-09; build next), then `INV-9`, `INV-7`.
 
 **Done on 2026-12-07: INV-27 "TV link and access" accepted.** You accepted it after the click-through. It landed on `main` (not
 pushed) as five commits: a `1fb7ed8` (TV link storage), b `136a445` (public page and dead link), c `073820b` (authenticated endpoints
@@ -682,9 +682,9 @@ All phase branches (`phase/1-materials`, `phase/2-ui-first-preview`, `phase/3-pe
    the click-through); **INV-38 (the wider Orders grid) is `Done`** (2026-12-04, a `36b7e6d`, b `cc6471b`, c `e79d129`, d `753a2c9`,
    fix `7ac623a`, docs `146a8f5`, `c4b2c14`, `b1bfb25`, `d502452`, accepted after the click-through); **INV-27 (TV link and access) is
    `Done`** (2026-12-07, a `1fb7ed8`, b `136a445`, c `073820b`, d `e5b5900`, e `c147238`, fix `f3cfcc8`, docs `6e3b549`, `89abdce`,
-   `4b3a9b7`, accepted after the click-through); **INV-40 (the live board) is `Done`** (2026-12-08); next is INV-42 (placed first on 2026-12-08; UI card and development card approved 2026-12-09; Technical work next), then INV-9 (card
+   `4b3a9b7`, accepted after the click-through); **INV-40 (the live board) is `Done`** (2026-12-08); next is INV-42 (placed first on 2026-12-08; cards and Technical work approved 2026-12-09; build next), then INV-9 (card
    `Ready`), then INV-7. `composer test:pgsql` is now green and `php artisan migrate`
    has run on `laravel`, closing the items that were owed for INV-21 and INV-31 as well.
-5. Tech-lead, next: the Technical work of INV-42 (start production from an order), from the `Ready` card; INV-7 (bigger tap targets on the Settings pages, a Could) gets its card when you ask.
+5. Tech-lead, next: build INV-42 (start production from an order), from the `Planned` card; INV-7 (bigger tap targets on the Settings pages, a Could) gets its card when you ask.
 6. Done 2026-10-24: the process documents describe the new way of working (UI card, then development card, INV IDs; `e2be378`).
 7. Product-owner: before any on-hold story resumes, check its card against the new product model (R-21).
