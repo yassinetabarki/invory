@@ -36,7 +36,7 @@ use Illuminate\View\View;
 */
 
 /** The only parameters a walked GET route may have, each answered with the scanning user's OWN record. */
-const LEAK_SCAN_PARAMETERS = ['material', 'product', 'order', 'client', 'batch', 'code'];
+const LEAK_SCAN_PARAMETERS = ['material', 'product', 'order', 'line', 'client', 'batch', 'code'];
 
 /**
  * Why a GET route behind `auth` is not walked, or null when it is. Every skip is a route that shows no workshop data.
@@ -82,7 +82,7 @@ function leakScanRoutes(): array
  * product also hold a photo, under
  * a random address that does NOT carry the marker (like a real upload): the scan looks for the address itself.
  *
- * @return array{user: User, material: Material, outOfStock: Material, product: Product, unproducible: Product, sale: Sale, order: Order, photos: list<string>, batch: ProductionBatch}
+ * @return array{user: User, material: Material, outOfStock: Material, product: Product, unproducible: Product, sale: Sale, order: Order, line: OrderLine, photos: list<string>, batch: ProductionBatch}
  */
 function leakScanWorkshop(string $marker): array
 {
@@ -104,12 +104,12 @@ function leakScanWorkshop(string $marker): array
         StockMovement::factory()->restock('100.0000', '100.0000', '6.0000', "{$marker}-PO-1")->create(['material_id' => $material->id, 'user_id' => $user->id]);
         $sale = Sale::factory()->create(['product_id' => $product->id, 'note' => "{$marker} walk-in"]);
         $order = Order::factory()->create(['client' => "{$marker} Boutique", 'note' => "{$marker} deliver in two boxes"]);
-        OrderLine::factory()->create(['order_id' => $order->id, 'product_id' => $product->id, 'quantity' => 12]);
+        $line = OrderLine::factory()->create(['order_id' => $order->id, 'product_id' => $product->id, 'quantity' => 12]);
         // INV-5: a batch of the product in production, in a phase named after the marker.
         $phase = ProductionPhase::factory()->create(['name' => "{$marker} Sewing"]);
         $batch = ProductionBatch::factory()->create(['product_id' => $product->id, 'phase_id' => $phase->id]);
 
-        return compact('user', 'material', 'outOfStock', 'product', 'unproducible', 'sale', 'order', 'photos', 'batch');
+        return compact('user', 'material', 'outOfStock', 'product', 'unproducible', 'sale', 'order', 'line', 'photos', 'batch');
     });
 }
 
@@ -137,7 +137,8 @@ it('shows no record of the other workshop on any signed-in page', function (stri
     $workshops = ['ZZ-ALPHA' => leakScanWorkshop('ZZ-ALPHA'), 'ZZ-BRAVO' => leakScanWorkshop('ZZ-BRAVO')];
     [$own, $other] = [$workshops[$mine], $workshops[$theirs]];
 
-    $parameters = ['material' => $own['material']->id, 'product' => $own['product']->id, 'order' => $own['order']->id, 'client' => $own['order']->client_id, 'batch' => $own['batch']->id,
+    $parameters = ['material' => $own['material']->id, 'product' => $own['product']->id, 'order' => $own['order']->id, 'client' => $own['order']->client_id,
+        'batch' => $own['batch']->id, 'line' => $own['line']->id,
         // INV-15: the own batch's ticket code (its QR link).
         'code' => $own['batch']->fresh()->ticket_code];
     // INV-4: the order's client is "<marker> Boutique", made by the order factory.

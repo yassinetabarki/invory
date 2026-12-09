@@ -547,6 +547,7 @@ function trackerRow([label, toDeliver, delivered, cancelled, onShelf]: [
         total: toDeliver + delivered + cancelled,
         on_shelf: onShelf,
         can_deliver: Math.min(toDeliver, onShelf),
+        short: Math.max(0, toDeliver - onShelf),
     };
 }
 
@@ -569,12 +570,15 @@ export function trackerLine(
     status_label: string,
 ): TrackerLine {
     const sizes = rows.map(trackerRow);
+    const shortTotal = sizes.reduce((total, row) => total + row.short, 0);
 
     return {
         id,
         product,
         one_size: false,
         ...sumOf(sizes),
+        short_total: shortTotal,
+        can_start: !product.deleted && shortTotal > 0,
         status,
         status_label,
         colours: [{ colour: indigo, ...sumOf(sizes), rows: sizes }],

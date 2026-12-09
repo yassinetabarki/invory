@@ -96,6 +96,8 @@ describe('<OrderProductCard> (INV-14, AC-2)', () => {
             delivered: 0,
             cancelled: 0,
             total: 12,
+            short_total: 8,
+            can_start: true,
             status: 'not_started',
             status_label: 'Not started',
             colours: [
@@ -119,6 +121,7 @@ describe('<OrderProductCard> (INV-14, AC-2)', () => {
                             total: 12,
                             on_shelf: 4,
                             can_deliver: 4,
+                            short: 8,
                         },
                     ],
                 },

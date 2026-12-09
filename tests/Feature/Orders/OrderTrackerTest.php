@@ -210,3 +210,78 @@ it('lowers the shelf so an older restock may no longer be undone (INV-3\'s sente
     actingAs($this->user)->post(route('restocks.undo', $restock))
         ->assertSessionHasErrors('undo');
 });
+
+it('works out the card\'s shortfall: rows 8 / 15 / 12 / 4, short_total 39 and can_start, the other figures unchanged (AC-1)', function () {
+    // The card's line is not delivered yet: Indigo S 10 · M 20 · L 15 · XL 5, the shelf S 2 · M 5 · L 3 · XL 1.
+    $this->jacket->forceFill(['delivered' => 0])->save();
+    OrderLineSize::query()->where('order_line_id', $this->jacket->id)->update(['delivered' => 0]);
+    setFinishedStock(demoProduct('PRD-JKT-001'), ['Indigo' => [0, 2, 5, 3, 1, 0, 0]]);
+
+    $tracker = loadedPageProp(actingAs($this->user)->get(route('orders.show', $this->order)), 'tracker');
+    $line = $tracker['lines'][0];
+
+    expect(array_map(fn (array $row): array => [$row['size']['label'], $row['short']], $line['colours'][0]['rows']))
+        ->toBe([['S', 8], ['M', 15], ['L', 12], ['XL', 4]])
+        ->and($line['short_total'])->toBe(39)
+        ->and($line['can_start'])->toBeTrue()
+        // The tracker's counts, status and Mark delivered's figure are unchanged.
+        ->and($line)->toMatchArray(['to_deliver' => 50, 'delivered' => 0, 'cancelled' => 0, 'total' => 50, 'status' => 'not_started', 'one_size' => false])
+        ->and(array_map(fn (array $row): int => $row['can_deliver'], $line['colours'][0]['rows']))->toBe([2, 5, 3, 1]);
+});
+
+it('reads the shortfall of every kind of line and hides the start control when it cannot start (AC-1)', function (Closure $arrange, int $shortTotal, bool $canStart, bool $oneSize) {
+    [$order, $sku] = $arrange($this);
+
+    $tracker = loadedPageProp(actingAs($this->user)->get(route('orders.show', $order)), 'tracker');
+    $line = collect($tracker['lines'])->first(fn (array $line): bool => $line['product']['sku'] === $sku);
+
+    expect($line)->not->toBeNull()
+        ->and($line['short_total'])->toBe($shortTotal)
+        ->and($line['can_start'])->toBe($canStart)
+        ->and($line['one_size'])->toBe($oneSize);
+})->with([
+    'every row covered by the shelf' => [
+        function (object $test): array {
+            setFinishedStock(demoProduct('PRD-JKT-001'), ['Indigo' => [0, 10, 20, 15, 0, 0, 0]]);
+
+            return [$test->order, 'PRD-JKT-001'];
+        }, 0, false, false,
+    ],
+    'fully delivered, nothing to deliver' => [
+        fn (): array => [bookSizedOrder(stages: ['S' => [10, 0], 'M' => [20, 0], 'L' => [15, 0], 'XL' => [5, 0]]), 'PRD-JKT-001'],
+        0, false, false,
+    ],
+    'fully cancelled' => [
+        fn (): array => [bookSizedOrder(stages: ['S' => [0, 10], 'M' => [0, 20], 'L' => [0, 15], 'XL' => [0, 5]]), 'PRD-JKT-001'],
+        0, false, false,
+    ],
+    'a line recorded before sizes' => [
+        fn (): array => [bookOrder([], [[demoProduct('PRD-JKT-001'), 50]]), 'PRD-JKT-001'],
+        50, false, true,
+    ],
+    'a deleted product' => [
+        function (object $test): array {
+            demoProduct('PRD-JKT-001')->delete();
+
+            return [$test->order, 'PRD-JKT-001'];
+        }, 40, false, false,
+    ],
+    'a One size line, short' => [
+        function (): array {
+            $tote = demoProduct('PRD-TOT-004');
+            setFinishedStock($tote, []);
+
+            return [bookOrder([], [[$tote, 12]]), 'PRD-TOT-004'];
+        }, 12, true, true,
+    ],
+    'a product with no composition, short' => [
+        function (): array {
+            $product = Product::factory()->withSizes(['S'])->create(['sku' => 'PRD-NEW-900', 'name' => 'Plain Tote', 'category' => 'apparel']);
+            $product->colours()->attach(demoColour('WHT')->id, ['workshop_id' => $product->workshop_id]);
+            $order = Order::factory()->create(['client' => 'Boutique Lina', 'ordered_on' => '2026-10-15']);
+            OrderLine::factory()->sized(['S' => 3])->create(['order_id' => $order->id, 'product_id' => $product->id, 'position' => 0]);
+
+            return [$order, 'PRD-NEW-900'];
+        }, 3, true, false,
+    ],
+]);

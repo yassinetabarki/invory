@@ -13,6 +13,7 @@ use App\Http\Controllers\MaterialStockTotalController;
 use App\Http\Controllers\OrderCancellationController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\OrderDeliveryController;
+use App\Http\Controllers\OrderProductionController;
 use App\Http\Controllers\OrderProductSearchController;
 use App\Http\Controllers\OrderStatusController;
 use App\Http\Controllers\ProductBarcodeController;
@@ -202,6 +203,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->where(['order' => '[0-9]{1,18}', 'line' => '[0-9]{1,18}'])
         ->scopeBindings()
         ->name('orders.lines.cancellations.store');
+
+    // The Start batch window opened from an order line (INV-42-g, AC-2): the fill, JSON, read-only; the product is the line's own.
+    Route::get('orders/{order}/lines/{line}/production', [OrderProductionController::class, 'show'])
+        ->where(['order' => '[0-9]{1,18}', 'line' => '[0-9]{1,18}'])
+        ->scopeBindings()
+        ->name('orders.lines.production.show');
 
     // {sale} is route-model bound; the digit constraint keeps a malformed id a 404 (a bigint query error on PostgreSQL otherwise).
     Route::resource('sales', SaleController::class)->only(['index', 'store', 'update', 'destroy'])

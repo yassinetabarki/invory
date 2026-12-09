@@ -12,14 +12,19 @@ use App\Services\Products\FinishedStock;
 
 /**
  * The Order tracker of the order page (INV-14, AC-1 and AC-2; ADR-0026): the order's counts and status, and per line its rows by colour
- * (list order) then size, each with To deliver, Delivered, Cancelled, Total and the shelf now, plus what each window may move. Every
- * figure is added up here, never on the page. The shelf of every product of the order is read in one query (`FinishedStock::ofMany`).
+ * (list order) then size, each with To deliver, Delivered, Cancelled, Total, the shelf now and what it is short of, plus the line's
+ * short_total and can_start (INV-42) and what each window may move. Every figure is added up here, never on the page. The shelf of every
+ * product of the order is read in one query (`FinishedStock::ofMany`).
  *
  * The order must be loaded by `OrderBook::load()` (its lines with their product, sizing count and rows with their colour and size).
  */
 final readonly class OrderTracker
 {
-    public function __construct(private FinishedStock $finishedStock, private OrderLineSizing $sizing) {}
+    public function __construct(
+        private FinishedStock $finishedStock,
+        private OrderLineSizing $sizing,
+        private OrderShortfall $shortfall,
+    ) {}
 
     /**
      * @return array<string, mixed> the `OrderTracker` shape of resources/js/types/domain.ts
@@ -58,6 +63,7 @@ final readonly class OrderTracker
         }
 
         $progress = $line->progress();
+        $short = $this->shortfall->line($line, $shelf);
 
         return [
             'id' => $line->id,
@@ -67,6 +73,8 @@ final readonly class OrderTracker
             ],
             'one_size' => $oneField,
             ...self::counts($line->to_deliver, $line->delivered, $line->cancelled),
+            'short_total' => $short['short_total'],
+            'can_start' => $short['can_start'],
             'status' => $progress->value,
             'status_label' => $progress->label(),
             'colours' => array_values(array_map(static function (array $colour): array {
@@ -96,6 +104,7 @@ final readonly class OrderTracker
             ...self::counts($row->to_deliver, $row->delivered, $row->cancelled),
             'on_shelf' => $onShelf,
             'can_deliver' => min($row->to_deliver, $onShelf),
+            'short' => $this->shortfall->row($row->to_deliver, $onShelf),
         ];
     }
 

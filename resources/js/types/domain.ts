@@ -685,6 +685,7 @@ export type TrackerRow = TrackerCounts & {
     size: Size;
     on_shelf: number;
     can_deliver: number;
+    short: number; // INV-42: max(0, to_deliver - on_shelf), what production is short of for this colour and size
 };
 export type TrackerColour = TrackerCounts & {
     colour: Colour;
@@ -694,6 +695,8 @@ export type TrackerLine = TrackerCounts & {
     id: number;
     product: OrderProduct;
     one_size: boolean; // colour rows only
+    short_total: number; // INV-42: the sum of its rows' short, the caption's number ("The shelf is short by 39 units.")
+    can_start: boolean; // INV-42: by size or One size, product not deleted and short_total > 0; the split control shows only when true
     status: OrderProgress;
     status_label: string;
     colours: TrackerColour[]; // in list order
@@ -1062,6 +1065,12 @@ export type ProductionPhaseFormData = { name: string };
 export type StartBatchLine = RestockLine & {
     can_produce: number | null; // null when the product has no composition; the guaranteed figure of a product that varies by colour and size
     bottleneck: string | null; // the material that stops it
+};
+/** `GET orders.lines.production.show` (INV-42-g): the Start batch window opened from an order line, its grid pre-filled with the shortfall. */
+export type OrderBatchFill = StartBatchLine & {
+    fill: Record<number, Record<number, string>>; // colour id → size id → the line's shortfall ('' at 0 or without a line row), the grid's typed values
+    total: number; // the line's short_total: the caption's number (39 in the card)
+    startable: boolean; // false → "Nothing to start" (covered, nothing to deliver, before sizes or a deleted product)
 };
 /** `GET progress.products.materials` (`?units[colourId][sizeId]=n`, only the fields above 0): "Materials for 16 units" (Material · Taken · In stock · After). */
 export type StartBatchPreview = {
