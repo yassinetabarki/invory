@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\ProductionBatchStatus;
+use App\Enums\ProductionItemKind;
 use App\Models\Product;
 use App\Models\ProductionBatch;
 use App\Models\ProductionCounter;
@@ -43,10 +44,18 @@ it('keeps a batch in its workshop, numbered once, with 1 to 1,000,000 units', fu
     expect(fn () => DB::transaction(fn () => $write($insert, $batch, $theirs)))
         ->toThrow(QueryException::class, DB::getDriverName() === 'pgsql' ? $postgres : $sqlite);
 })->with([
-    'a second batch with the same number' => [
+    'a second batch with the same number (INV-42-a)' => [
         fn (Closure $insert, ProductionBatch $batch) => $insert(['number' => $batch->number]),
-        'production_batches_workshop_id_number_unique',
-        'production_batches.workshop_id, production_batches.number',
+        'production_batches_workshop_id_kind_number_unique',
+        'production_batches.workshop_id, production_batches.kind, production_batches.number',
+    ],
+    'a second piece with the same number (INV-42-a)' => [
+        fn (Closure $insert, ProductionBatch $batch) => [
+            $insert(['number' => $batch->number, 'kind' => 'piece', 'ticket_code' => null]),
+            $insert(['number' => $batch->number, 'kind' => 'piece', 'ticket_code' => null]),
+        ],
+        'production_batches_workshop_id_kind_number_unique',
+        'production_batches.workshop_id, production_batches.kind, production_batches.number',
     ],
     'a batch of another workshop\'s product' => [
         fn (Closure $insert, ProductionBatch $batch, array $theirs) => $insert(['product_id' => $theirs['product']->id]),
@@ -83,12 +92,28 @@ it('keeps a batch in its workshop, numbered once, with 1 to 1,000,000 units', fu
         'production_batches_ticket_code_unique',
         'production_batches.ticket_code',
     ],
-    'a batch without a ticket code (INV-15-a)' => [
+    'a batch without a ticket code (INV-15-a, INV-42-a)' => [
         fn (Closure $insert) => $insert(['ticket_code' => null]),
-        'ticket_code',
+        'production_batches_ticket_code_check',
+        null,
+    ],
+    'a piece with a ticket code (INV-42-a)' => [
+        fn (Closure $insert) => $insert(['kind' => 'piece']),
+        'production_batches_ticket_code_check',
         null,
     ],
 ]);
+
+it('lets a piece and a batch hold the same number, one P series beside the B series (INV-42-a)', function () {
+    $batch = ProductionBatch::factory()->create(['number' => 7]);
+    $piece = ProductionBatch::factory()->piece()->create(['number' => 7]);
+
+    expect($batch->kind)->toBe(ProductionItemKind::Batch)
+        ->and($batch->label)->toBe('B-0007')
+        ->and($piece->kind)->toBe(ProductionItemKind::Piece)
+        ->and($piece->label)->toBe('P-0007')
+        ->and($batch->workshop_id)->toBe($piece->workshop_id);
+});
 
 it('keeps a phase name once per workshop ignoring capitals, at positions 1 to 6', function (array $row, string $postgres, ?string $sqlite) {
     if ($sqlite === null && DB::getDriverName() !== 'pgsql') {

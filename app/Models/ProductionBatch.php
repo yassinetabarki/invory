@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Actions\Production\MoveBatch;
 use App\Enums\ProductionBatchStatus;
+use App\Enums\ProductionItemKind;
 use App\Models\Concerns\BelongsToWorkshop;
 use Carbon\CarbonInterface;
 use Database\Factories\ProductionBatchFactory;
@@ -20,15 +21,17 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 
 /**
- * A production batch (INV-5, ADR-0023): units of one product in one colour and one size, made together for the shelf, numbered per
- * workshop ("B-0147"). While in production it is In cutting (`phase_id` null) or in one of the workshop's phases, since `phase_since`.
- * Put in stock (all its units) or Undo batch ends it; it is never deleted.
+ * A production record (INV-5, ADR-0023, INV-42, ADR-0034): a batch of units of one product in one colour and one size, made together for the
+ * shelf, numbered per workshop ("B-0147"); or a piece: one unit followed on its own from an order card ("P-0007"). While in production it is
+ * In cutting (`phase_id` null) or in one of the workshop's phases, since `phase_since`. Put in stock (all its units) or Undo batch ends it;
+ * it is never deleted.
  *
  * @property int $id
  * @property int $workshop_id Never mass-assignable.
- * @property int $number At least 1, once per workshop, never reused. Shown as {@see self::$label}.
- * @property string $ticket_code 32 random letters and digits in its work ticket's QR code (INV-15, ADR-0024). Made on create, never
- *                               mass-assignable, never sent to a page.
+ * @property int $number At least 1, once per workshop and kind, never reused. Shown as {@see self::$label}.
+ * @property ProductionItemKind $kind What the record is: a batch, or a piece. Never mass-assignable (force-filled); a null counts as a batch.
+ * @property string|null $ticket_code 32 random letters and digits in its work ticket's QR code (INV-15, ADR-0024). Made on create for a
+ *                                    batch only, never mass-assignable, never sent to a page; a piece has none.
  * @property int $product_id
  * @property int $colour_id
  * @property int $size_id
@@ -49,7 +52,7 @@ use Illuminate\Support\Str;
  * @property CarbonInterface|null $finished_at
  * @property CarbonInterface|null $undone_at
  * @property int|null $undone_by
- * @property-read string $label "B-0147": the number with at least four digits.
+ * @property-read string $label "B-0147": a batch's number with at least four digits; "P-0007" for a piece.
  * @property CarbonInterface $created_at
  * @property CarbonInterface $updated_at
  */
@@ -68,16 +71,29 @@ class ProductionBatch extends Model
     protected $hidden = ['ticket_code'];
 
     /**
-     * Every batch gets its own ticket code when it is made: by Start batch, by a split and by the factories. A split is a replicate of
-     * its parent, so {@see MoveBatch} leaves the parent's code out of it.
+     * A new record is a batch until a writer force-fills a piece (INV-42, ADR-0034): the database has the same default, and Eloquent doesn't
+     * read it back after an insert.
      *
-     * Every batch also has a start (INV-31): one that isn't given its start (Start batch, the factories) is its own. A split is a replicate
-     * of its parent and so already carries the parent's. The batch's own id exists only after the insert, so the start is written right
+     * @var array<string, mixed>
+     */
+    protected $attributes = ['kind' => 'batch'];
+
+    /**
+     * Every batch gets its own ticket code when it is made: by Start batch, by a split and by the factories. A split is a replicate of
+     * its parent, so {@see MoveBatch} leaves the parent's code out of it. A piece has no work ticket (INV-42, ADR-0034).
+     *
+     * Every record also has a start (INV-31): one that isn't given its start (Start batch, the factories) is its own. A split is a replicate
+     * of its parent and so already carries the parent's. The record's own id exists only after the insert, so the start is written right
      * after it (inside the writer's transaction) without saving the model again.
      */
     protected static function booted(): void
     {
         static::creating(static function (ProductionBatch $batch): void {
+            // A piece has no ticket; its kind is force-filled before this hook (a null kind counts as a batch).
+            if ($batch->isPiece()) {
+                return;
+            }
+
             // Read raw: before the first save the code may not be set yet.
             if (! filled($batch->getAttribute('ticket_code'))) {
                 $batch->ticket_code = self::newTicketCode();
@@ -99,16 +115,23 @@ class ProductionBatch extends Model
         return Str::random(self::TICKET_CODE_LENGTH);
     }
 
-    /** "B-0147": the number padded to four digits; B-10000 and on keep all of theirs. */
+    /** "B-0147": a batch's number padded to four digits; B-10000 and on keep all of theirs. */
     public static function labelOf(int $number): string
     {
         return 'B-'.str_pad((string) $number, 4, '0', STR_PAD_LEFT);
+    }
+
+    /** "P-0007": a piece's number, padded like a batch's (INV-42, ADR-0034). */
+    public static function pieceLabelOf(int $number): string
+    {
+        return 'P-'.str_pad((string) $number, 4, '0', STR_PAD_LEFT);
     }
 
     /** @return array<string, string> */
     protected function casts(): array
     {
         return [
+            'kind' => ProductionItemKind::class,
             'number' => 'integer',
             'units' => 'integer',
             'status' => ProductionBatchStatus::class,
@@ -122,7 +145,16 @@ class ProductionBatch extends Model
     /** @return Attribute<string, never> */
     protected function label(): Attribute
     {
-        return Attribute::get(fn (): string => self::labelOf($this->number));
+        return Attribute::get(fn (): string => $this->isPiece() ? self::pieceLabelOf($this->number) : self::labelOf($this->number));
+    }
+
+    /**
+     * A piece is one unit followed on its own; a batch is made for the shelf (INV-42, ADR-0034). Read raw: a query that selects a column
+     * list without `kind` (the scan lookup, the tiles) reads a batch, and the strict mode would refuse the cast's missing attribute.
+     */
+    public function isPiece(): bool
+    {
+        return ($this->attributes['kind'] ?? null) === ProductionItemKind::Piece->value;
     }
 
     public function isInProduction(): bool
