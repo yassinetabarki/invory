@@ -5,6 +5,7 @@ use App\Enums\ProductionBatchMoveKind;
 use App\Enums\ProductionBatchStatus;
 use App\Models\Material;
 use App\Models\ProductionBatch;
+use App\Models\ProductionPhase;
 use App\Models\ProductRestock;
 use App\Models\Workshop;
 use App\Services\Workshops\CurrentWorkshop;
@@ -33,6 +34,20 @@ beforeEach(function () {
 function putInStock(object $test, ProductionBatch $batch, mixed $from, int|string $units)
 {
     return actingAs($test->user)->post(route('progress.batches.stock', $batch), ['from_phase' => $from, 'units' => $units]);
+}
+
+/** A piece of the Denim Jacket in Indigo M, one unit, P-0007, in `$phase` (null: In cutting): INV-42, ADR-0034. */
+function stockTestPiece(object $test, ?ProductionPhase $phase): ProductionBatch
+{
+    return ProductionBatch::factory()->piece()->create([
+        'number' => 7,
+        'product_id' => $test->jacket->id,
+        'colour_id' => demoColour('IND')->id,
+        'size_id' => sizeId('M', $test->jacket),
+        'phase_id' => $phase?->id,
+        'phase_since' => '2026-10-29',
+        'started_on' => '2026-10-26',
+    ]);
 }
 
 it('puts a whole batch in stock as a restock "From production"; it leaves Progress and the materials stay (AC-6)', function () {
@@ -150,4 +165,66 @@ it('answers 404 for another workshop\'s batch', function () {
     $theirs = CurrentWorkshop::run(Workshop::factory()->create(), fn () => ProductionBatch::factory()->create());
 
     actingAs($this->user)->post(route('progress.batches.stock', $theirs->id), ['from_phase' => 'cutting', 'units' => 1])->assertNotFound();
+});
+
+/*
+| INV-42-c, AC-4 and AC-5: a piece puts its one unit in stock the same way, and its restock reads P-0007. The batch's words above stay.
+*/
+
+it('puts a piece in stock: Indigo M goes from 5 to 6, the restock names P-0007 (AC-5)', function () {
+    setShelf($this->jacket, ['Indigo' => ['M' => 5]]);
+    $piece = stockTestPiece($this, $this->finishing);
+    $materials = Material::query()->orderBy('id')->pluck('quantity_on_hand')->all();
+
+    $response = putInStock($this, $piece, $this->finishing->id, 1)->assertSessionHasNoErrors();
+
+    $restock = ProductRestock::query()->sole();
+    $response->assertInertiaFlash('toast', [
+        'type' => 'success',
+        'message' => 'P-0007 put in stock.',
+        'action' => ['label' => 'See the restock', 'href' => route('restocks.index', ['restock' => $restock->id], false)],
+    ]);
+
+    expect(shelfByColour($this->jacket)['Indigo']['M'])->toBe(6)
+        ->and([$restock->restocked_on->toDateString(), $restock->reference, $restock->note, $restock->units, $restock->user_id])
+        ->toBe(['2026-10-30', 'P-0007', 'From production', 1, $this->user->id])
+        ->and($restock->lines()->count())->toBe(1)
+        ->and(Material::query()->orderBy('id')->pluck('quantity_on_hand')->all())->toBe($materials);
+
+    $piece->refresh();
+    $move = $piece->moves()->sole();
+
+    expect([$piece->status, $piece->phase_id, $piece->product_restock_id, $piece->units])->toBe([ProductionBatchStatus::InStock, null, $restock->id, 1])
+        ->and($piece->finished_at)->not->toBeNull()
+        ->and($move->only(['kind', 'from_label', 'to_label']))
+        ->toBe(['kind' => ProductionBatchMoveKind::Stock, 'from_label' => 'Finishing', 'to_label' => 'Put in stock'])
+        ->and($restock->production_batch_move_id)->toBe($move->id);
+});
+
+it('refuses a piece of a deleted product with the piece\'s sentence, and writes nothing (AC-4)', function () {
+    $piece = stockTestPiece($this, $this->finishing);
+    $this->jacket->delete();
+    $shelf = shelfByColour($this->jacket);
+
+    putInStock($this, $piece, $this->finishing->id, 1)->assertSessionHasErrors([
+        'units' => "Denim Jacket was deleted, so it can't be put in stock. Move the piece back to In cutting and undo it to return its materials.",
+    ]);
+
+    expect(ProductRestock::query()->count())->toBe(0)
+        ->and($piece->fresh()->status)->toBe(ProductionBatchStatus::InProduction)
+        ->and(shelfByColour($this->jacket))->toBe($shelf);
+});
+
+it('leaves the piece in stock and takes the unit off the shelf when its restock is undone (AC-4)', function () {
+    setShelf($this->jacket, ['Indigo' => ['M' => 5]]);
+    $piece = stockTestPiece($this, $this->finishing);
+
+    putInStock($this, $piece, $this->finishing->id, 1)->assertSessionHasNoErrors();
+    expect(shelfByColour($this->jacket)['Indigo']['M'])->toBe(6);
+
+    actingAs($this->user)->post(route('restocks.undo', ProductRestock::query()->sole()))->assertSessionHasNoErrors();
+
+    expect(shelfByColour($this->jacket)['Indigo']['M'])->toBe(5)
+        ->and($piece->fresh()->status)->toBe(ProductionBatchStatus::InStock)
+        ->and(ProductionBatch::query()->inProduction()->whereKey($piece->id)->exists())->toBeFalse();
 });

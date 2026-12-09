@@ -26,7 +26,8 @@ use Illuminate\Validation\ValidationException;
  * {@see RecordRestock} (today, Reference = the batch number, Note "From production"), so the shelf, Restocks, Undo restock and the
  * 1,000,000 limit have one writer. The restock names the `Stock` move it writes (INV-40-a). All its units: the batch leaves Progress.
  * Part of them: it keeps the rest, its number and its phase. Lock order: the production lock, the batch, then the product (inside
- * RecordRestock). Materials never change.
+ * RecordRestock). Materials never change. A piece (INV-42, ADR-0034) puts its one unit in the same way: Reference is its P number and its
+ * toast names it alone ("P-0007 put in stock.").
  */
 final readonly class PutBatchInStock
 {
@@ -63,7 +64,9 @@ final readonly class PutBatchInStock
             $product = $locked->product;
 
             if ($product->trashed()) {
-                throw ValidationException::withMessages(['units' => ProductionMessages::stockDeleted($product->name)]);
+                throw ValidationException::withMessages(['units' => $locked->isPiece()
+                    ? ProductionMessages::pieceStockDeleted($product->name)
+                    : ProductionMessages::stockDeleted($product->name)]);
             }
 
             // The product's whole grid, 0 everywhere but the batch's colour and size: what RecordRestock expects.
@@ -120,7 +123,9 @@ final readonly class PutBatchInStock
             // restock keeps the column null. Same transaction, after the move is saved.
             $restock->forceFill(['production_batch_move_id' => $entry->id])->save();
 
-            return ['message' => ProductionMessages::putInStock($units, $this->names->what($locked)), 'restock' => $restock];
+            return ['message' => $locked->isPiece()
+                ? ProductionMessages::piecePutInStock($locked->label)
+                : ProductionMessages::putInStock($units, $this->names->what($locked)), 'restock' => $restock];
         });
     }
 }

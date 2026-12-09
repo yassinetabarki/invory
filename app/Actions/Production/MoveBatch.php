@@ -30,7 +30,8 @@ use Illuminate\Validation\ValidationException;
  * materials or the shelf; forward from the last phase is Put in stock ({@see PutBatchInStock}), not a move. Coded units follow (INV-17-c): the
  * lowest numbers move first, a batch that joins hands on all of them; the production lock above guards the unit rows. The history entry
  * sits on the batch that holds the units afterwards and remembers what happened to it (INV-34): `moved` only when the whole batch changed
- * step, which is what the scan's "just moved" rule reads.
+ * step, which is what the scan's "just moved" rule reads. A piece (INV-42, ADR-0034) always moves whole, never joins or splits, and its toast
+ * names it by its P number ("P-0007 moved to Finishing.").
  */
 final readonly class MoveBatch
 {
@@ -118,14 +119,16 @@ final readonly class MoveBatch
             ]);
             $entry->forceFill(['workshop_id' => $moved->workshop_id, 'user_id' => $actor->id, 'production_unit_id' => $unit?->id])->save();
 
-            $what = $this->names->what($locked);
             $toName = (string) $path->name($to);
 
-            $message = match ($outcome) {
-                'joined' => ProductionMessages::movedAndJoined($units, $what, $toName, $moved->label),
-                'split' => ProductionMessages::moved($units, $what, $toName).' '.ProductionMessages::split($locked->label, $moved->label),
-                default => ProductionMessages::moved($units, $what, $toName),
-            };
+            // A piece is one unit followed on its own (INV-42, ADR-0034): it never joins or splits, and its toast names it by its P number.
+            $message = $locked->isPiece()
+                ? ProductionMessages::pieceMoved($locked->label, $toName)
+                : match ($outcome) {
+                    'joined' => ProductionMessages::movedAndJoined($units, $this->names->what($locked), $toName, $moved->label),
+                    'split' => ProductionMessages::moved($units, $this->names->what($locked), $toName).' '.ProductionMessages::split($locked->label, $moved->label),
+                    default => ProductionMessages::moved($units, $this->names->what($locked), $toName),
+                };
 
             return ['message' => $message, 'batch' => $moved, 'outcome' => $outcome];
         });

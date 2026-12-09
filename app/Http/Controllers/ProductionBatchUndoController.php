@@ -36,7 +36,10 @@ final class ProductionBatchUndoController extends Controller
         $user = $request->user();
         $undone = $undo->handle($batch, $user instanceof User ? $user : abort(401));
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => ProductionMessages::undone($undone->label)]);
+        // A piece's undo toast names its P number alone (INV-42, ADR-0034); a batch keeps "Batch B-0150 undone. …".
+        Inertia::flash('toast', ['type' => 'success', 'message' => $undone->isPiece()
+            ? ProductionMessages::pieceUndone($undone->label)
+            : ProductionMessages::undone($undone->label)]);
 
         return back();
     }

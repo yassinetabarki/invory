@@ -1,11 +1,14 @@
 <?php
 
+use App\Actions\Production\StartPiece;
 use App\Enums\ProductionBatchMoveKind;
 use App\Enums\ProductionBatchStatus;
 use App\Enums\StockMovementType;
 use App\Models\Material;
+use App\Models\OrderLineSize;
 use App\Models\Product;
 use App\Models\ProductionBatch;
+use App\Models\ProductionCounter;
 use App\Models\ProductionCut;
 use App\Models\ProductionCutMaterial;
 use App\Models\ProductionPhase;
@@ -46,6 +49,26 @@ function startJackets(object $test, array $bySize): array
 function undoJacketMaterials(): array
 {
     return Material::query()->whereIn('sku', ['MAT-DEN-012', 'MAT-BTN-017', 'MAT-THR-PES', 'MAT-LBL-WOV'])->orderBy('sku')->pluck('quantity_on_hand', 'sku')->all();
+}
+
+/**
+ * A real piece P-0007 of Boutique Lina's Indigo M line (20 to deliver, 5 on the shelf), started through StartPiece: its cut remembers one
+ * unit's amounts, so Undo gives those back (INV-42, ADR-0034).
+ */
+function startUndoPiece(object $test): ProductionBatch
+{
+    ProductionCounter::query()->insert([
+        'workshop_id' => $test->user->workshop_id, 'last_batch_number' => 0, 'last_piece_number' => 6,
+        'created_at' => now(), 'updated_at' => now(),
+    ]);
+
+    $line = bookSizedOrder(['M' => 20])->lines()->sole();
+    OrderLineSize::query()->where('order_line_id', $line->id)->update(['colour_id' => demoColour('IND')->id]);
+    setShelf($test->jacket, ['Indigo' => ['M' => 5]]);
+
+    actingAs($test->user);
+
+    return app(StartPiece::class)->handle($line, demoColour('IND')->id, sizeId('M', $test->jacket), $test->user)['piece'];
 }
 
 it('lists what comes back and gives it back: 4 jackets return 7.92 m, 32 pc, 504 m and 4 pc (AC-6)', function () {
@@ -226,4 +249,55 @@ it('answers 404 for another workshop\'s batch', function () {
 
     actingAs($this->user)->post(route('progress.batches.undo', $theirs->id))->assertNotFound();
     actingAs($this->user)->getJson(route('progress.batches.undo-preview', $theirs->id))->assertNotFound();
+});
+
+/*
+| INV-42-c, AC-4: a piece is undone like a batch, its own toast naming P-0007. The batch's words above stay.
+*/
+
+it('undoes a real piece: exactly its unit\'s materials back and its own toast (AC-4)', function () {
+    $before = undoJacketMaterials();
+    $piece = startUndoPiece($this);
+
+    expect($piece->label)->toBe('P-0007')
+        ->and(undoJacketMaterials())->toBe([
+            'MAT-BTN-017' => '892.0000', 'MAT-DEN-012' => '248.0200', 'MAT-LBL-WOV' => '399.0000', 'MAT-THR-PES' => '19874.0000',
+        ]);
+
+    $rows = actingAs($this->user)->getJson(route('progress.batches.undo-preview', $piece))->assertOk()->json('rows');
+    expect(array_map(fn (array $row): array => [$row['material']['name'], $row['quantity']], $rows))->toBe([
+        ['Denim 12oz Indigo', '1.9800'],
+        ['Metal shank button 17mm', '8.0000'],
+        ['Polyester thread', '126.0000'],
+        ['Woven brand label', '1.0000'],
+    ]);
+
+    actingAs($this->user)->post(route('progress.batches.undo', $piece))
+        ->assertSessionHasNoErrors()
+        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'P-0007 undone. Materials returned to stock.']);
+
+    $cut = ProductionCut::query()->sole();
+
+    expect(undoJacketMaterials())->toBe($before)
+        ->and($piece->fresh()->status)->toBe(ProductionBatchStatus::Undone)
+        ->and($cut->units_returned)->toBe(1)
+        ->and($cut->variants()->sole()->units_returned)->toBe(1)
+        ->and(StockMovement::query()->where('type', StockMovementType::CuttingReturn)->count())->toBe(4)
+        ->and(StockMovement::query()->where('type', StockMovementType::CuttingReturn)->orderBy('id')->pluck('quantity')->all())
+        ->toBe(['1.9800', '8.0000', '126.0000', '1.0000']);
+});
+
+it('refuses a piece that moved on, naming P-0007 (AC-4)', function () {
+    $piece = startUndoPiece($this);
+    $sewing = ProductionPhase::factory()->create(['name' => 'Sewing', 'position' => 1]);
+
+    actingAs($this->user)->post(route('progress.batches.moves.store', $piece), ['from_phase' => 'cutting', 'to_phase' => $sewing->id, 'units' => 1])
+        ->assertSessionHasNoErrors();
+    $stock = undoJacketMaterials();
+
+    actingAs($this->user)->post(route('progress.batches.undo', $piece))
+        ->assertSessionHasErrors(['undo' => "P-0007 has moved on since you opened this page, so it can't be undone. Move it back to In cutting first."]);
+
+    expect(undoJacketMaterials())->toBe($stock)
+        ->and(StockMovement::query()->where('type', StockMovementType::CuttingReturn)->count())->toBe(0);
 });

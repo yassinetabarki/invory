@@ -275,6 +275,12 @@ final readonly class ProductionMessages
         );
     }
 
+    /** A piece's move, by its own number: "P-0007 moved to Finishing." (INV-42, ADR-0034). */
+    public static function pieceMoved(string $number, string $to): string
+    {
+        return __(':number moved to :to.', ['number' => $number, 'to' => $to]);
+    }
+
     /** "2 units of Denim Jacket · Indigo M moved to Finishing and joined batch B-0153." (INV-31) */
     public static function movedAndJoined(int $units, string $what, string $to, string $batch): string
     {
@@ -318,6 +324,12 @@ final readonly class ProductionMessages
         return __(':product was deleted, so it can\'t be put in stock. Move the batch back to In cutting and undo it to return its materials.', ['product' => $product]);
     }
 
+    /** The piece's refusal (INV-42, ADR-0034): "Denim Jacket was deleted, so it can't be put in stock. Move the piece back to In cutting and undo it to return its materials." */
+    public static function pieceStockDeleted(string $product): string
+    {
+        return __(':product was deleted, so it can\'t be put in stock. Move the piece back to In cutting and undo it to return its materials.', ['product' => $product]);
+    }
+
     /** "4 units of Denim Jacket · Indigo M put in stock." */
     public static function putInStock(int $units, string $what): string
     {
@@ -326,6 +338,12 @@ final readonly class ProductionMessages
             $units,
             ['count' => self::count($units), 'what' => $what],
         );
+    }
+
+    /** A piece's Put in stock, by its own number: "P-0007 put in stock." (INV-42, ADR-0034; the controller adds See the restock). */
+    public static function piecePutInStock(string $number): string
+    {
+        return __(':number put in stock.', ['number' => $number]);
     }
 
     /** The print action of a batch's ticket (INV-15): "Print ticket B-0155". */
@@ -349,6 +367,12 @@ final readonly class ProductionMessages
     public static function undone(string $batch): string
     {
         return __('Batch :batch undone. Materials returned to stock.', ['batch' => $batch]);
+    }
+
+    /** A piece's undo toasts by its own number: "P-0007 undone. Materials returned to stock." (INV-42, ADR-0034). */
+    public static function pieceUndone(string $number): string
+    {
+        return __(':number undone. Materials returned to stock.', ['number' => $number]);
     }
 
     // Unit codes (INV-17, AC-1 and AC-3)

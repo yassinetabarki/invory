@@ -52,6 +52,20 @@ function untouchedByMoves(): array
     ];
 }
 
+/** A piece of the Denim Jacket in Indigo M, one unit, P-0007, in `$phase` (null: In cutting): INV-42, ADR-0034. */
+function moveTestPiece(object $test, ?ProductionPhase $phase): ProductionBatch
+{
+    return ProductionBatch::factory()->piece()->create([
+        'number' => 7,
+        'product_id' => $test->jacket->id,
+        'colour_id' => demoColour('IND')->id,
+        'size_id' => sizeId('M', $test->jacket),
+        'phase_id' => $phase?->id,
+        'phase_since' => '2026-10-28',
+        'started_on' => '2026-10-26',
+    ]);
+}
+
 it('moves a whole batch to the next phase, keeping its number, since today (AC-5)', function () {
     $before = untouchedByMoves();
     $shelf = shelfByColour($this->jacket);
@@ -190,4 +204,66 @@ it('answers 404 for another workshop\'s batch', function () {
 
     actingAs($this->user)->post(route('progress.batches.moves.store', $theirs->id), ['from_phase' => 'cutting', 'to_phase' => 'cutting', 'units' => 1])
         ->assertNotFound();
+});
+
+/*
+| INV-42-c, AC-4: a piece moves whole, its toast naming its P number. The batch's words above stay as they are.
+*/
+
+it('moves a piece whole through the phases, its toast naming its P number (AC-4)', function () {
+    $piece = moveTestPiece($this, null);
+    $before = untouchedByMoves();
+    $shelf = shelfByColour($this->jacket);
+
+    moveBatch($this, $piece, 'cutting', $this->sewing, 1)
+        ->assertSessionHasNoErrors()
+        ->assertInertiaFlash('toast.message', 'P-0007 moved to Sewing.');
+    moveBatch($this, $piece, $this->sewing, $this->finishing, 1)
+        ->assertSessionHasNoErrors()
+        ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'P-0007 moved to Finishing.']);
+
+    $piece->refresh();
+    expect([$piece->label, $piece->units, $piece->phase_id, $piece->phase_since->toDateString()])
+        ->toBe(['P-0007', 1, $this->finishing->id, '2026-10-30'])
+        ->and($piece->moves()->orderBy('id')->pluck('kind')->all())->toBe([ProductionBatchMoveKind::Forward, ProductionBatchMoveKind::Forward])
+        ->and($piece->moves()->orderBy('id')->pluck('outcome')->unique()->all())->toBe([ProductionBatchMoveOutcome::Moved])
+        ->and($piece->moves()->orderBy('id')->pluck('from_label')->all())->toBe(['In cutting', 'Sewing'])
+        ->and(ProductionBatch::query()->count())->toBe(8)
+        ->and(untouchedByMoves())->toBe($before)
+        ->and(shelfByColour($this->jacket))->toBe($shelf);
+});
+
+it('moves a piece back, naming In cutting in its toast (AC-4)', function () {
+    $piece = moveTestPiece($this, $this->sewing);
+
+    moveBatch($this, $piece, $this->sewing, 'cutting', 1)
+        ->assertSessionHasNoErrors()
+        ->assertInertiaFlash('toast.message', 'P-0007 moved to In cutting.');
+
+    $entry = $piece->fresh()->moves()->sole();
+    expect([$entry->kind, $entry->units, $entry->to_label])->toBe([ProductionBatchMoveKind::Back, 1, 'In cutting'])
+        ->and([$piece->fresh()->phase_id, $piece->fresh()->units])->toBe([null, 1]);
+});
+
+it('refuses a forged 2-unit move of a piece with the batch sentence, and moves nothing (AC-4)', function () {
+    $piece = moveTestPiece($this, $this->sewing);
+
+    moveBatch($this, $piece, $this->sewing, $this->finishing, 2)
+        ->assertSessionHasErrors(['units' => 'You can move at most 1 unit of this batch.']);
+
+    expect($piece->fresh()->only(['units', 'phase_id']))->toBe(['units' => 1, 'phase_id' => $this->sewing->id])
+        ->and($piece->fresh()->moves()->count())->toBe(0);
+});
+
+it('never joins a piece to a batch of another start (AC-4)', function () {
+    // B-0148 holds 4 Indigo M in Finishing, of its own start: the piece arrives beside it and stays itself.
+    $piece = moveTestPiece($this, $this->sewing);
+    $batch = $this->batches['B-0148'];
+
+    moveBatch($this, $piece, $this->sewing, $this->finishing, 1)->assertSessionHasNoErrors();
+
+    expect([$piece->fresh()->label, $piece->fresh()->units, $piece->fresh()->phase_id])->toBe(['P-0007', 1, $this->finishing->id])
+        ->and([$batch->fresh()->units, $batch->fresh()->phase_id])->toBe([4, $this->finishing->id])
+        ->and(ProductionBatch::query()->count())->toBe(8)
+        ->and(ProductionBatch::query()->where('split_from_id', $piece->id)->count())->toBe(0);
 });
