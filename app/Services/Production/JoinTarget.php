@@ -42,7 +42,8 @@ final readonly class JoinTarget
     /**
      * The join target of every step for many starts at once (one query), for the page's batches: the in-production batch of each start
      * in each step it has one, the lowest number first. Same predicate as {@see self::for()}, except that the batch moved is not left
-     * out: callers read only steps other than the batch's own, where it cannot be.
+     * out: callers read only steps other than the batch's own, where it cannot be. `kind` is read so a piece's label stays P-0007
+     * (INV-42, ADR-0034).
      *
      * @param  list<int>  $startIds
      * @return array<int, array<string|int, array{number: string, units: int}>> start id → step ref → the batch's label and units
@@ -59,7 +60,7 @@ final readonly class JoinTarget
             ->inProduction()
             ->whereIn('start_id', $startIds)
             ->orderBy('number')
-            ->get(['id', 'start_id', 'phase_id', 'number', 'units']);
+            ->get(['id', 'kind', 'start_id', 'phase_id', 'number', 'units']);
 
         foreach ($batches as $batch) {
             $steps[(int) $batch->start_id][ProductionPath::refOf($batch->phase_id)] ??= ['number' => $batch->label, 'units' => $batch->units];

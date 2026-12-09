@@ -5,6 +5,7 @@ use App\Models\Material;
 use App\Models\ProductionBatch;
 use App\Models\ProductionCounter;
 use App\Models\ProductionPhase;
+use App\Services\Production\JoinTarget;
 use App\Services\Workshops\CurrentWorkshop;
 use Carbon\CarbonImmutable;
 
@@ -136,6 +137,46 @@ it('joins the batch of the same start already in the step, or splits or moves as
         ['B-0147' => [10, 'finishing']],
     ],
 ]);
+
+it('does not join a piece of another start: a batch moves or splits beside it as before (AC-4)', function () {
+    $piece = ProductionBatch::factory()->piece()->create([
+        'number' => 7, 'product_id' => $this->jacket->id, 'colour_id' => demoColour('IND')->id,
+        'size_id' => array_key_first(sizeIds(['M' => 0])), 'phase_id' => $this->finishing->id, 'phase_since' => '2026-11-05',
+    ]);
+
+    // A piece's start is itself, and it is read as a piece where its start is mapped.
+    expect(JoinTarget::inSteps([(int) $piece->start_id]))
+        ->toBe([$piece->start_id => [$this->finishing->id => ['number' => 'P-0007', 'units' => 1]]]);
+
+    $count = ProductionBatch::query()->count();
+    joinMove($this, $this->batches['B-0147'], 'sewing', 'finishing', 3)->assertSessionHasNoErrors();
+
+    // Its own start has nothing in Finishing: it splits into B-0155, as before the pieces existed.
+    $split = ProductionBatch::query()->where('number', 155)->sole();
+
+    expect([$split->units, $split->phase_id])->toBe([3, $this->finishing->id])
+        ->and(ProductionBatch::query()->count())->toBe($count + 1)
+        ->and([$piece->fresh()->units, $piece->fresh()->phase_id, $piece->fresh()->label])->toBe([1, $this->finishing->id, 'P-0007'])
+        ->and($this->batches['B-0147']->fresh()->units)->toBe(7);
+});
+
+it('moves a piece whole and keeps P-0007, leaving a batch of another start unchanged (AC-4)', function () {
+    $piece = ProductionBatch::factory()->piece()->create([
+        'number' => 7, 'product_id' => $this->jacket->id, 'colour_id' => demoColour('IND')->id,
+        'size_id' => array_key_first(sizeIds(['M' => 0])), 'phase_id' => $this->sewing->id, 'phase_since' => '2026-11-05',
+    ]);
+
+    joinMove($this, $piece, 'sewing', 'finishing', 1)->assertSessionHasNoErrors();
+
+    $moved = $piece->fresh();
+    $batch = $this->batches['B-0153']->fresh();
+    $other = $this->batches['B-0149']->fresh();
+
+    expect([$moved->label, $moved->number, $moved->units, $moved->phase_id])->toBe(['P-0007', 7, 1, $this->finishing->id])
+        ->and([$batch->units, $batch->phase_id])->toBe([3, $this->finishing->id])
+        ->and([$other->units, $other->phase_id])->toBe([6, $this->sewing->id])
+        ->and(ProductionBatch::query()->where('split_from_id', $piece->id)->exists())->toBeFalse();
+});
 
 it('counts a joined batch once on Progress: All phases shows B-0149 and B-0153 as one start\'s 9 units in 2 batches (AC-1)', function () {
     joinMove($this, $this->batches['B-0149'], 'sewing', 'finishing', 2)->assertSessionHasNoErrors();

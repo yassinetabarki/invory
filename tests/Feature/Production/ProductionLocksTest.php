@@ -62,6 +62,28 @@ it('shows the shelf sentence when a colour has units on the shelf and in product
     ]);
 });
 
+it('refuses to take off a colour a piece is in production in, and a piece that left does not lock (AC-4)', function () {
+    $piece = ProductionBatch::factory()->piece()->create([
+        'product_id' => $this->jacket->id, 'colour_id' => demoColour('LWH')->id,
+        'size_id' => array_key_first(sizeIds(['L' => 0])),
+    ]);
+
+    saveJacket($this, ['Black', 'Indigo'])->assertSessionHasErrors([
+        'colours.removed.'.demoColour('LWH')->id => "Light wash has 1 unit in production, so it can't be removed from Denim Jacket.",
+    ]);
+
+    // A piece put in stock or undone is no longer in production: the colour comes off as before.
+    $piece->forceFill(['status' => ProductionBatchStatus::InStock, 'finished_at' => now()])->save();
+    ProductionBatch::factory()->piece()->create([
+        'product_id' => $this->jacket->id, 'colour_id' => demoColour('LWH')->id,
+        'size_id' => array_key_first(sizeIds(['XL' => 0])), 'status' => ProductionBatchStatus::Undone,
+    ]);
+
+    saveJacket($this, ['Black', 'Indigo'])->assertSessionHasNoErrors();
+
+    expect($this->jacket->colours()->pluck('colours.name')->all())->not->toContain('Light wash');
+});
+
 it('takes off a colour whose batches were all put in stock or undone', function () {
     lightWashInProduction($this, ['L' => 2], ProductionBatchStatus::InStock);
     lightWashInProduction($this, ['XL' => 1], ProductionBatchStatus::Undone);

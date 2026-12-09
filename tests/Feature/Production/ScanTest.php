@@ -74,6 +74,29 @@ it('finds B-0147 however its number is typed, and from its ticket link on any ho
     expect(scanLookup($this, $typed)->json('confirm.number'))->toBe('B-0147');
 })->with(['B-0147', 'b-0147', 'B147', '147', '0147', ' B-0147 ', 'b0147']);
 
+it('never finds a piece by its number: 0007 is the batch, P-0007 is not a number and it has no ticket (AC-3, AC-4)', function () {
+    // The piece is created first, so a lookup without the kind filter would find it before the batch of the same number.
+    $piece = ProductionBatch::factory()->piece()->create([
+        'number' => 7, 'product_id' => $this->jacket->id, 'colour_id' => demoColour('IND')->id,
+        'size_id' => array_key_first(sizeIds(['S' => 0])), 'units' => 1, 'phase_id' => $this->sewing->id,
+    ]);
+    $batch = ProductionBatch::factory()->create([
+        'number' => 7, 'product_id' => $this->jacket->id, 'colour_id' => demoColour('IND')->id,
+        'size_id' => array_key_first(sizeIds(['S' => 0])), 'units' => 3, 'phase_id' => $this->sewing->id,
+    ]);
+
+    $confirm = scanLookup($this, '0007')->json('confirm');
+
+    expect([$confirm['number'], $confirm['batch_id'], $confirm['units']])->toBe(['B-0007', $batch->id, 3])
+        // The unit-number lookup reads the same number: 0007 is the batch's start, never the piece's.
+        ->and(scanLookup($this, '0007-01')->json('refusal'))->toBe('B-0007 has no unit 1. Check the number on the label.')
+        // "P-0007" is neither a batch nor a unit number, and the piece has no ticket code to scan.
+        ->and(scanLookup($this, 'P-0007')->json('refusal'))->toBe('A batch number looks like B-0142 and a unit number like B-0142-03. Check what you typed.')
+        ->and(scanLookup($this, 'https://elsewhere.example/scan/t/'.str_repeat('x', ProductionBatch::TICKET_CODE_LENGTH))->json('refusal'))
+        ->toBe('This code isn\'t a ticket or a unit label of your workshop. Check the paper, or type its number.')
+        ->and($piece->fresh()->ticket_code)->toBeNull();
+});
+
 it('finds a batch from the link in its QR code, scanned from any host', function () {
     $code = $this->batches['B-0147']->fresh()->ticket_code;
 

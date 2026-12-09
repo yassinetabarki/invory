@@ -108,6 +108,21 @@ it('prints a label per coded unit in code order, batch by batch, with no price, 
     $this->get(route('progress.unit-labels', ['batches' => [$this->m->id]]))->assertRedirect(route('login'));
 });
 
+it('refuses a piece: it has no unit labels (AC-4)', function () {
+    $piece = ProductionBatch::factory()->piece()->create([
+        'number' => 7, 'product_id' => $this->jacket->id, 'colour_id' => demoColour('IND')->id,
+        'size_id' => array_key_first(sizeIds(['M' => 0])),
+    ]);
+
+    unitLabels($this, ['batches' => [$piece->id]])->assertNotFound();
+    unitLabels($this, ['batches' => [$this->m->id, $piece->id]])->assertNotFound();
+    unitLabels($this, ['batch' => $piece->id, 'from' => 1, 'to' => 1])->assertNotFound();
+
+    // The batch path is unchanged.
+    unitLabels($this, ['batches' => [$this->m->id]])->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page->has('labels', 6));
+});
+
 it('sends a guest who scans a unit label to sign in and straight back to it, and a malformed code is a 404', function () {
     $code = $this->m->codedUnits()->where('number', 1)->sole()->code;
     auth()->logout();

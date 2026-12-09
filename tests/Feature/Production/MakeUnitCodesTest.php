@@ -188,3 +188,25 @@ it('makes the codes of a range and flashes the labels to print; guests sign in; 
     $this->get(route('progress.batches.unit-codes.show', $batch))->assertRedirect(route('login'));
     $this->post(route('progress.batches.unit-codes.store', $batch))->assertRedirect(route('login'));
 });
+
+it('refuses a piece: it has no unit codes and nothing is printed (AC-3, AC-4)', function () {
+    $piece = ProductionBatch::factory()->piece()->create([
+        'product_id' => $this->jacket->id, 'colour_id' => demoColour('IND')->id,
+        'size_id' => array_key_first(sizeIds(['S' => 0])), 'phase_id' => $this->sewing->id,
+    ]);
+
+    actingAs($this->user)->getJson(route('progress.batches.unit-codes.show', $piece))->assertNotFound();
+    actingAs($this->user)->post(route('progress.batches.unit-codes.store', $piece))
+        ->assertNotFound()
+        ->assertInertiaFlashMissing('unit_labels');
+
+    // A piece that left Progress is the same 404, never the "moved" refusal.
+    $piece->forceFill(['status' => ProductionBatchStatus::InStock, 'finished_at' => now()])->save();
+    actingAs($this->user)->post(route('progress.batches.unit-codes.store', $piece))->assertNotFound();
+
+    expect(ProductionUnit::query()->count())->toBe(0);
+
+    // The batch path is unchanged.
+    $batch = unitCodesBatch($this, 149, 2);
+    actingAs($this->user)->getJson(route('progress.batches.unit-codes.show', $batch))->assertOk();
+});

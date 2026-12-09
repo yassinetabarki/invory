@@ -29,8 +29,8 @@ use function Pest\Laravel\actingAs;
 |--------------------------------------------------------------------------
 |
 | The Denim Jacket (PRD-JKT-001, White) comes in XS to XXXL here; the Leather Tote is "One size". A size is locked while the product has
-| finished units in it, a row on a (non-deleted) order, a barcode of its name in one of its colours, or a batch In production. Taking a
-| locked size off on Edit product saves nothing and puts one sentence per size on `sizes.removed.{sizeId}`, in list order.
+| finished units in it, a row on a (non-deleted) order, a barcode of its name in one of its colours, or a batch or piece In production.
+| Taking a locked size off on Edit product saves nothing and puts one sentence per size on `sizes.removed.{sizeId}`, in list order.
 */
 
 const SIZES_COMBINED = "One size can't be combined with other sizes. Choose it alone, or choose other sizes.";
@@ -42,8 +42,8 @@ beforeEach(function () {
 });
 
 /**
- * Puts one thing on the product's size (by label) so that it is locked for that reason: stock, orders, barcodes, production or
- * quantities (a cell of a new By colour and size line; INV-16-e). 'size' gives the product the size first.
+ * Puts one thing on the product's size (by label) so that it is locked for that reason: stock, orders, barcodes, production (a batch
+ * or a piece), or quantities (a cell of a new By colour and size line; INV-16-e). 'size' gives the product the size first.
  */
 function szlPlant(Product $product, string $reason, string $label, bool $delivered = false): void
 {
@@ -59,6 +59,7 @@ function szlPlant(Product $product, string $reason, string $label, bool $deliver
             'barcode_id' => Barcode::factory()->create(['colour_id' => $colour, 'size_id' => $size])->id, 'name_key' => $product->name_key,
         ]),
         'production' => ProductionBatch::factory()->create(['product_id' => $product->id, 'colour_id' => $colour, 'size_id' => $size, 'units' => 3]),
+        'piece' => ProductionBatch::factory()->piece()->create(['product_id' => $product->id, 'colour_id' => $colour, 'size_id' => $size]),
         'quantities' => ProductComponentQuantity::factory()->create([
             'product_component_id' => ProductComponent::factory()->byVariant()->create(['product_id' => $product->id, 'material_id' => Material::factory()->create(['category' => 'fabric', 'unit' => 'm'])->id])->id,
             'colour_id' => $colour, 'size_id' => $size, 'quantity' => '1.5000',
@@ -196,6 +197,7 @@ it('locks a size only for what is really on it, in five queries (AC-6)', functio
         ProductionBatch::query()->latest('id')->firstOrFail()->update(['status' => ProductionBatchStatus::Undone->value]);
     }, []],
     'a batch in production' => [fn (Product $jacket) => szlPlant($jacket, 'production', 'M'), ['has units in production']],
+    'a piece in production' => [fn (Product $jacket) => szlPlant($jacket, 'piece', 'M'), ['has units in production']],
     'a barcode of the name in a current colour' => [fn (Product $jacket) => szlPlant($jacket, 'barcodes', 'M'), ['has barcodes']],
     'a barcode of another name, or in a colour the product does not have' => [function (Product $jacket) {
         $other = BarcodeName::factory()->create([

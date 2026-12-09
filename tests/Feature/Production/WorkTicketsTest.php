@@ -108,6 +108,21 @@ it('leaves out a batch that left Progress', function () {
         ->where('tickets.0.number', 'B-0147'));
 });
 
+it('refuses a piece: it has no work ticket (AC-4)', function () {
+    $piece = ProductionBatch::factory()->piece()->create([
+        'number' => 7, 'product_id' => $this->jacket->id, 'colour_id' => demoColour('IND')->id,
+        'size_id' => array_key_first(sizeIds(['S' => 0])), 'phase_id' => $this->sewing->id,
+    ]);
+
+    printTickets($this, [$piece])->assertNotFound();
+    printTickets($this, [$this->batches['B-0147'], $piece])->assertNotFound();
+
+    // The batch path is unchanged.
+    printTickets($this, [$this->batches['B-0147']])->assertOk()->assertInertia(fn (AssertableInertia $page) => $page
+        ->has('tickets', 1)
+        ->where('tickets.0.number', 'B-0147'));
+});
+
 it('prints in the ticket size of Settings › Labels (AC-7)', function () {
     CurrentWorkshop::run($this->user->workshop_id, fn () => WorkshopLabelSetting::query()->create(['ticket_size' => TicketSize::Label100x60]));
 

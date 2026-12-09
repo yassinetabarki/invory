@@ -8,6 +8,7 @@ use App\Actions\Production\ScanBatch;
 use App\Enums\ProductionBatchMoveKind;
 use App\Enums\ProductionBatchMoveOutcome;
 use App\Enums\ProductionBatchStatus;
+use App\Enums\ProductionItemKind;
 use App\Enums\ProductionUnitStatus;
 use App\Models\ProductionBatch;
 use App\Models\ProductionBatchMove;
@@ -18,9 +19,10 @@ use Illuminate\Database\Eloquent\Builder;
 /**
  * What a scan or a typed entry stands for (INV-15-c, INV-17-h, ADR-0024, ADR-0031): a ticket link (".../scan/t/<code>") or a unit link
  * (".../scan/u/<code>"), from any host; a unit typed as "B-0147-03", "b-0147-3", "B147-3" or "147-3" (the start's number and the unit's);
- * or a batch typed as "B-0147", "b-0147", "B147", "0147" or "147". Everything is looked up in the current workshop only (the workshop
- * scope), so another workshop's code or number is simply not found. The answer is the confirm of the next step of the batch, or of the
- * unit's batch, or the reason nothing can move. Read-only: the moves are {@see ScanBatch} and the unit scan.
+ * or a batch typed as "B-0147", "b-0147", "B147", "0147" or "147". A piece (INV-42, ADR-0034) has no ticket code and its number is not a
+ * batch number, so neither path finds it. Everything is looked up in the current workshop only (the workshop scope), so another
+ * workshop's code or number is simply not found. The answer is the confirm of the next step of the batch, or of the unit's batch, or the
+ * reason nothing can move. Read-only: the moves are {@see ScanBatch} and the unit scan.
  */
 final readonly class ScanLookup
 {
@@ -50,7 +52,11 @@ final readonly class ScanLookup
 
         if (preg_match('/\A[Bb]?-?0*([0-9]{1,9})\z/', $entry, $typed) === 1) {
             $number = (int) $typed[1];
-            $batch = ProductionBatch::query()->where('number', $number)->first();
+            // A piece has its own P series: its number is never a scanned batch number (INV-42, ADR-0034).
+            $batch = ProductionBatch::query()
+                ->where('kind', ProductionItemKind::Batch->value)
+                ->where('number', $number)
+                ->first();
 
             return $batch instanceof ProductionBatch
                 ? $this->answer($batch)
@@ -101,7 +107,11 @@ final readonly class ScanLookup
      */
     private function byUnitNumber(int $startNumber, int $number): array
     {
-        $start = ProductionBatch::query()->where('number', $startNumber)->first();
+        // Units are numbered by their start, and a piece is never a start with codes (INV-42, ADR-0034).
+        $start = ProductionBatch::query()
+            ->where('kind', ProductionItemKind::Batch->value)
+            ->where('number', $startNumber)
+            ->first();
 
         if (! $start instanceof ProductionBatch) {
             return self::refusal(ScanMessages::unknownNumber(ProductionBatch::labelOf($startNumber)));
@@ -278,7 +288,7 @@ final readonly class ScanLookup
         $current = array_search($from, $refs, true);
         $ahead = [];
 
-        foreach (ProductionBatch::query()->inProduction()->where('start_id', $startId)->whereKeyNot($batch->id)->orderBy('number')->get(['id', 'number', 'units', 'phase_id']) as $other) {
+        foreach (ProductionBatch::query()->inProduction()->where('start_id', $startId)->whereKeyNot($batch->id)->orderBy('number')->get(['id', 'kind', 'number', 'units', 'phase_id']) as $other) {
             $index = array_search(ProductionPath::refOf($other->phase_id), $refs, true);
 
             if ($index !== false && $current !== false && $index > $current) {
