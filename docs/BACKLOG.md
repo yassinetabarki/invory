@@ -223,7 +223,8 @@
 - **Size:** `S` ($\le 1$ day agent work) · `M` · `L` *(needs split)*
 - **Card:** Full story cards (story, AC with examples, visual scope, out of scope, questions) live in `docs/stories/<id>-<slug>.md`. This backlog displays the short version.
 - **IDs & History:**
-  - Everything new since **2026-10-24 (D-20, D-21)** is numbered **INV-n** (including technical items without UI cards). Next free ID: **INV-42** (`INV-33` and `INV-36` are confirmed, see below).
+  - Everything new since **2026-10-24 (D-20, D-21)** is numbered **INV-n** (including technical items without UI cards). Next free ID: **INV-43** (`INV-33` and `INV-36` are confirmed, see below).
+  - `INV-42`: Start production from an order (the human's request of 2026-12-08; ten answers decided by 2026-12-09): a shortcut on each product card of the order page, when the shelf is short, opening **Start batch** pre-filled with the shortfall, in a drop-down with a **One product** mode. **Placed first by the human: `INV-42` → `INV-9` → `INV-7` → `INV-41`.** `Approved`: the [UI card](stories/INV-42-start-production-from-an-order-ui.md) was approved 2026-12-09; the development card is next. **One product** is a new per-unit record with no batch number (one piece, its materials, Put in stock +1), decided 2026-12-09; the card is **L**, kept as one card by the human.
   - `INV-41`: Workshop timezone (`Idea`, no card). Invory keeps one clock (`config('app.timezone')`, UTC) for restocks, scans and the board's day and 48-hour window; a workshop's own timezone would be a setting plus a column. Registered 2026-12-07; not in the current order.
   - `INV-37`: Scan page polish from the INV-34 reviews (see Item Details). Added 2026-11-20 (D-39); `Idea`.
   - `INV-36`: tech-debt item proposed by the tech-lead with the INV-34 delivery (2026-11-20), confirmed by the product-owner and the human (D-39): a move posted while a page's deferred read is still loading can lose the flash that carries its result card or toast. See [TECH-DEBT.md](TECH-DEBT.md).
@@ -297,6 +298,7 @@
 | ---------- | ------------------------------------------------------------ | ------- | ----------------------------- | ------------------ |
 | **INV-37** | Scan page polish from the INV-34 reviews (place proposed)    | Feature | `Idea`                        | Could / S          |
 | **INV-40** | Live production board: batches, new/waiting orders, TV       | Feature | `Done` 2026-12-08             | Should / M         |
+| **INV-42** | Start production from an order when the shelf is short       | Feature | `Approved`                    | Should / L         |
 | **INV-9**  | Print barcode labels                                         | Feature | `Ready`                       | Must / M           |
 | **INV-7**  | Bigger tap targets on Settings pages                         | Feature | `Idea`                        | Could / S–M        |
 | **INV-35** | More detail in the scan log / history on the Scan page       | Feature | `Idea`                        | Could / S–M        |
@@ -310,6 +312,32 @@
 ---
 
 ### Item Details
+
+#### `INV-42` · Start production from an order when the shelf is short
+- **Type:** Feature | **Priority:** Should (the human's own request) | **Size:** L, kept as one card by the human's choice on 2026-12-09 (no split; the tech-lead may slice the build into steps; the product-owner flags the per-unit record as the larger half) | **Status:** `Approved` (UI card approved 2026-12-09; the development card is next)
+- **Card:** [UI card](stories/INV-42-start-production-from-an-order-ui.md) (`Approved`, 2026-12-09; the development card is next).
+- **The request, from the human (2026-12-08):** "i want to create a card that will able the user to create a progress from and order like if the ordered product color doesn't exists we can give to the user the ability to create a progress to start cutting that product"
+- **What it brings:** a production drop-down on each product card of the order page, beside **Mark delivered**, shown when the shelf can't cover every unit that is To deliver. It has two modes:
+  - **Start a batch:** the existing **Start batch** window, pre-filled with that product, its ordered colours and the shortfall per size (`To deliver − On the shelf now`, never below 0), editable. Shortcut only: the batch is not tied to the order, production stays for the shelf, and **Mark delivered** serves the order from that shelf (INV-14 holds).
+  - **One product:** **one physical unit (1 piece)** of a chosen colour and size, as a **new per-unit production record with no batch number**. It takes the materials for 1 unit and refuses when they are short; it follows the workshop's phases and **Put in stock** adds 1 unit to the finished stock (a restock of 1, like a batch's Put in stock). Like the batch mode, it is a shortcut from the order, not tied to it.
+- **Decided by the human (2026-12-08, the six shortcut answers):**
+  1. **Shortcut only**, not a linked batch: no reservation, and no automatic delivery when a batch finishes.
+  2. **On each product card** of the order page, next to **Mark delivered**; one product at a time (no whole-order button, no action on the Orders list).
+  3. **Pre-fill the shortfall** per colour and size: To deliver − On the shelf now, never below 0; the owner can change it before starting.
+  4. **"The colour doesn't exist" means a product colour short on stock.** No change to the product or order rules; a colour the product isn't made in can't be ordered today and stays out of scope.
+  5. **Only units To deliver:** a partly delivered order covers what is left; a fully delivered or fully cancelled order shows no action; delivered and cancelled units never count.
+  6. **Place: first**, ahead of `INV-9`: `INV-42` → `INV-9` → `INV-7` → `INV-41`.
+- **New request, from the human (2026-12-08):** "i want to add the part where i can choose to to not start a batch but i choose to flow the progress of one product throw each phase until reach the stock we can add drop down in the button to choose between a batch or a single product"
+- **Decided by the human (2026-12-09, the four follow-ups):**
+  1. **One product = one physical unit (1 piece).**
+  2. **A new per-unit production record, with no batch number** — not a batch of 1. It needs new rules for Progress, the Live board, undo, scan and stock; the card is sized **L**.
+  3. **It takes the materials for 1 unit** and refuses when they are short; **Put in stock adds 1 unit** to the finished stock.
+  4. **The drop-down lives only on the new product-card button of the order page, inside `INV-42`.** Progress's **Start batch** stays as today; a general per-unit start from Progress is a later card.
+- **Scope boundary:** the per-unit record is created **only from the order page's product card** in this card. Progress shows it and lets the team follow it (see the UI card), but Progress's **Start batch** does not gain a One product mode.
+- **Today:** the order page shows each product's table Colour · size · To deliver · Delivered · Cancelled · Total · **On the shelf now**, with **Mark delivered** (disabled when the shelf covers nothing, "Nothing on the shelf covers this order yet. Units arrive from Progress or a restock."), **Cancel units** and "⋯". No order screen links to Progress. **Start batch** opens only from Progress (the header and each product card). With 20 units of Denim Jacket · Indigo M to deliver and 0 on the shelf, the owner opens Progress, picks the product, finds Indigo M and types 20 again. An open line's colour is always one of the product's colours (INV-13's colour lock), so "the colour doesn't exist" can mean it has no shelf stock, or the product isn't made in that colour at all (no order can hold that today).
+- **Recorded decisions it touches:** INV-14 (2026-11-01): the shelf is checked, never held; no reservation, no **Make more** link to Progress, and Progress shows no order data. The parked "Waiting in open orders" column on Progress and the VISION item "Setting stock aside for orders not yet cut" are the linked alternatives.
+- **Settled in the UI card (2026-12-09):** **One product** opens on the first short row and offers only the short rows; the piece has no unit label, ticket, QR code or Scan lookup; **See it on Progress** (or **See them on Progress**) is the way back; the order card shows nothing while a batch or a piece exists.
+- **Place (decided by the human, 2026-12-08):** first, before `INV-9`: `INV-42` → `INV-9` → `INV-7` → `INV-41`.
 
 #### `INV-37` · Scan page polish from the INV-34 reviews
 - **Type:** Feature | **Priority:** Could | **Size:** S | **Status:** `Idea` (D-39: to be written now that `INV-34` is accepted; proposed place after `INV-38`, the human places it; it changes a screen, so it needs a UI card first)
@@ -561,6 +589,14 @@
 ## 🏛️ Decisions That Shape the Backlog
 
 > [!summary] Core Operational Rules
+> - **D-42 (2026-12-08, human; completed 2026-12-09):** `INV-42` (Start production from an order) is placed **first**, ahead of the `Ready` `INV-9`:
+>   **`INV-42` → `INV-9` → `INV-7` → `INV-41`**. The six shortcut answers, all the recommended options: shortcut only (no linked
+>   batch, no reservation); on each product card of the order page; the shortfall pre-filled (`To deliver − On the shelf now`);
+>   "the colour doesn't exist" means a product colour short on stock only; units To deliver only; `INV-42` first. A new request adds a
+>   **One product** mode to the same button; **answered 2026-12-09**: one physical unit; a **new per-unit production record with no
+>   batch number** (not a batch of 1), taking 1 unit's materials and adding 1 unit to stock; the drop-down lives only on the order
+>   page's product card, inside `INV-42`; Progress's Start batch stays as today. Sized **L**, kept as **one card** by the human (no split; the tech-lead may
+>   slice the build into steps). Next free ID: **INV-43**.
 > - **D-37 (2026-11-14, human):** approved the tech-lead's Technical work for `INV-31` (steps a–d) and `INV-17` (steps e–p). Both
 >   cards move to `Planned`.
 > - **D-36 (2026-11-13, human):** `INV-17` (Per-unit QR codes) is split in two: `INV-31` ("Every move joins its start's batch") takes
