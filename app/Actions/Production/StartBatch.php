@@ -4,35 +4,22 @@ declare(strict_types=1);
 
 namespace App\Actions\Production;
 
-use App\Actions\Materials\AppendStockMovement;
-use App\Actions\Materials\MaterialStockWriter;
 use App\Actions\Products\UpdateFinishedStock;
-use App\Enums\ProductionBatchMoveKind;
-use App\Enums\ProductionBatchStatus;
-use App\Enums\ProductionUnitStatus;
-use App\Enums\StockMovementType;
+use App\Enums\ProductionItemKind;
 use App\Models\Product;
-use App\Models\ProductionBatch;
-use App\Models\ProductionBatchMove;
 use App\Models\ProductionCounter;
-use App\Models\ProductionCut;
-use App\Models\ProductionCutVariant;
-use App\Models\ProductionCutVariantMaterial;
-use App\Models\ProductionUnit;
 use App\Models\User;
 use App\Services\Orders\CuttingPreview;
 use App\Services\Production\ProductionMessages;
 use App\Services\Production\ProductionUnits;
-use App\Services\Production\UnitCodeList;
 use App\Services\Products\ProductSizes;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
-use LogicException;
 
 /**
  * Start batch (INV-5-c, ADR-0023; per colour and size since INV-16, ADR-0027): takes the product's materials out of stock for the whole
  * grid, as one production cut with a row per colour and size and what each unit of it took, and writes one batch per colour and size
- * with units, In cutting since today. One transaction, all or nothing.
+ * with units, In cutting since today. One transaction, all or nothing; {@see StartProduction} writes the cut, the takes and the batches.
  *
  * Lock order (ADR-0023 decision 6): the workshop's production counter, the product (the lock Update product, Update stock and Delete
  * product take), then its materials in ascending id, then the cells of its composition (inside {@see CuttingPreview::plan()}). The
@@ -45,9 +32,8 @@ final readonly class StartBatch
 {
     public function __construct(
         private CuttingPreview $preview,
-        private AppendStockMovement $appendMovement,
-        private MaterialStockWriter $stock,
         private ProductSizes $productSizes,
+        private StartProduction $writer,
     ) {}
 
     /**
@@ -85,7 +71,12 @@ final readonly class StartBatch
                     $units = $grid[$colour->id][$size->id];
 
                     if ($units > 0) {
-                        $variants[] = ['colour' => $colour, 'size' => $size, 'units' => $units];
+                        $variants[] = [
+                            'colour' => $colour,
+                            'size' => $size,
+                            'units' => $units,
+                            'size_label' => $sizeSet->oneSize ? null : $size->label,
+                        ];
                         $cutGrid[$colour->id][$size->id] = $units;
                     }
                 }
@@ -107,140 +98,21 @@ final readonly class StartBatch
                 throw ValidationException::withMessages(['units' => ProductionMessages::notEnoughStock($plan)]);
             }
 
-            $cut = new ProductionCut(['units' => $total, 'units_returned' => 0]);
-            $cut->forceFill(['workshop_id' => $product->workshop_id, 'product_id' => $product->id, 'user_id' => $actor->id])->save();
-            $today = today()->toDateString();
-            $now = now();
-
-            // What each colour and size took per unit (ADR-0027 decision 7): the only source of Undo batch for a start.
-            foreach ($plan->variants as $group) {
-                $row = new ProductionCutVariant(['colour_id' => $group->colourId, 'size_id' => $group->sizeId, 'units' => $group->units, 'units_returned' => 0]);
-                $row->forceFill(['workshop_id' => $cut->workshop_id, 'production_cut_id' => $cut->id])->save();
-
-                ProductionCutVariantMaterial::query()->insert(array_map(
-                    static fn (int $materialId, string $perUnit): array => [
-                        'workshop_id' => $cut->workshop_id,
-                        'production_cut_variant_id' => $row->id,
-                        'material_id' => $materialId,
-                        'quantity_per_unit' => $perUnit,
-                        'created_at' => $now,
-                        'updated_at' => $now,
-                    ],
-                    array_keys($group->perUnit),
-                    array_values($group->perUnit),
-                ));
-            }
-
-            // One take per stock (INV-21, ADR-0029 section 6): a one-stock material, or one colour of a per-colour material. The plan locked
-            // the materials in ascending id; the writer is the only one that changes a quantity.
-            $locked = [];
-
-            foreach ($plan->takes as $take) {
-                $material = $materials[$take->materialId];
-                $after = $take->after ?? throw new LogicException("Material #{$take->materialId} is short in an allowed start.");
-
-                if (! isset($locked[$material->id])) {
-                    $this->stock->lock($material);
-                    $locked[$material->id] = true;
-                }
-
-                $material->updated_by = $actor->id;
-                $this->stock->addQuantity($material, $take->colourId, '-'.$take->needed);
-
-                $this->appendMovement->handle($material, StockMovementType::Cutting, $today, $actor, [
-                    'quantity' => $take->needed,
-                    'quantity_before' => $take->inStock,
-                    'quantity_after' => $after,
-                    'product_id' => $product->id,
-                    'units' => $total,
-                    'colour_id' => $take->colourId,
-                ]);
-
-                $remembered = $cut->materials()->make([
-                    'material_id' => $material->id,
-                    'colour_id' => $take->colourId,
-                    'unit_id' => $material->unit_id,
-                    'quantity_per_unit' => null, // every new cut remembers its amounts per colour and size (ADR-0027 decision 7), also when nothing varies
-                    'quantity_taken' => $take->needed,
-                ]);
-                $remembered->workshop_id = $cut->workshop_id;
-                $remembered->save();
-            }
-
-            $oneSize = $sizeSet->oneSize;
-            $started = [];
-            $labels = [];
-            $codes = [];
-
-            foreach ($variants as $variant) {
-                $batch = new ProductionBatch([
-                    'number' => $counter->next(),
-                    'product_id' => $product->id,
-                    'colour_id' => $variant['colour']->id,
-                    'size_id' => $variant['size']->id,
-                    'production_cut_id' => $cut->id,
-                    'units' => $variant['units'],
-                    'status' => ProductionBatchStatus::InProduction,
-                    'phase_id' => null,
-                    'phase_since' => $today,
-                    'started_on' => $today,
-                ]);
-                $batch->forceFill([
-                    'workshop_id' => $product->workshop_id,
-                    'user_id' => $actor->id,
-                    'last_unit_number' => $unitLabels ? $variant['units'] : 0,
-                ])->save();
-
-                $move = new ProductionBatchMove([
-                    'production_batch_id' => $batch->id,
-                    'kind' => ProductionBatchMoveKind::Start,
-                    'units' => $batch->units,
-                    'from_label' => null,
-                    'to_label' => ProductionMessages::IN_CUTTING,
-                ]);
-                $move->forceFill(['workshop_id' => $product->workshop_id, 'user_id' => $actor->id])->save();
-
-                $size = $oneSize ? null : $variant['size']->label;
-                $started[] = [
-                    'id' => $batch->id,
-                    'number' => $batch->label,
-                    'colour' => $variant['colour']->name,
-                    'size' => $size,
-                    'units' => $batch->units,
-                ];
-
-                if ($unitLabels) {
-                    $labels[] = [
-                        'batch_id' => $batch->id,
-                        'codes' => UnitCodeList::of($batch->number, $batch->units, range(1, $batch->units)),
-                        'colour' => $variant['colour']->name,
-                        'size' => $size,
-                    ];
-
-                    for ($number = 1; $number <= $batch->units; $number++) {
-                        $codes[] = [
-                            'workshop_id' => $batch->workshop_id,
-                            'start_id' => $batch->id,
-                            'number' => $number,
-                            'production_batch_id' => $batch->id,
-                            'code' => ProductionUnit::newCode(),
-                            'status' => ProductionUnitStatus::InProduction->value,
-                            'created_at' => $now,
-                            'updated_at' => $now,
-                        ];
-                    }
-                }
-            }
-
-            if ($codes !== []) {
-                ProductionUnit::query()->insert($codes);
-            }
+            ['started' => $started, 'unit_labels' => $labels] = $this->writer->handle(
+                ProductionItemKind::Batch, $product, $plan, $materials, $variants, $counter, $actor, $unitLabels,
+            );
 
             return [
                 'product' => $product->name,
                 'units' => $total,
-                'batches' => $started,
-                'unit_labels' => $unitLabels ? ['count' => $total, 'lines' => $labels] : null,
+                'batches' => array_map(static fn (array $record): array => [
+                    'id' => $record['id'],
+                    'number' => $record['label'],
+                    'colour' => $record['colour'],
+                    'size' => $record['size'],
+                    'units' => $record['units'],
+                ], $started),
+                'unit_labels' => $labels,
             ];
         });
     }

@@ -130,16 +130,7 @@ final readonly class ProductionMessages
         $colours = $colourNames ?? ($ids === [] ? [] : Colour::query()->whereIn('id', $ids)->pluck('name', 'id')->all());
 
         if (! $plan->mixed) {
-            foreach ($plan->takes as $take) {
-                if ($take->colourId !== null && $take->materialId === $plan->bottleneckMaterialId) {
-                    $plan = new CutPlan(
-                        $plan->units, $plan->takes, $plan->maxCuttable, $plan->bottleneckMaterialId,
-                        self::inColours($take->materialName, [$colours[$take->colourId] ?? '']), $plan->allowed, $plan->mixed, $plan->variants,
-                    );
-                }
-            }
-
-            return OrderMessages::notEnoughStock($plan);
+            return OrderMessages::notEnoughStock(self::withBottleneckName($plan, $colours));
         }
 
         $short = [];
@@ -189,6 +180,62 @@ final readonly class ProductionMessages
             $stocks ?? count($materialNames),
             ['materials' => Arr::join($materialNames, ', ', ' and ')],
         );
+    }
+
+    // Start one product (INV-42-b)
+
+    /**
+     * The plan with its bottleneck stock named as the sentence names it: the material, or "Denim 12oz in Black" for one colour of a
+     * per-colour material (INV-21, ADR-0029 section 6). OrderMessages prints the plan's own name, so the plan is rebuilt only when a
+     * colour is in the name.
+     *
+     * @param  array<int, string>  $colours  the names of the plan's colours by id
+     */
+    private static function withBottleneckName(CutPlan $plan, array $colours): CutPlan
+    {
+        $name = self::bottleneckName($plan, $colours);
+
+        if ($name === $plan->bottleneckMaterialName) {
+            return $plan;
+        }
+
+        return new CutPlan(
+            $plan->units, $plan->takes, $plan->maxCuttable, $plan->bottleneckMaterialId, $name, $plan->allowed, $plan->mixed, $plan->variants,
+        );
+    }
+
+    /**
+     * The bottleneck stock as a refusal names it: "Denim 12oz", or "Denim 12oz in Black" for one colour of a per-colour material.
+     *
+     * @param  array<int, string>  $colours  the names of the plan's colours by id
+     */
+    private static function bottleneckName(CutPlan $plan, array $colours): string
+    {
+        foreach ($plan->takes as $take) {
+            if ($take->colourId !== null && $take->materialId === $plan->bottleneckMaterialId) {
+                return self::inColours($take->materialName, [$colours[$take->colourId] ?? '']);
+            }
+        }
+
+        return (string) $plan->bottleneckMaterialName;
+    }
+
+    /** The piece's nothing-to-make sentence: at open and at submit, when the shelf covers it or the order changed. */
+    public static function pieceNothingToMake(): string
+    {
+        return __('The shelf covers this unit now, or the order changed. Close and check the order.');
+    }
+
+    /**
+     * Why one piece is refused for short stock (INV-42-b): "You can't start it now: Metal shank button 17mm runs short. Restock it
+     * first." The plan's bottleneck stock is named as Start batch names it, its colour included for a per-colour material.
+     */
+    public static function pieceNotEnoughStock(CutPlan $plan): string
+    {
+        $ids = array_values(array_unique(array_filter(array_map(static fn (MaterialTake $take): ?int => $take->colourId, $plan->takes))));
+        $colours = $ids === [] ? [] : Colour::query()->whereIn('id', $ids)->pluck('name', 'id')->all();
+
+        return __('You can\'t start it now: :stock runs short. Restock it first.', ['stock' => self::bottleneckName($plan, $colours)]);
     }
 
     // Moves, Put in stock and Undo batch
