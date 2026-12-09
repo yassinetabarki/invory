@@ -112,22 +112,37 @@ function tvBoardMove(object $test, ProductionBatch $batch, ProductionBatchMoveKi
     return $move;
 }
 
+/** A piece of the Denim Jacket in Indigo M, one unit, P-0007 unless given, in `$phase` since `$since` (INV-42, ADR-0034). */
+function tvBoardPiece(object $test, ?ProductionPhase $phase, string $since = '2026-10-30', int $number = 7): ProductionBatch
+{
+    return ProductionBatch::factory()->piece()->create([
+        'number' => $number,
+        'product_id' => $test->jacket->id,
+        'colour_id' => demoColour('IND')->id,
+        'size_id' => sizeId('M', $test->jacket),
+        'phase_id' => $phase?->id,
+        'phase_since' => $since,
+        'started_on' => '2026-10-26',
+    ]);
+}
+
 it('reads the Progress totals and the steps in path order (AC-2)', function () {
     $data = tvBoardData($this);
 
     expect($data['production'])->toBe([
         'units' => 26,
         'batches' => 7,
+        'pieces' => 0,
         'products' => 2,
         'oldest_since' => '2026-10-25',
         'put_in_stock_today' => 0,
     ])->and(array_map(
-        static fn (array $step): array => [$step['ref'], $step['name'], $step['units'], $step['batches'], $step['more']],
+        static fn (array $step): array => [$step['ref'], $step['name'], $step['units'], $step['batches'], $step['pieces'], $step['more']],
         $data['steps'],
     ))->toBe([
-        ['cutting', 'In cutting', 7, 3, 0],
-        [$this->sewing->id, 'Sewing', 15, 3, 0],
-        [$this->finishing->id, 'Finishing', 4, 1, 0],
+        ['cutting', 'In cutting', 7, 3, 0, 0],
+        [$this->sewing->id, 'Sewing', 15, 3, 0, 0],
+        [$this->finishing->id, 'Finishing', 4, 1, 0, 0],
     ])->and($data['narrow'])->toBeFalse();
 });
 
@@ -141,6 +156,7 @@ it('sends each card oldest first with its product, colour, size, units and whole
         ->and($cards[0]['colour'])->toBe(['name' => 'Indigo', 'swatch' => demoColour('IND')->swatch])
         ->and($cards[0]['size'])->toBe(['label' => 'M'])
         ->and($cards[0]['one_size'])->toBeFalse()
+        ->and($cards[0]['piece'])->toBeFalse()
         ->and($cards[0]['just'])->toBeNull()
         ->and($cards[1]['colour']['name'])->toBe('Light wash')
         ->and($cards[1]['size']['label'])->toBe('L')
@@ -162,7 +178,7 @@ it('keeps an empty step as a column with zeros (AC-2, AC-6)', function () {
 
     $step = collect(tvBoardData($this)['steps'])->firstWhere('name', 'Pressing');
 
-    expect($step)->toBe(['ref' => $pressing->id, 'name' => 'Pressing', 'units' => 0, 'batches' => 0, 'more' => 0, 'cards' => []]);
+    expect($step)->toBe(['ref' => $pressing->id, 'name' => 'Pressing', 'units' => 0, 'batches' => 0, 'pieces' => 0, 'more' => 0, 'cards' => []]);
 });
 
 it('reads zeros and a null oldest with no batch in production (AC-6)', function () {
@@ -173,10 +189,12 @@ it('reads zeros and a null oldest with no batch in production (AC-6)', function 
     expect($data['production'])->toBe([
         'units' => 0,
         'batches' => 0,
+        'pieces' => 0,
         'products' => 0,
         'oldest_since' => null,
         'put_in_stock_today' => 0,
     ])->and(array_sum(array_column($data['steps'], 'batches')))->toBe(0)
+        ->and(array_sum(array_column($data['steps'], 'pieces')))->toBe(0)
         ->and(array_sum(array_column($data['steps'], 'units')))->toBe(0);
 });
 
@@ -380,7 +398,7 @@ it('marks a whole batch moved and a new batch still In cutting for two minutes (
     ]);
 });
 
-it('runs the same number of queries with 7 and with 40 batches (AC-5)', function () {
+it('runs the same number of queries with 7 and with 40 records, a piece included (AC-5)', function () {
     $count = function (): int {
         DB::flushQueryLog();
         DB::enableQueryLog();
@@ -393,11 +411,130 @@ it('runs the same number of queries with 7 and with 40 batches (AC-5)', function
 
     $seven = $count();
 
-    foreach (range(1, 33) as $ignored) {
+    foreach (range(1, 32) as $ignored) {
         ProductionBatch::factory()->create(['product_id' => $this->jacket->id, 'phase_id' => null, 'phase_since' => '2026-10-30']);
     }
 
+    tvBoardPiece($this, null);
+
     expect($count())->toBe($seven);
+});
+
+/*
+|--------------------------------------------------------------------------
+| A piece on the live board (INV-42-f, AC-4)
+|--------------------------------------------------------------------------
+|
+| A piece is a record of its own, counted apart from the batches: its P number and 1 unit in its step's column, its Start pill for two
+| minutes, and its share of the step's overflow and compact rules. The batch's figures above stay as they are.
+*/
+
+it('counts a piece apart from the batches, in production and in its step (AC-4)', function () {
+    tvBoardPiece($this, $this->sewing);
+
+    $data = tvBoardData($this);
+
+    expect($data['production'])->toBe([
+        'units' => 27,
+        'batches' => 7,
+        'pieces' => 1,
+        'products' => 2,
+        'oldest_since' => '2026-10-25',
+        'put_in_stock_today' => 0,
+    ]);
+
+    $sewing = collect($data['steps'])->firstWhere('name', 'Sewing');
+
+    expect([$sewing['units'], $sewing['batches'], $sewing['pieces'], $sewing['more']])->toBe([16, 3, 1, 1])
+        ->and(array_column($sewing['cards'], 'number'))->toBe(['B-0146', 'B-0147', 'B-0149']);
+});
+
+it('sends a piece card with its P number, and keeps "Just started" to two minutes (AC-4)', function () {
+    // The In cutting batches make room, so the two pieces' cards are the step's cards.
+    ProductionBatch::query()->whereNull('phase_id')->update(['phase_id' => $this->sewing->id]);
+
+    $ninety = tvBoardPiece($this, null, '2026-10-30', 7);
+    $over = tvBoardPiece($this, null, '2026-10-30', 8);
+    tvBoardMove($this, $ninety, ProductionBatchMoveKind::Start, null, 90);
+    tvBoardMove($this, $over, ProductionBatchMoveKind::Start, null, 121);
+
+    $cutting = collect(tvBoardData($this)['steps'])->firstWhere('name', 'In cutting');
+
+    expect([$cutting['units'], $cutting['batches'], $cutting['pieces'], $cutting['more']])->toBe([2, 0, 2, 0])
+        ->and(array_column($cutting['cards'], 'number'))->toBe(['P-0007', 'P-0008'])
+        ->and(array_column($cutting['cards'], 'just'))->toBe(['started', null]);
+
+    $card = $cutting['cards'][0];
+
+    expect($card['piece'])->toBeTrue()
+        ->and([$card['units'], $card['colour']['name'], $card['size']['label'], $card['one_size'], $card['since_days']])
+        ->toBe([1, 'Indigo', 'M', false, 0])
+        ->and($card['colour']['swatch'])->toBe(demoColour('IND')->swatch)
+        ->and($card['product']['name'])->toBe('Denim Jacket');
+});
+
+it('reads a piece-only board as 1 unit in 0 batches, 1 piece, 1 product (AC-4)', function () {
+    ProductionBatch::query()->update(['status' => ProductionBatchStatus::InStock->value, 'phase_id' => null]);
+    tvBoardPiece($this, null);
+
+    $data = tvBoardData($this);
+
+    expect($data['production'])->toBe([
+        'units' => 1,
+        'batches' => 0,
+        'pieces' => 1,
+        'products' => 1,
+        'oldest_since' => '2026-10-30',
+        'put_in_stock_today' => 0,
+    ])->and($data['steps'])->toHaveCount(3)
+        ->and(array_map(static fn (array $step): array => [$step['name'], $step['units'], $step['batches'], $step['pieces'], $step['more']], $data['steps']))
+        ->toBe([
+            ['In cutting', 1, 0, 1, 0],
+            ['Sewing', 0, 0, 0, 0],
+            ['Finishing', 0, 0, 0, 0],
+        ])
+        ->and($data['compact'])->toBeFalse()
+        ->and(array_column($data['steps'][0]['cards'], 'number'))->toBe(['P-0007']);
+
+    $card = $data['steps'][0]['cards'][0];
+
+    expect([$card['piece'], $card['units'], $card['just'], $card['colour']['name'], $card['size']['label'], $card['since_days']])
+        ->toBe([true, 1, null, 'Indigo', 'M', 0]);
+});
+
+it('counts a piece towards a step\'s more and compact (AC-4)', function () {
+    // Three batches and a piece: four records, three cards, one left out.
+    tvBoardPiece($this, null);
+
+    $data = tvBoardData($this);
+    $cutting = $data['steps'][0];
+
+    expect([$cutting['units'], $cutting['batches'], $cutting['pieces'], $cutting['more']])->toBe([8, 3, 1, 1])
+        ->and($cutting['cards'])->toHaveCount(3)
+        ->and($data['compact'])->toBeFalse();
+
+    // Six records in the step: a piece counts towards the compact switch as a batch does.
+    foreach (range(1, 2) as $ignored) {
+        ProductionBatch::factory()->create(['product_id' => $this->jacket->id, 'phase_id' => null, 'phase_since' => '2026-10-30']);
+    }
+
+    $more = tvBoardData($this);
+
+    expect([$more['steps'][0]['batches'], $more['steps'][0]['pieces'], $more['compact']])->toBe([5, 1, true]);
+});
+
+it('sends the piece counts in its shape, and still no id (AC-4)', function () {
+    tvBoardPiece($this, null);
+
+    $data = tvBoardData($this);
+    $step = $data['steps'][0];
+    $card = $step['cards'][0];
+
+    expect(array_keys($data['production']))->toBe(['units', 'batches', 'pieces', 'products', 'oldest_since', 'put_in_stock_today'])
+        ->and(array_keys($step))->toBe(['ref', 'name', 'units', 'batches', 'pieces', 'more', 'cards'])
+        ->and(array_keys($card))->toBe(['number', 'piece', 'product', 'colour', 'size', 'one_size', 'units', 'since_days', 'just'])
+        ->and($card['piece'])->toBeFalse()
+        ->and(tvBoardKeys($data))->not->toContain('id');
 });
 
 /*

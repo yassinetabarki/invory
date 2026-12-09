@@ -171,6 +171,7 @@ describe('the board production zone (INV-40-e)', () => {
                 name: 'In cutting',
                 units: 6,
                 batches: 3,
+                pieces: 0,
                 more: 0,
                 cards,
             },
@@ -200,6 +201,7 @@ describe('the board production zone (INV-40-e)', () => {
                 name: 'Pressing',
                 units: 0,
                 batches: 0,
+                pieces: 0,
                 more: 0,
                 cards: [],
             },
@@ -223,6 +225,7 @@ describe('the board production zone (INV-40-e)', () => {
             production: {
                 units: 0,
                 batches: 0,
+                pieces: 0,
                 products: 0,
                 oldest_since: null,
                 put_in_stock_today: 38,

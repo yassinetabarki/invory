@@ -1358,20 +1358,23 @@ export type TvBoardPageProps = {
 export type TvBoardData = {
     look: TvLook; // the link's look now; the page re-applies it on every answer
     production: {
-        units: number; // 26
-        batches: number; // 7
-        products: number; // 2
-        oldest_since: string | null; // 'YYYY-MM-DD', null with no batch
+        units: number; // 26, pieces included
+        batches: number; // 7: batches only
+        pieces: number; // 0: the piece records in production (INV-42); units and products include them
+        products: number; // 2, pieces included
+        oldest_since: string | null; // 'YYYY-MM-DD', null with no record
         put_in_stock_today: number; // 38
     };
     steps: {
         ref: 'cutting' | number; // the path step, a stable key
         name: string; // "In cutting"
         units: number; // 7
-        batches: number; // 3: all of them, not only the cards sent
-        more: number; // batches left out, 0 at the cap (3, or 2 at 4 steps until compact)
+        batches: number; // 3: batches only, all of them, not only the cards sent
+        pieces: number; // 0: the piece records in the step
+        more: number; // records left out, 0 at the cap (3, or 2 at 4 steps until compact)
         cards: {
-            number: string; // "B-0150"
+            number: string; // "B-0150"; "P-0007" for a piece
+            piece: boolean; // true: a piece (INV-42): one unit, its P number
             product: {
                 name: string;
                 deleted: boolean;
@@ -1385,7 +1388,7 @@ export type TvBoardData = {
             just: 'moved' | 'started' | null; // the 2-minute pill
         }[]; // oldest first, at most 3 (2 at 4 steps until compact)
     }[]; // the whole path, empty steps included, In cutting first
-    compact: boolean; // any step holds more than 5 batches: 1–4 compact; 5–7 narrow
+    compact: boolean; // any step holds more than 5 records: 1–4 compact; 5–7 narrow
     narrow: boolean; // 5 to 7 steps: narrower columns, at most 3 cards, no photo
     orders: {
         new: {

@@ -329,6 +329,7 @@ describe('the live board (INV-40-d)', () => {
             production: {
                 units: 0,
                 batches: 0,
+                pieces: 0,
                 products: 0,
                 oldest_since: null,
                 put_in_stock_today: 38,

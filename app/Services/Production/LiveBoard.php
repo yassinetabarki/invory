@@ -25,20 +25,21 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Collection;
 
 /**
- * The live board's answer (INV-40-b and INV-40-c, AC-2 to AC-5): the batches by step, the day's Put in stock counter and the two-minute
- * pills, the open orders of the last 48 hours with their shelf line and the older ones still waiting. Read-only; the workshop scope
- * limits every query to the current workshop (the controller runs it under {@see CurrentWorkshop}). Every figure, cap and "just" word is
- * worked out here, never on the page. Whole units and whole days only: no money, no BigDecimal, no float.
+ * The live board's answer (INV-40-b and INV-40-c, AC-2 to AC-5): the production records by step (batches, and pieces since INV-42), the
+ * day's Put in stock counter and the two-minute pills, the open orders of the last 48 hours with their shelf line and the older ones
+ * still waiting. Read-only; the workshop scope limits every query to the current workshop (the controller runs it under
+ * {@see CurrentWorkshop}). Every figure, cap and "just" word is worked out here, never on the page. Whole units and whole days only: no
+ * money, no BigDecimal, no float.
  */
 final readonly class LiveBoard
 {
-    /** The most batch cards a step sends; the rest live in `more`. */
+    /** The most record cards a step sends (a batch's or a piece's); the rest live in `more`. */
     public const CARDS_PER_STEP = 3;
 
-    /** The most batch cards a step sends at 4 steps while no column is compact: the wider photo cards only fit two. */
+    /** The most record cards a step sends at 4 steps while no column is compact: the wider photo cards only fit two. */
     public const FOUR_STEP_CARDS = 2;
 
-    /** More than this many batches in one step switches every column to the compact card. */
+    /** More than this many records in one step switches every column to the compact card. */
     public const COMPACT_OVER = 5;
 
     /** The 5 to 7 steps that narrow the columns (the whole path, In cutting included). */
@@ -72,20 +73,20 @@ final readonly class LiveBoard
      */
     public function data(): array
     {
-        // The grouping, the totals and the oldest date read the minimal rows only. The cards shown are read again below with the
-        // relations they need, so 40 batches never eager-load 40 products, colours and sizes (AC-5).
+        // The grouping, the totals and the oldest date read the minimal rows only (`kind` tells a batch from a piece). The cards shown
+        // are read again below with the relations they need, so 40 records never eager-load 40 products, colours and sizes (AC-5).
         /** @var Collection<int, ProductionBatch> $batches */
         $batches = ProductionBatch::query()
             ->inProduction()
             ->orderBy('phase_since')
             ->orderBy('id')
-            ->get(['id', 'product_id', 'colour_id', 'size_id', 'units', 'phase_id', 'phase_since']);
+            ->get(['id', 'kind', 'product_id', 'colour_id', 'size_id', 'units', 'phase_id', 'phase_since']);
 
         $path = ProductionPath::current();
         $today = today();
         $now = now();
 
-        // The columns by step, read once: `compact` (any step above five batches) decides a 4-step column's cap (AC-5).
+        // The columns by step, read once: `compact` (any step above five records) decides a 4-step column's cap (AC-5).
         /** @var array<int|string, Collection<int, ProductionBatch>> $columns */
         $columns = [];
 
@@ -143,11 +144,14 @@ final readonly class LiveBoard
         $steps = [];
 
         foreach ($groups as $group) {
+            $pieces = $group['mine']->filter(static fn (ProductionBatch $batch): bool => $batch->isPiece())->count();
+
             $steps[] = [
                 'ref' => $group['step']['ref'],
                 'name' => $group['step']['name'],
                 'units' => (int) $group['mine']->sum('units'),
-                'batches' => $group['mine']->count(),
+                'batches' => $group['mine']->count() - $pieces,
+                'pieces' => $pieces,
                 'more' => max(0, $group['mine']->count() - $cardCap),
                 'cards' => $group['cards']
                     ->map(fn (ProductionBatch $batch): array => $this->card($shown[$batch->id], $latest[$batch->id] ?? null, $today, $now))
@@ -156,11 +160,13 @@ final readonly class LiveBoard
         }
 
         $oldest = $batches->first();
+        $pieces = $batches->filter(static fn (ProductionBatch $batch): bool => $batch->isPiece())->count();
 
         return [
             'production' => [
                 'units' => (int) $batches->sum('units'),
-                'batches' => $batches->count(),
+                'batches' => $batches->count() - $pieces,
+                'pieces' => $pieces,
                 'products' => $batches->pluck('product_id')->unique()->count(),
                 'oldest_since' => $oldest === null ? null : $oldest->phase_since->toDateString(),
                 'put_in_stock_today' => $this->putInStockToday(),
@@ -405,7 +411,8 @@ final readonly class LiveBoard
     }
 
     /**
-     * The batch's card (AC-2, AC-5): its number, product, colour, size, whole units, whole days in its step and its pill.
+     * A record's card (AC-2, AC-5): its number (a batch's B-0147, a piece's P-0007), product, colour, size, whole units, whole days in
+     * its step and its pill.
      *
      * @return array<string, mixed>
      */
@@ -413,6 +420,7 @@ final readonly class LiveBoard
     {
         return [
             'number' => $batch->label,
+            'piece' => $batch->isPiece(),
             'product' => [
                 'name' => $batch->product->name,
                 'deleted' => $batch->product->trashed(),
@@ -431,8 +439,8 @@ final readonly class LiveBoard
     }
 
     /**
-     * The pill of a batch (AC-4): its latest Start or whole-batch Forward/Back move inside two minutes. A start reads "started" while the
-     * batch is still In cutting; a forward or back reads "moved". A split, a joined move and every other entry are never read, so a later
+     * The pill of a record (AC-4): its latest Start or whole-batch Forward/Back move inside two minutes. A start reads "started" while the
+     * record is still In cutting; a forward or back reads "moved". A split, a joined move and every other entry are never read, so a later
      * one never hides a real move.
      */
     private function just(ProductionBatch $batch, ?ProductionBatchMove $latest, CarbonInterface $now): ?string
@@ -455,7 +463,7 @@ final readonly class LiveBoard
     }
 
     /**
-     * The latest Start or whole-batch (outcome = moved) Forward/Back move of each shown batch, in one query. Splits and joins are left
+     * The latest Start or whole-batch (outcome = moved) Forward/Back move of each shown record, in one query. Splits and joins are left
      * out: a joined move on a target that itself moved a minute earlier must not mask "Just moved".
      *
      * @param  list<ProductionBatch>  $batches
