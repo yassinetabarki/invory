@@ -41,14 +41,19 @@ type PhaseViewProps = {
     showAllHref: string;
 };
 
-/** "15 units · 3 batches · 2 products · oldest since 26 Oct 2026". */
+/** "16 units · 3 batches · 1 piece · 2 products · oldest since 26 Oct 2026"; batches and pieces only when there are some. */
 function summary(view: ProgressPhaseView, locale: string): string {
     const count = (value: number, one: string, many: string) =>
         `${formatCount(value, locale)} ${value === 1 ? one : many}`;
 
     return [
         count(view.units, 'unit', 'units'),
-        count(view.batch_count, 'batch', 'batches'),
+        ...(view.batch_count > 0
+            ? [count(view.batch_count, 'batch', 'batches')]
+            : []),
+        ...(view.piece_count > 0
+            ? [count(view.piece_count, 'piece', 'pieces')]
+            : []),
         count(view.product_count, 'product', 'products'),
         ...(view.oldest_since
             ? [`oldest since ${formatDate(view.oldest_since, locale)}`]
@@ -84,16 +89,17 @@ function ForwardButton({
     className?: string;
 }) {
     const variant = variantName(batch);
+    const what = batch.piece ? 'piece' : 'batch';
 
     if (view.next === null) {
         return (
             <ReasonedButton
                 type="button"
                 className={className}
-                aria-label={`Put batch ${batch.number} ${batch.product.name} ${variant} in stock`}
+                aria-label={`Put ${what} ${batch.number} ${batch.product.name} ${variant} in stock`}
                 reason={
                     batch.product.deleted
-                        ? `${batch.product.name} was deleted, so it can't be put in stock. Move the batch back to In cutting and undo it to return its materials.`
+                        ? `${batch.product.name} was deleted, so it can't be put in stock. Move the ${what} back to In cutting and undo it to return its materials.`
                         : null
                 }
                 onClick={() => onAction({ kind: 'stock', batch })}
@@ -108,7 +114,7 @@ function ForwardButton({
             type="button"
             variant="outline"
             className={className}
-            aria-label={`Move batch ${batch.number} ${batch.product.name} ${variant} to ${view.next.name}`}
+            aria-label={`Move ${what} ${batch.number} ${batch.product.name} ${variant} to ${view.next.name}`}
             onClick={() => onAction({ kind: 'forward', batch })}
         >
             Move to {view.next.name}
@@ -139,22 +145,27 @@ function moreItems(
             ? [
                   {
                       key: 'undo',
-                      label: 'Undo batch',
+                      label: batch.piece ? 'Undo one product' : 'Undo batch',
                       destructive: true,
                       run: () => onAction({ kind: 'undo', batch }),
                   },
               ]
             : []),
-        {
-            key: 'ticket',
-            label: `Print ticket ${batch.number}`,
-            run: () => printTickets([batch.id]),
-        },
-        {
-            key: 'unit-codes',
-            label: `Print unit codes ${batch.number}`,
-            run: () => onAction({ kind: 'unit-codes', batch }),
-        },
+        // A piece has no batch number to print and no unit codes (INV-42, ADR-0034).
+        ...(batch.piece
+            ? []
+            : [
+                  {
+                      key: 'ticket',
+                      label: `Print ticket ${batch.number}`,
+                      run: () => printTickets([batch.id]),
+                  },
+                  {
+                      key: 'unit-codes',
+                      label: `Print unit codes ${batch.number}`,
+                      run: () => onAction({ kind: 'unit-codes', batch }),
+                  },
+              ]),
     ];
 }
 
@@ -173,11 +184,13 @@ function MoreMenu({
     sheet?: boolean;
 }) {
     const items = moreItems(batch, view, onAction);
+    const label = `More moves for ${batch.piece ? batch.number : `batch ${batch.number}`}`;
 
     if (sheet) {
         return (
             <BatchMoreSheet
                 number={batch.number}
+                piece={batch.piece}
                 items={items}
                 className={className}
             />
@@ -191,7 +204,7 @@ function MoreMenu({
                     type="button"
                     variant="ghost"
                     className={className}
-                    aria-label={`More moves for batch ${batch.number}`}
+                    aria-label={label}
                 >
                     <MoreHorizontal aria-hidden="true" />
                     <span className="sm:sr-only">More</span>
@@ -245,6 +258,15 @@ function UnitCodesBadge({ batch }: { batch: ProgressBatch }) {
             Unit codes
             {codes.coded < codes.units &&
                 `: ${formatCount(codes.coded, locale)} of ${formatCount(codes.units, locale)}`}
+        </span>
+    );
+}
+
+/** The "Piece" badge, a word in the neutral tint (INV-42, ADR-0034); never colour alone. */
+function PieceBadge() {
+    return (
+        <span className="inline-flex shrink-0 items-center rounded-full bg-neutral px-2 py-0.5 font-sans text-xs font-semibold text-neutral-foreground">
+            Piece
         </span>
     );
 }
@@ -369,9 +391,12 @@ export function PhaseView({
                     >
                         <div className="flex items-start justify-between gap-2">
                             <ProductCell batch={batch} />
-                            <span className="font-mono text-sm">
-                                {batch.number}
-                            </span>
+                            <div className="flex shrink-0 flex-col items-end gap-1">
+                                <span className="font-mono text-sm">
+                                    {batch.number}
+                                </span>
+                                {batch.piece && <PieceBadge />}
+                            </div>
                         </div>
                         <VariantCell batch={batch} />
                         <p className="text-lg font-bold">
@@ -416,7 +441,7 @@ export function PhaseView({
                                 Since
                             </th>
                             <th scope="col" className="px-4 py-2 font-medium">
-                                Batch
+                                Batch · piece
                             </th>
                             <th scope="col" className="px-4 py-2 font-medium">
                                 Product
@@ -448,7 +473,10 @@ export function PhaseView({
                                     </p>
                                 </td>
                                 <td className="px-4 py-2 font-mono">
-                                    {batch.number}
+                                    <span className="inline-flex flex-wrap items-center gap-1.5">
+                                        {batch.number}
+                                        {batch.piece && <PieceBadge />}
+                                    </span>
                                     {batch.unit_codes && (
                                         <p className="mt-1">
                                             <UnitCodesBadge batch={batch} />

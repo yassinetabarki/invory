@@ -1,9 +1,14 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { MoveBatchDialog } from '@/components/production/move-batch-dialog';
 import { jacketRef } from '@/test/fixtures/restocks';
-import { finishing, progressBatch, sewing } from '@/test/fixtures/progress';
+import {
+    finishing,
+    p0007,
+    progressBatch,
+    sewing,
+} from '@/test/fixtures/progress';
 import { sizeListSToXl } from '@/test/fixtures/products';
 import { inertiaMock, resetInertiaMock, respondToHttp } from '@/test/inertia';
 import type { BatchJoin, ProgressBatch, Size } from '@/types/domain';
@@ -214,5 +219,78 @@ describe('move-batch-dialog, the unit codes a move takes (INV-17-f, AC-5)', () =
         expect(screen.getByRole('status')).toHaveTextContent('Moving part');
         expect(screen.queryByText(/Moves the lowest unit numbers/)).toBeNull();
         expect(inertiaMock.http.requests).toHaveLength(0);
+    });
+});
+
+describe('move-batch-dialog, a piece (INV-42, AC-4)', () => {
+    beforeEach(() => resetInertiaMock());
+
+    it('asks a piece no quantity, moves its one unit, and puts 1 unit in stock with the note of where the shelf goes', async () => {
+        const user = userEvent.setup();
+        const move = {
+            batch: p0007,
+            from: sewing,
+            to: finishing,
+            back: false,
+        };
+        const { unmount } = render(
+            <MoveBatchDialog target={move} onClose={() => {}} />,
+        );
+
+        const dialog = within(
+            screen.getByRole('dialog', {
+                name: 'Move to Finishing · Denim Jacket',
+            }),
+        );
+        expect(
+            dialog.getByText('P-0007 · Indigo M · in Sewing: 1 unit'),
+        ).toBeInTheDocument();
+        // No quantity field, no unit codes line and no join/split note for a piece.
+        expect(dialog.queryByLabelText('How many units?')).toBeNull();
+        expect(dialog.queryByText(/Moves the lowest unit numbers/)).toBeNull();
+        expect(screen.getByRole('status')).toBeEmptyDOMElement();
+
+        await user.click(dialog.getByRole('button', { name: 'Move 1 unit' }));
+        expect(inertiaMock.submissions[0]).toMatchObject({
+            action: '/progress/batches/7/moves',
+            method: 'post',
+            data: { from_phase: 11, to_phase: 12, units: '1' },
+        });
+        unmount();
+
+        // Put in stock: the facts, the 5 → 6 note, and its one-unit button.
+        render(
+            <MoveBatchDialog
+                target={{
+                    batch: p0007,
+                    from: finishing,
+                    to: null,
+                    back: false,
+                }}
+                onClose={() => {}}
+            />,
+        );
+        const put = within(
+            screen.getByRole('dialog', {
+                name: 'Put in stock · Denim Jacket',
+            }),
+        );
+        expect(
+            put.getByText('P-0007 · Indigo M · in Finishing: 1 unit'),
+        ).toBeInTheDocument();
+        expect(put.queryByLabelText('How many units?')).toBeNull();
+        expect(
+            put.getByText(
+                'Adds to your finished stock: Indigo M goes from 5 to 6. Recorded as a restock "From production".',
+            ),
+        ).toBeInTheDocument();
+
+        await user.click(
+            put.getByRole('button', { name: 'Put 1 unit in stock' }),
+        );
+        expect(inertiaMock.submissions[1]).toMatchObject({
+            action: '/progress/batches/7/stock',
+            data: { from_phase: 12, units: '1' },
+        });
     });
 });

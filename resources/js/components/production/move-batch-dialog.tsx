@@ -112,10 +112,12 @@ function MoveForm({
     const { locale } = useAppSettings();
     const { batch, from, to } = target;
     const stocking = to === null;
+    // A piece moves its single unit: no field, and the fixed 1 travels with the post (INV-42, ADR-0034).
+    const units = batch.piece ? '1' : '';
     const form = useForm<MoveBatchFormData | PutInStockFormData>(
         stocking
-            ? { from_phase: from.phase, units: '' }
-            : { from_phase: from.phase, to_phase: to.phase, units: '' },
+            ? { from_phase: from.phase, units }
+            : { from_phase: from.phase, to_phase: to.phase, units },
     );
     const { data, errors, processing } = form;
     const moved = (errors as Record<string, string | undefined>).moved;
@@ -149,40 +151,43 @@ function MoveForm({
     // The shelf now plus the units typed, as the restock page adds its typed counts; whole units only.
     const adding = typedUnits(data.units) ?? batch.units;
     const variant = variantName(batch);
-    // INV-31: what the move will do with the units typed (null for Put in stock).
-    const note = stocking
-        ? null
-        : moveNote({
-              batch,
-              typed: data.units,
-              stepName: to.name,
-              join: target.back ? batch.joins.back : batch.joins.forward,
-              locale,
-          });
+    // INV-31: what the move will do with the units typed (null for Put in stock and for a piece, which neither joins nor splits).
+    const note =
+        stocking || batch.piece
+            ? null
+            : moveNote({
+                  batch,
+                  typed: data.units,
+                  stepName: to.name,
+                  join: target.back ? batch.joins.back : batch.joins.forward,
+                  locale,
+              });
 
     return (
         <form noValidate onSubmit={submit} className="flex flex-col gap-4">
-            <FormField
-                id={`${uid}-units`}
-                label="How many units?"
-                hint={`Up to ${formatCount(batch.units, locale)}`}
-                error={errors.units}
-            >
-                {(control) => (
-                    <Input
-                        {...control}
-                        inputMode="numeric"
-                        autoComplete="off"
-                        value={data.units}
-                        className="h-11 font-mono sm:h-9 sm:w-32"
-                        onChange={(event) =>
-                            form.setData('units', event.target.value)
-                        }
-                    />
-                )}
-            </FormField>
+            {!batch.piece && (
+                <FormField
+                    id={`${uid}-units`}
+                    label="How many units?"
+                    hint={`Up to ${formatCount(batch.units, locale)}`}
+                    error={errors.units}
+                >
+                    {(control) => (
+                        <Input
+                            {...control}
+                            inputMode="numeric"
+                            autoComplete="off"
+                            value={data.units}
+                            className="h-11 font-mono sm:h-9 sm:w-32"
+                            onChange={(event) =>
+                                form.setData('units', event.target.value)
+                            }
+                        />
+                    )}
+                </FormField>
+            )}
 
-            {batch.unit_codes !== null && (
+            {!batch.piece && batch.unit_codes !== null && (
                 <p aria-live="polite" className="text-sm">
                     {codes && `Moves the lowest unit numbers: ${codes}.`}
                 </p>
@@ -223,7 +228,13 @@ function MoveForm({
                     className="max-sm:h-11"
                 >
                     {processing && <Spinner />}
-                    {stocking ? 'Put in stock' : 'Move units'}
+                    {stocking
+                        ? batch.piece
+                            ? 'Put 1 unit in stock'
+                            : 'Put in stock'
+                        : batch.piece
+                          ? 'Move 1 unit'
+                          : 'Move units'}
                 </Button>
             </DialogFooter>
         </form>
@@ -234,6 +245,8 @@ function MoveForm({
  * Move to … / Move back to … and Put in stock (INV-5, AC-5 and AC-6): one field,
  * "How many units?". Moving part of a batch splits it (the server says so in its
  * toast); a batch that moved on meanwhile shows the server's sentence and Close.
+ * A piece (INV-42) moves its one unit with no field: "Move 1 unit" / "Put 1 unit
+ * in stock".
  */
 export function MoveBatchDialog({ target, onClose }: MoveBatchDialogProps) {
     const { locale } = useAppSettings();

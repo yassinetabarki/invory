@@ -169,9 +169,11 @@ export function ProgressProductCard({
                     <p className="text-sm text-muted-foreground">
                         <span className="font-mono">{product.sku}</span> ·{' '}
                         {formatCount(card.units, locale)}{' '}
-                        {card.units === 1 ? 'unit' : 'units'} in{' '}
-                        {formatCount(card.batches, locale)}{' '}
-                        {card.batches === 1 ? 'batch' : 'batches'}
+                        {card.units === 1 ? 'unit' : 'units'}
+                        {card.batches > 0 &&
+                            ` in ${formatCount(card.batches, locale)} ${card.batches === 1 ? 'batch' : 'batches'}`}
+                        {card.pieces > 0 &&
+                            ` · ${formatCount(card.pieces, locale)} ${card.pieces === 1 ? 'piece' : 'pieces'}`}
                     </p>
                 </div>
                 {!isMobile && startButton}

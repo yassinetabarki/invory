@@ -19,16 +19,19 @@ export type MoreItem = {
 
 /**
  * The phone card's "More": a bottom sheet with the menu's items, one full-width
- * 48 px row each, titled with the batch number (INV-17, AC-10). Choosing a row
- * closes the sheet, then runs it. Focus is trapped while open, Esc closes it and
- * focus returns to More.
+ * 48 px row each, titled with the batch or piece number (INV-17, AC-10; INV-42).
+ * Choosing a row closes the sheet, then runs it. Focus is trapped while open,
+ * Esc closes it and focus returns to More.
  */
 export function BatchMoreSheet({
     number,
+    piece = false,
     items,
     className,
 }: {
     number: string;
+    /** A piece (INV-42): "More moves for P-0007", never "batch". */
+    piece?: boolean;
     items: MoreItem[];
     className?: string;
 }) {
@@ -41,7 +44,7 @@ export function BatchMoreSheet({
                     type="button"
                     variant="ghost"
                     className={className}
-                    aria-label={`More moves for batch ${number}`}
+                    aria-label={`More moves for ${piece ? number : `batch ${number}`}`}
                 >
                     <MoreHorizontal aria-hidden="true" />
                     <span>More</span>

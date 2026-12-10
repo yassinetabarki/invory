@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import Progress from '@/pages/progress/index';
+import { paginate } from '@/test/fixtures';
 import { colourNamed } from '@/test/fixtures/colours';
 import {
     b0147,
@@ -10,9 +11,13 @@ import {
     b0149,
     cuttingView,
     finishingView,
+    jacketCardWithPiece,
+    pieceOnlyCard,
+    pieceOnlyCuttingView,
     progressProps,
     sewing,
     sewingView,
+    sewingViewWithPiece,
 } from '@/test/fixtures/progress';
 import { jacketRef } from '@/test/fixtures/restocks';
 import { inertiaMock, resetInertiaMock, setPageProps } from '@/test/inertia';
@@ -701,5 +706,150 @@ describe('progress/index, one phase (INV-5, AC-4)', () => {
         expect(
             screen.getByText('Nothing in Sewing matches these filters.'),
         ).toBeInTheDocument();
+    });
+});
+
+describe('progress/index, a piece on Progress (INV-42, AC-4 and AC-6)', () => {
+    beforeEach(() => {
+        resetInertiaMock();
+        device.mobile = false;
+    });
+
+    it('shows the piece as its own row with the Piece badge, the column head "Batch · piece" and "· 1 piece" in the heading', () => {
+        renderPage({
+            filters: { phase: sewing.phase, product: null, colour: null },
+            products: null,
+            phase_view: sewingViewWithPiece,
+        });
+
+        expect(
+            screen.getByText(
+                '16 units · 3 batches · 1 piece · 2 products · oldest since 26 Oct 2026',
+            ),
+        ).toBeInTheDocument();
+
+        const table = screen.getByRole('table', { name: 'In Sewing' });
+        expect(
+            within(table)
+                .getAllByRole('columnheader')
+                .map((header) => header.textContent),
+        ).toEqual([
+            'Since',
+            'Batch · piece',
+            'Product',
+            'Colour · size',
+            'Units',
+            'Moves',
+        ]);
+
+        const cells = cellsOf(table);
+        expect(cells[cells.length - 1].slice(0, 5)).toEqual([
+            '30 Oct 20261 day',
+            'P-0007Piece',
+            'Denim JacketPRD-JKT-001',
+            'Indigo· M',
+            '1',
+        ]);
+
+        // No split, start line or unit codes for a piece.
+        const row = within(within(table).getByRole('row', { name: /P-0007/ }));
+        expect(row.queryByText(/Split from/)).toBeNull();
+        expect(row.queryByText(/started/)).toBeNull();
+        expect(row.queryByText(/Unit codes/)).toBeNull();
+    });
+
+    it('counts a phase holding only a piece as "1 unit · 1 piece · 1 product"', () => {
+        renderPage({
+            filters: { phase: 'cutting', product: null, colour: null },
+            products: null,
+            phase_view: pieceOnlyCuttingView,
+        });
+
+        expect(
+            screen.getByText(
+                '1 unit · 1 piece · 1 product · oldest since 30 Oct 2026',
+            ),
+        ).toBeInTheDocument();
+        expect(screen.queryByText(/\d+ batches?/)).toBeNull();
+    });
+
+    it('reads a product with a piece as "22 units in 6 batches · 1 piece", and "1 unit · 1 piece" alone', () => {
+        renderPage({
+            products: paginate([jacketCardWithPiece, pieceOnlyCard]),
+        });
+
+        const jacket = within(
+            screen.getByRole('region', { name: 'Denim Jacket' }),
+        );
+        expect(
+            jacket.getByText(/22 units in 6 batches · 1 piece/),
+        ).toBeInTheDocument();
+
+        const jeans = within(
+            screen.getByRole('region', { name: 'Denim Jeans 5-pocket' }),
+        );
+        expect(jeans.getByText(/1 unit · 1 piece/)).toBeInTheDocument();
+        expect(jeans.queryByText(/0 batches/)).toBeNull();
+    });
+
+    it('offers Move back to In cutting and, In cutting, Undo one product on the piece\'s "⋯", never the print items', async () => {
+        const { user, unmount } = renderPage({
+            filters: { phase: sewing.phase, product: null, colour: null },
+            products: null,
+            phase_view: sewingViewWithPiece,
+        });
+
+        await user.click(
+            screen.getByRole('button', { name: 'More moves for P-0007' }),
+        );
+        expect(
+            screen.getAllByRole('menuitem').map((item) => item.textContent),
+        ).toEqual(['Move back to In cutting']);
+        await user.keyboard('{Escape}');
+        unmount();
+
+        const cuttingPiece = renderPage({
+            filters: { phase: 'cutting', product: null, colour: null },
+            products: null,
+            phase_view: pieceOnlyCuttingView,
+        });
+        await cuttingPiece.user.click(
+            screen.getByRole('button', { name: 'More moves for P-0007' }),
+        );
+        expect(
+            screen.getAllByRole('menuitem').map((item) => item.textContent),
+        ).toEqual(['Undo one product']);
+    });
+
+    it("keeps the piece's phone card Move and More at 44 px, with the Piece badge in the token colours that hold in dark mode", () => {
+        device.mobile = true;
+        renderPage({
+            filters: { phase: sewing.phase, product: null, colour: null },
+            products: null,
+            phase_view: sewingViewWithPiece,
+        });
+
+        const items = within(
+            screen.getByRole('list', { name: 'In Sewing' }),
+        ).getAllByRole('listitem');
+        const card = within(items[items.length - 1]);
+
+        expect(card.getByText('P-0007')).toBeInTheDocument();
+        expect(card.getByText('Piece')).toHaveClass(
+            'bg-neutral',
+            'text-neutral-foreground',
+        );
+        const move = card.getByRole('button', {
+            name: 'Move piece P-0007 Denim Jacket Indigo M to Finishing',
+        });
+        const more = card.getByRole('button', {
+            name: 'More moves for P-0007',
+        });
+        expect(move).toHaveClass('h-11', 'w-full');
+        expect(more).toHaveClass('h-11', 'w-full');
+        expect(card.getByText('1 unit')).toHaveClass('font-bold');
+        expect(card.getByText(/^In Sewing since/)).toHaveTextContent(
+            'In Sewing since 30 Oct 2026 · 1 day',
+        );
     });
 });

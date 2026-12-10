@@ -70,6 +70,33 @@ export const jeansCard: ProgressProductCard = {
     total: { by_phase: [0, 5, 0], in_production: 5 },
 };
 
+/** INV-42: the jacket's six batches and P-0007: "22 units in 6 batches · 1 piece". */
+export const jacketCardWithPiece: ProgressProductCard = {
+    ...jacketCard,
+    units: 22,
+    pieces: 1,
+    rows: [
+        row('Indigo', null, [4, 11, 4], null),
+        row('Indigo', S, [0, 4, 0], 2),
+        row('Indigo', M, [4, 7, 4], 0),
+        row('Light wash', null, [3, 0, 0], null),
+        row('Light wash', L, [2, 0, 0], 0),
+        row('Light wash', XL, [1, 0, 0], 0),
+    ],
+    total: { by_phase: [7, 11, 4], in_production: 22 },
+};
+
+/** INV-42: a product in production as one piece alone: "1 unit · 1 piece". */
+export const pieceOnlyCard: ProgressProductCard = {
+    product: jeansRef,
+    units: 1,
+    batches: 0,
+    pieces: 1,
+    one_size: false,
+    rows: [row('Indigo', S, [1, 0, 0], 0)],
+    total: { by_phase: [1, 0, 0], in_production: 1 },
+};
+
 export function progressBatch(
     number: string,
     product: RestockProductRef,
@@ -153,6 +180,16 @@ export const b0150 = progressBatch(
     5,
 );
 
+/**
+ * P-0007, the jacket in Indigo M (INV-42): a piece of one unit, never split,
+ * without start line, unit codes or joins. Its colour and size are on the shelf
+ * 5, so Put in stock reads "Indigo M goes from 5 to 6".
+ */
+export const p0007: ProgressBatch = {
+    ...progressBatch('P-0007', jacketRef, 'Indigo', M, 1, '2026-10-30', 1, 5),
+    piece: true,
+};
+
 export const sewingView: ProgressPhaseView = {
     phase: sewing,
     previous: cutting,
@@ -163,6 +200,27 @@ export const sewingView: ProgressPhaseView = {
     product_count: 2,
     oldest_since: '2026-10-26',
     batches: paginate([b0146, b0147, b0149]),
+};
+
+/** INV-42: Sewing holds its three batches and P-0007: "16 units · 3 batches · 1 piece · 2 products". */
+export const sewingViewWithPiece: ProgressPhaseView = {
+    ...sewingView,
+    units: 16,
+    piece_count: 1,
+    batches: paginate([b0146, b0147, b0149, p0007]),
+};
+
+/** INV-42: a phase holding only P-0007 reads "1 unit · 1 piece · 1 product". */
+export const pieceOnlyCuttingView: ProgressPhaseView = {
+    phase: cutting,
+    previous: null,
+    next: sewing,
+    units: 1,
+    batch_count: 0,
+    piece_count: 1,
+    product_count: 1,
+    oldest_since: '2026-10-30',
+    batches: paginate([p0007]),
 };
 
 export const finishingView: ProgressPhaseView = {

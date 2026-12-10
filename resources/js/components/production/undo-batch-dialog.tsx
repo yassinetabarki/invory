@@ -57,7 +57,7 @@ export function undoText(
     return `${takes} and gives back what was cut: ${list}.`;
 }
 
-/** Undo batch B-0150? (INV-5, AC-6): only for a batch In cutting. */
+/** Undo batch B-0150? (INV-5, AC-6): only for a batch In cutting. A piece reads "Undo P-0007?" · "Keep it" / "Undo it" (INV-42). */
 export function UndoBatchDialog({ batch, onClose }: UndoBatchDialogProps) {
     const { locale } = useAppSettings();
     const { get, cancel } = useHttp<Record<string, never>, UndoBatchPreview>();
@@ -107,7 +107,10 @@ export function UndoBatchDialog({ batch, onClose }: UndoBatchDialogProps) {
                 onSuccess: () => onClose(),
                 onError: (errors) =>
                     setError(
-                        errors.undo ?? "Couldn't undo the batch. Try again.",
+                        errors.undo ??
+                            (batch.piece
+                                ? "Couldn't undo the piece. Try again."
+                                : "Couldn't undo the batch. Try again."),
                     ),
                 onFinish: () => setProcessing(false),
             },
@@ -128,7 +131,11 @@ export function UndoBatchDialog({ batch, onClose }: UndoBatchDialogProps) {
             <AlertDialogContent>
                 <AlertDialogHeader>
                     <AlertDialogTitle>
-                        Undo batch {batch?.number}?
+                        {batch?.piece ? (
+                            `Undo ${batch.number}?`
+                        ) : (
+                            <>Undo batch {batch?.number}?</>
+                        )}
                     </AlertDialogTitle>
                     <AlertDialogDescription>
                         {batch && undoText(batch, loaded, locale)}
@@ -155,7 +162,7 @@ export function UndoBatchDialog({ batch, onClose }: UndoBatchDialogProps) {
                         ))}
                     </ul>
                 )}
-                {loaded !== null && loaded.unit_codes > 0 && (
+                {!batch?.piece && loaded !== null && loaded.unit_codes > 0 && (
                     <p className="inline-flex items-center gap-1.5 text-sm text-warning-foreground">
                         <TriangleAlert
                             className="size-4 shrink-0"
@@ -176,7 +183,7 @@ export function UndoBatchDialog({ batch, onClose }: UndoBatchDialogProps) {
                 )}
                 <AlertDialogFooter>
                     <AlertDialogCancel disabled={processing}>
-                        Keep batch
+                        {batch?.piece ? 'Keep it' : 'Keep batch'}
                     </AlertDialogCancel>
                     <AlertDialogAction
                         variant="destructive"
@@ -187,7 +194,7 @@ export function UndoBatchDialog({ batch, onClose }: UndoBatchDialogProps) {
                         }}
                     >
                         {processing && <Spinner />}
-                        Undo batch
+                        {batch?.piece ? 'Undo it' : 'Undo batch'}
                     </AlertDialogAction>
                 </AlertDialogFooter>
             </AlertDialogContent>
