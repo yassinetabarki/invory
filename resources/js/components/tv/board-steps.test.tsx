@@ -1,10 +1,13 @@
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vite-plus/test';
 import { BoardSteps } from '@/components/tv/board-steps';
+import { formatProductionLine } from '@/components/tv/board-format';
 import {
     tvBoardCompact,
     tvBoardData,
     tvBoardNarrow,
+    tvBoardPiece,
+    tvBoardPieceOnly,
 } from '@/test/fixtures/tv-board';
 import type { TvBoardData } from '@/types/domain';
 
@@ -212,7 +215,7 @@ describe('the board production zone (INV-40-e)', () => {
         const pressing = column('Pressing');
         expect(
             pressing.querySelector('[data-slot="step-figures"]'),
-        ).toHaveTextContent('0 units · 0 batches');
+        ).toHaveTextContent('0 units');
         expect(
             within(pressing).getByText('Nothing in Pressing'),
         ).toBeInTheDocument();
@@ -404,5 +407,141 @@ describe('the board production zone (INV-40-e)', () => {
             ),
         ).toBeNull();
         expect(document.querySelector('[class*="animate-"]')).toBeNull();
+    });
+});
+
+describe('the board production zone with pieces (INV-42-m)', () => {
+    it('draws a piece as a card: P-0007, 1 unit, Indigo · M and Just started', () => {
+        renderSteps({
+            production: tvBoardPieceOnly.production,
+            steps: tvBoardPieceOnly.steps,
+        });
+
+        const piece = cardOf('P-0007');
+
+        expect(
+            piece.querySelector('[data-slot="product-name"]'),
+        ).toHaveTextContent('Denim Jacket');
+        expect(piece.querySelector('[data-slot="units"]')).toHaveTextContent(
+            '1 unit',
+        );
+        expect(piece.querySelector('[data-slot="variant"]')).toHaveTextContent(
+            'Indigo · M',
+        );
+        expect(within(piece).getByText('today')).toBeInTheDocument();
+        expect(within(piece).getByText('Just started')).toHaveAttribute(
+            'data-slot',
+            'pill',
+        );
+        expect(piece).toHaveTextContent(
+            'P-0007, Denim Jacket, Indigo M, 1 unit, in In cutting since today, Just started',
+        );
+    });
+
+    it('counts the piece apart from the batches in its column', () => {
+        renderSteps({
+            production: tvBoardPiece.production,
+            steps: tvBoardPiece.steps,
+        });
+
+        expect(
+            column('In cutting').querySelector('[data-slot="step-figures"]'),
+        ).toHaveTextContent('8 units · 3 batches · 1 piece');
+        // The columns without a piece keep today's words.
+        expect(
+            column('Sewing').querySelector('[data-slot="step-figures"]'),
+        ).toHaveTextContent('15 units · 3 batches');
+        expect(
+            column('Finishing').querySelector('[data-slot="step-figures"]'),
+        ).toHaveTextContent('4 units · 1 batch');
+    });
+
+    it('words the overflow line without calling a piece a batch', () => {
+        const { rerender } = renderSteps({
+            production: tvBoardPiece.production,
+            steps: tvBoardPiece.steps,
+        });
+
+        expect(screen.getByText('and 1 more')).toHaveAttribute(
+            'data-slot',
+            'more-batches',
+        );
+
+        const cutting: BoardStep = { ...tvBoardData.steps[0], more: 4 };
+
+        rerender(
+            <BoardSteps
+                production={tvBoardData.production}
+                steps={[cutting]}
+                compact={false}
+                narrow={false}
+                locale="en"
+            />,
+        );
+
+        expect(screen.getByText('and 4 more batches')).toHaveAttribute(
+            'data-slot',
+            'more-batches',
+        );
+    });
+
+    it('keeps a piece-only board open and never says 0 batches', () => {
+        renderSteps({
+            production: tvBoardPieceOnly.production,
+            steps: tvBoardPieceOnly.steps,
+        });
+
+        expect(screen.queryByText('Nothing in production')).toBeNull();
+        expect(
+            screen.getByRole('heading', { level: 2, name: 'In cutting' }),
+        ).toBeInTheDocument();
+        expect(
+            column('In cutting').querySelector('[data-slot="step-figures"]'),
+        ).toHaveTextContent('1 unit · 1 piece');
+        expect(document.body).not.toHaveTextContent('0 batches');
+
+        // An empty column names no batch either; its units and its sentence say it.
+        expect(
+            column('Sewing').querySelector('[data-slot="step-figures"]'),
+        ).toHaveTextContent('0 units');
+        expect(
+            within(column('Sewing')).getByText('Nothing in Sewing'),
+        ).toBeInTheDocument();
+
+        const piece = cardOf('P-0007');
+        expect(piece).toHaveClass(
+            'bg-info',
+            'border-primary',
+            'text-info-foreground',
+        );
+        expect(piece.querySelector('[data-slot="pill"]')).toHaveTextContent(
+            'Just started',
+        );
+    });
+
+    it('names the piece on the production line and keeps No batch in production for nothing at all', () => {
+        expect(formatProductionLine(tvBoardPiece.production, 'en')).toBe(
+            '7 batches · 1 piece · 2 products · oldest since 25 Oct 2026',
+        );
+        expect(formatProductionLine(tvBoardPieceOnly.production, 'en')).toBe(
+            '1 piece · 1 product · oldest since 30 Oct 2026',
+        );
+        // No piece: today's line, word for word.
+        expect(formatProductionLine(tvBoardData.production, 'en')).toBe(
+            '7 batches · 2 products · oldest since 25 Oct 2026',
+        );
+        expect(
+            formatProductionLine(
+                {
+                    units: 0,
+                    batches: 0,
+                    pieces: 0,
+                    products: 0,
+                    oldest_since: null,
+                    put_in_stock_today: 0,
+                },
+                'en',
+            ),
+        ).toBe('No batch in production');
     });
 });

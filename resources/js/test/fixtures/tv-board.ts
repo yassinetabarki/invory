@@ -312,3 +312,99 @@ export const tvBoardCompact: TvBoardData = {
     compact: true,
     narrow: false,
 };
+
+/**
+ * P-0007, the one Start one product created (INV-42-m): one unit of Denim
+ * Jacket in Indigo M, in its first minutes In cutting, so the server sends
+ * "Just started".
+ */
+const pieceCard: TvBoardData['steps'][number]['cards'][number] = {
+    number: 'P-0007',
+    piece: true,
+    product: denimJacket,
+    colour: indigo,
+    size: { label: 'M' },
+    one_size: false,
+    units: 1,
+    since_days: 0,
+    just: 'started',
+};
+
+/**
+ * The default board with one piece (INV-42-m): P-0007 is In cutting's fourth
+ * record, and B-0152 has the lower production id on the same day, so the
+ * server keeps B-0150, B-0151 and B-0152 as cards and leaves the piece in
+ * `more`. The unit rises to 27, the column reads "8 units · 3 batches · 1
+ * piece" and the overflow "and 1 more". The orders are the default board's;
+ * the piece's own card is the piece-only board below.
+ */
+export const tvBoardPiece: TvBoardData = {
+    ...tvBoardData,
+    production: {
+        units: 27,
+        batches: 7,
+        pieces: 1,
+        products: 2,
+        oldest_since: '2026-10-25',
+        put_in_stock_today: 38,
+    },
+    steps: [
+        {
+            ref: 'cutting',
+            name: 'In cutting',
+            units: 8,
+            batches: 3,
+            pieces: 1,
+            more: 1,
+            cards: tvBoardData.steps[0].cards,
+        },
+        tvBoardData.steps[1],
+        tvBoardData.steps[2],
+    ],
+};
+
+/**
+ * A board holding one piece and nothing else (INV-42-m): the zone is not
+ * empty, the column reads "1 unit · 1 piece" (never "0 batches") and the
+ * production line "1 piece · 1 product · oldest since 30 Oct 2026".
+ */
+export const tvBoardPieceOnly: TvBoardData = {
+    ...tvBoardData,
+    production: {
+        units: 1,
+        batches: 0,
+        pieces: 1,
+        products: 1,
+        oldest_since: '2026-10-30',
+        put_in_stock_today: 38,
+    },
+    steps: [
+        {
+            ref: 'cutting',
+            name: 'In cutting',
+            units: 1,
+            batches: 0,
+            pieces: 1,
+            more: 0,
+            cards: [pieceCard],
+        },
+        {
+            ref: 11,
+            name: 'Sewing',
+            units: 0,
+            batches: 0,
+            pieces: 0,
+            more: 0,
+            cards: [],
+        },
+        {
+            ref: 12,
+            name: 'Finishing',
+            units: 0,
+            batches: 0,
+            pieces: 0,
+            more: 0,
+            cards: [],
+        },
+    ],
+};

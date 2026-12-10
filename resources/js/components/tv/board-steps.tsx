@@ -5,7 +5,7 @@ import {
     BOARD_TYPE,
     NOTHING_IN_PRODUCTION,
     NOTHING_IN_PRODUCTION_SENTENCE,
-    formatMoreBatches,
+    formatMore,
     formatNothingIn,
 } from '@/components/tv/board-format';
 import { formatCount } from '@/lib/format';
@@ -22,11 +22,12 @@ type BoardStepsProps = {
 };
 
 /**
- * The board's production zone (INV-40-e): one column per step in path order,
- * In cutting first and Put in stock never a column, each with its name, the
- * server's units and batches, and a list of its batches oldest first. With no
- * batch at all the zone says so instead. Nothing here is focusable and nothing
- * is added up: every figure and cap is the server's.
+ * The board's production zone (INV-40-e, INV-42-m): one column per step in path
+ * order, In cutting first and Put in stock never a column, each with its name,
+ * the server's units, batches and pieces, and a list of its records oldest
+ * first. Batches and pieces are named only when above 0. With neither at all
+ * the zone says so instead. Nothing here is focusable and nothing is added up:
+ * every figure and cap is the server's.
  */
 export function BoardSteps({
     production,
@@ -35,7 +36,7 @@ export function BoardSteps({
     narrow,
     locale,
 }: BoardStepsProps) {
-    if (production.batches === 0) {
+    if (production.batches === 0 && production.pieces === 0) {
         return (
             <div
                 data-slot="production-empty"
@@ -86,14 +87,34 @@ export function BoardSteps({
                         className="mt-1 text-muted-foreground"
                         style={{ fontSize: BOARD_TYPE.body }}
                     >
-                        <span className="font-mono tabular-nums">
-                            {formatCount(step.units, locale)}
-                        </span>{' '}
-                        {step.units === 1 ? 'unit' : 'units'} ·{' '}
-                        <span className="font-mono tabular-nums">
-                            {formatCount(step.batches, locale)}
-                        </span>{' '}
-                        {step.batches === 1 ? 'batch' : 'batches'}
+                        <StepFigure
+                            value={step.units}
+                            singular="unit"
+                            plural="units"
+                            locale={locale}
+                        />
+                        {step.batches > 0 && (
+                            <>
+                                {' · '}
+                                <StepFigure
+                                    value={step.batches}
+                                    singular="batch"
+                                    plural="batches"
+                                    locale={locale}
+                                />
+                            </>
+                        )}
+                        {step.pieces > 0 && (
+                            <>
+                                {' · '}
+                                <StepFigure
+                                    value={step.pieces}
+                                    singular="piece"
+                                    plural="pieces"
+                                    locale={locale}
+                                />
+                            </>
+                        )}
                     </p>
 
                     <div
@@ -129,11 +150,33 @@ export function BoardSteps({
                             className="mt-2 text-muted-foreground"
                             style={{ fontSize: BOARD_TYPE.body }}
                         >
-                            {formatMoreBatches(step.more, locale)}
+                            {formatMore(step.more, step.pieces, locale)}
                         </p>
                     )}
                 </section>
             ))}
         </div>
+    );
+}
+
+/** One figure of a column's counts (INV-42-m): the number in mono digits and its noun. */
+function StepFigure({
+    value,
+    singular,
+    plural,
+    locale,
+}: {
+    value: number;
+    singular: string;
+    plural: string;
+    locale: string;
+}) {
+    return (
+        <>
+            <span className="font-mono tabular-nums">
+                {formatCount(value, locale)}
+            </span>{' '}
+            {value === 1 ? singular : plural}
+        </>
     );
 }

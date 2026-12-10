@@ -57,25 +57,43 @@ export function formatTvTime(date: Date, locale: string): string {
 }
 
 /**
- * "7 batches · 2 products · oldest since 25 Oct 2026", or "No batch in
- * production" when nothing is being made. Every figure is the server's.
+ * "7 batches · 1 piece · 2 products · oldest since 25 Oct 2026", "1 piece · 1
+ * product · oldest since 30 Oct 2026" for a piece-only board (INV-42-m), or
+ * "No batch in production" when there is neither a batch nor a piece. Batches
+ * and pieces are named only when above 0, so a board holding only a piece never
+ * reads "0 batches". Every figure is the server's.
  */
 export function formatProductionLine(
     production: TvBoardData['production'],
     locale: string,
 ): string {
-    if (production.batches === 0) {
+    if (production.batches === 0 && production.pieces === 0) {
         return 'No batch in production';
     }
 
-    const parts = [
-        `${formatCount(production.batches, locale)} ${
-            production.batches === 1 ? 'batch' : 'batches'
-        }`,
+    const parts: string[] = [];
+
+    if (production.batches > 0) {
+        parts.push(
+            `${formatCount(production.batches, locale)} ${
+                production.batches === 1 ? 'batch' : 'batches'
+            }`,
+        );
+    }
+
+    if (production.pieces > 0) {
+        parts.push(
+            `${formatCount(production.pieces, locale)} ${
+                production.pieces === 1 ? 'piece' : 'pieces'
+            }`,
+        );
+    }
+
+    parts.push(
         `${formatCount(production.products, locale)} ${
             production.products === 1 ? 'product' : 'products'
         }`,
-    ];
+    );
 
     if (production.oldest_since !== null) {
         parts.push(
@@ -104,8 +122,20 @@ export function formatNothingIn(stepName: string): string {
     return `Nothing in ${stepName}`;
 }
 
-/** A column's left-out batches: "and 4 more batches" (the server's count). */
-export function formatMoreBatches(more: number, locale: string): string {
+/**
+ * A column's left-out records (INV-42-m): "and 4 more" when the column holds a
+ * piece, so a piece is never called a batch, and "and 4 more batches" when it
+ * does not. The count is the server's.
+ */
+export function formatMore(
+    more: number,
+    pieces: number,
+    locale: string,
+): string {
+    if (pieces > 0) {
+        return `and ${formatCount(more, locale)} more`;
+    }
+
     return `and ${formatCount(more, locale)} more ${
         more === 1 ? 'batch' : 'batches'
     }`;
