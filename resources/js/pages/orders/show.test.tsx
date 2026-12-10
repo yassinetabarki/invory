@@ -1,19 +1,29 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import {
+    fireEvent,
+    render,
+    screen,
+    waitFor,
+    within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import OrdersShow from '@/pages/orders/show';
 import { indigo, linaTracker, sizeIds, withOneSize } from '@/test/fixtures';
 import { boutiqueLina, ines, ref } from '@/test/fixtures/clients';
+import { sizeListSToXl, stockByColour } from '@/test/fixtures/products';
 import {
     inertiaMock,
     resetInertiaMock,
+    respondToHttp,
     setFormState,
     setPageProps,
 } from '@/test/inertia';
 import type {
+    OrderBatchFill,
     OrderLine,
     OrderProduct,
     OrderShowProps,
+    StartBatchPreview,
     TrackerLine,
 } from '@/types/domain';
 
@@ -87,6 +97,50 @@ const props: OrderShowProps = {
     },
     tracker: linaTracker,
 };
+
+/** INV-42-g's golden line: Indigo 10 · 20 · 15 · 5 to deliver, shelf 2 · 5 · 3 · 1 → 8 · 15 · 12 · 4. */
+const orderFill: OrderBatchFill = {
+    product: {
+        id: 1,
+        name: 'Denim Jacket',
+        sku: 'PRD-JKT-001',
+        status: 'active',
+        deleted: false,
+    },
+    sizes: sizeListSToXl.sizes,
+    one_size: false,
+    stock: stockByColour(sizeListSToXl, [['Indigo', [2, 5, 3, 1]]]),
+    can_produce: 112,
+    bottleneck: null,
+    fill: {
+        [indigo.id]: {
+            [sizeIds.S]: '8',
+            [sizeIds.M]: '15',
+            [sizeIds.L]: '12',
+            [sizeIds.XL]: '4',
+        },
+    },
+    total: 39,
+    startable: true,
+};
+
+const orderFillPreview: StartBatchPreview = {
+    units: 39,
+    rows: [],
+    has_composition: false,
+    max_cuttable: null,
+    short_message: null,
+};
+
+function respondOrder() {
+    respondToHttp(({ path }) => {
+        if (path === '/orders/7/lines/70/production') {
+            return orderFill;
+        }
+
+        return path.endsWith('/materials') ? orderFillPreview : null;
+    });
+}
 
 /** Renders the page with the tracker landed (or not, or rescued), as the mocked `<Deferred>` reads the page props. */
 function renderShow(showProps: OrderShowProps = props, rescued: string[] = []) {
@@ -331,6 +385,65 @@ describe('orders/show page (INV-14)', () => {
                 }),
             ).toBeVisible();
         }
+    });
+
+    it('opens Start batch from the split main segment with the line fill, and returns focus after Cancel (AC-2)', async () => {
+        const user = userEvent.setup();
+        respondOrder();
+        renderShow();
+
+        const main = card('Denim Jacket').getByRole('button', {
+            name: 'Start batch',
+        });
+
+        await user.click(main);
+
+        const dialog = within(
+            await screen.findByRole('dialog', { name: 'Start batch' }),
+        );
+
+        expect(
+            await dialog.findByText(
+                (_, element) =>
+                    element?.textContent ===
+                    'Product · Denim Jacket, PRD-JKT-001',
+            ),
+        ).toBeVisible();
+        expect(dialog.getByText(/Can produce now/)).toHaveTextContent(
+            'Can produce now 112',
+        );
+        expect(await dialog.findByLabelText('Indigo S')).toHaveValue('8');
+        expect(
+            inertiaMock.http.requests.filter(
+                (request) => request.path === '/orders/7/lines/70/production',
+            ),
+        ).toHaveLength(1);
+
+        await user.click(dialog.getByRole('button', { name: 'Cancel' }));
+
+        await waitFor(() => expect(main).toHaveFocus());
+    });
+
+    it('leaves One product for k: no batch window and no line read (AC-2)', async () => {
+        const user = userEvent.setup();
+        respondOrder();
+        renderShow();
+
+        await user.click(
+            card('Denim Jacket').getByRole('button', {
+                name: 'More ways to start production for Denim Jacket',
+            }),
+        );
+        await user.click(
+            screen.getByRole('menuitem', { name: 'One product (1 piece)' }),
+        );
+
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+        expect(
+            inertiaMock.http.requests.filter(
+                (request) => request.path === '/orders/7/lines/70/production',
+            ),
+        ).toHaveLength(0);
     });
 
     it('marks Indigo S 2 and L 3 delivered from the window: fields where the shelf covers, "Up to", the note (AC-3)', () => {

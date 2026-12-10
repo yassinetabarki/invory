@@ -2,10 +2,17 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { StartBatchDialog } from '@/components/production/start-batch-dialog';
-import { jacketLine, jacketRef } from '@/test/fixtures/restocks';
+import { indigo, sizeIds } from '@/test/fixtures';
 import { colourNamed } from '@/test/fixtures/colours';
+import { sizeListSToXl, stockByColour } from '@/test/fixtures/products';
+import { jacketLine, jacketRef } from '@/test/fixtures/restocks';
 import { inertiaMock, resetInertiaMock, respondToHttp } from '@/test/inertia';
-import type { StartBatchLine, StartBatchPreview } from '@/types/domain';
+import type {
+    BatchesStarted,
+    OrderBatchFill,
+    StartBatchLine,
+    StartBatchPreview,
+} from '@/types/domain';
 
 vi.mock('@inertiajs/react', async (importOriginal) => {
     const { createInertiaModule } = await import('@/test/inertia');
@@ -76,6 +83,110 @@ const preview16: StartBatchPreview = {
     max_cuttable: 112,
     short_message: null,
 };
+
+const orderPath = '/orders/7/lines/70/production';
+
+/** Boutique Lina's golden line (INV-42-g): Indigo 10 · 20 · 15 · 5 to deliver, shelf 2 · 5 · 3 · 1 → 8 · 15 · 12 · 4. */
+const orderFill: OrderBatchFill = {
+    ...startLine,
+    stock: stockByColour(sizeListSToXl, [['Indigo', [2, 5, 3, 1]]]),
+    fill: {
+        [indigo.id]: {
+            [sizeIds.S]: '8',
+            [sizeIds.M]: '15',
+            [sizeIds.L]: '12',
+            [sizeIds.XL]: '4',
+        },
+    },
+    total: 39,
+    startable: true,
+};
+
+const preview39: StartBatchPreview = {
+    units: 39,
+    rows: [
+        {
+            material: material(1, 'Denim 12oz Indigo', 'm'),
+            quantity: '77.2200',
+            in_stock: '250.0000',
+            after: '172.7800',
+            short_by: null,
+            colour: null,
+            missing: false,
+            not_returned: null,
+        },
+        {
+            material: material(2, 'Metal shank button 17mm', 'pc'),
+            quantity: '312.0000',
+            in_stock: '900.0000',
+            after: '588.0000',
+            short_by: null,
+            colour: null,
+            missing: false,
+            not_returned: null,
+        },
+        {
+            material: material(3, 'Polyester thread', 'm'),
+            quantity: '4914.0000',
+            in_stock: '20000.0000',
+            after: '15086.0000',
+            short_by: null,
+            colour: null,
+            missing: false,
+            not_returned: null,
+        },
+        {
+            material: material(4, 'Woven brand label', 'pc'),
+            quantity: '39.0000',
+            in_stock: '400.0000',
+            after: '361.0000',
+            short_by: null,
+            colour: null,
+            missing: false,
+            not_returned: null,
+        },
+    ],
+    has_composition: true,
+    max_cuttable: 112,
+    short_message: null,
+};
+
+const startedFour: BatchesStarted = {
+    product: 'Denim Jacket',
+    units: 39,
+    batches: [
+        { id: 21, number: 'B-0153', colour: 'Indigo', size: 'S', units: 8 },
+        { id: 22, number: 'B-0154', colour: 'Indigo', size: 'M', units: 15 },
+        { id: 23, number: 'B-0155', colour: 'Indigo', size: 'L', units: 12 },
+        { id: 24, number: 'B-0156', colour: 'Indigo', size: 'XL', units: 4 },
+    ],
+    unit_labels: null,
+};
+
+function respondOrder(fill: OrderBatchFill = orderFill) {
+    respondToHttp(({ path }) => {
+        if (path === orderPath) {
+            return fill;
+        }
+
+        return path.endsWith('/materials') ? preview39 : startLine;
+    });
+}
+
+function renderOrder(onClose = vi.fn()) {
+    return render(
+        <StartBatchDialog
+            open
+            preset={null}
+            fromOrder={{ orderId: 7, lineId: 70 }}
+            onClose={onClose}
+        />,
+    );
+}
+
+function orderDialog() {
+    return within(screen.getByRole('dialog', { name: 'Start batch' }));
+}
 
 describe('StartBatchDialog (INV-5, AC-2)', () => {
     beforeEach(() => {
@@ -657,4 +768,368 @@ describe('StartBatchDialog (INV-5, AC-2)', () => {
             open.mockRestore();
         },
     );
+});
+
+describe('StartBatchDialog from an order (INV-42, AC-2)', () => {
+    beforeEach(() => {
+        resetInertiaMock();
+        respondOrder();
+    });
+
+    it('opens the frame at once, then the fixed product and the hint, with no picker (AC-2)', async () => {
+        renderOrder();
+
+        const dialog = orderDialog();
+
+        expect(
+            dialog.getByText(
+                'Make products for your shelf. Materials are taken out of stock now.',
+            ),
+        ).toBeVisible();
+        expect(
+            await dialog.findByText(
+                "Filled with the units the shelf can't cover. Change them before you start.",
+            ),
+        ).toBeVisible();
+        expect(
+            await dialog.findByText(
+                (_, element) =>
+                    element?.textContent ===
+                    'Product · Denim Jacket, PRD-JKT-001',
+            ),
+        ).toBeVisible();
+        expect(dialog.getByText(/Can produce now/)).toHaveTextContent(
+            'Can produce now 112',
+        );
+        expect(dialog.queryByRole('combobox')).not.toBeInTheDocument();
+        expect(
+            inertiaMock.http.requests.filter(
+                (request) => request.path === orderPath,
+            ),
+        ).toHaveLength(1);
+    });
+
+    it('pre-fills 8 / 15 / 12 / 4 with shelf 2 / 5 / 3 / 1, the total and materials, and keeps every field editable (AC-2)', async () => {
+        const user = userEvent.setup();
+
+        renderOrder();
+
+        const dialog = orderDialog();
+        const sizeS = await dialog.findByLabelText('Indigo S');
+        const sizeM = await dialog.findByLabelText('Indigo M');
+        const sizeL = await dialog.findByLabelText('Indigo L');
+        const sizeXL = await dialog.findByLabelText('Indigo XL');
+
+        expect(sizeS).toHaveValue('8');
+        expect(sizeS).toHaveAccessibleDescription('Shelf 2');
+        expect(sizeM).toHaveValue('15');
+        expect(sizeM).toHaveAccessibleDescription('Shelf 5');
+        expect(sizeL).toHaveValue('12');
+        expect(sizeL).toHaveAccessibleDescription('Shelf 3');
+        expect(sizeXL).toHaveValue('4');
+        expect(sizeXL).toHaveAccessibleDescription('Shelf 1');
+        expect(
+            dialog.getByText(
+                'Total 39 units · 4 batches (Indigo S 8, Indigo M 15, Indigo L 12, Indigo XL 4)',
+            ),
+        ).toBeVisible();
+
+        const table = await dialog.findByRole(
+            'table',
+            { name: 'Materials for 39 units' },
+            { timeout: 2000 },
+        );
+
+        expect(within(table).getByText('77.22 m')).toBeVisible();
+        expect(within(table).getByText('312 pc')).toBeVisible();
+        expect(within(table).getByText('4,914 m')).toBeVisible();
+        expect(within(table).getByText('39 pc')).toBeVisible();
+        expect(
+            dialog.getByRole('checkbox', {
+                name: 'Also print a QR code for each unit',
+            }),
+        ).not.toBeChecked();
+
+        await user.clear(sizeL);
+        await user.type(sizeL, '10');
+        expect(sizeL).toHaveValue('10');
+    });
+
+    it('posts the edited grid, asks the line once, and ends with the way back to Progress (AC-2)', async () => {
+        const user = userEvent.setup();
+        const onClose = vi.fn();
+
+        renderOrder(onClose);
+
+        const dialog = orderDialog();
+        const sizeL = await dialog.findByLabelText('Indigo L');
+        await user.clear(sizeL);
+        await user.type(sizeL, '10');
+        await user.click(dialog.getByRole('button', { name: 'Start batch' }));
+
+        expect(inertiaMock.router.post).toHaveBeenCalledWith(
+            '/progress/batches',
+            {
+                product_id: 1,
+                units: {
+                    [indigo.id]: {
+                        [sizeIds.S]: '8',
+                        [sizeIds.M]: '15',
+                        [sizeIds.L]: '10',
+                        [sizeIds.XL]: '4',
+                    },
+                },
+                unit_labels: false,
+            },
+            expect.anything(),
+        );
+        expect(
+            inertiaMock.http.requests.filter(
+                (request) => request.path === orderPath,
+            ),
+        ).toHaveLength(1);
+
+        const options = inertiaMock.router.post.mock.calls[0][2] as {
+            onFlash: (flash: unknown) => void;
+        };
+        act(() => options.onFlash({ batches_started: startedFour }));
+
+        expect(dialog.getByText('4 batches started')).toBeVisible();
+        expect(
+            dialog.getByText(
+                '39 units of Denim Jacket started. Materials taken out of stock.',
+            ),
+        ).toBeVisible();
+        expect(
+            dialog.getByText(
+                'The order is served from the shelf: put the batch in stock, then mark the units delivered.',
+            ),
+        ).toBeVisible();
+        expect(
+            dialog.getByRole('link', { name: 'See them on Progress' }),
+        ).toHaveAttribute('href', '/progress?product=1');
+        expect(
+            dialog.getByText(
+                '4 tickets to print: B-0153 · Indigo S · 8 units, B-0154 · Indigo M · 15 units, B-0155 · Indigo L · 12 units, B-0156 · Indigo XL · 4 units',
+            ),
+        ).toBeVisible();
+        expect(
+            dialog.getByRole('button', { name: 'Print 4 tickets' }),
+        ).toBeVisible();
+
+        await user.click(dialog.getByRole('button', { name: 'Done' }));
+        expect(onClose).toHaveBeenCalled();
+    });
+
+    it('says See it on Progress for one batch (AC-2)', async () => {
+        const user = userEvent.setup();
+
+        renderOrder();
+
+        const dialog = orderDialog();
+        await dialog.findByLabelText('Indigo S');
+        await user.click(dialog.getByRole('button', { name: 'Start batch' }));
+
+        const options = inertiaMock.router.post.mock.calls[0][2] as {
+            onFlash: (flash: unknown) => void;
+        };
+        act(() =>
+            options.onFlash({
+                batches_started: {
+                    product: 'Denim Jacket',
+                    units: 8,
+                    batches: [
+                        {
+                            id: 21,
+                            number: 'B-0153',
+                            colour: 'Indigo',
+                            size: 'S',
+                            units: 8,
+                        },
+                    ],
+                    unit_labels: null,
+                },
+            }),
+        );
+
+        expect(
+            dialog.getByRole('link', { name: 'See it on Progress' }),
+        ).toHaveAttribute('href', '/progress?product=1');
+    });
+
+    it('shows Nothing to start with Close only when the fill cannot start (AC-2)', async () => {
+        respondOrder({ ...orderFill, startable: false });
+        const onClose = vi.fn();
+        const user = userEvent.setup();
+
+        renderOrder(onClose);
+
+        const dialog = orderDialog();
+
+        expect(
+            await dialog.findByRole('heading', { name: 'Nothing to start' }),
+        ).toBeVisible();
+        expect(
+            dialog.getByText(
+                'The shelf covers these units now, or the order changed. Close and check the order.',
+            ),
+        ).toBeVisible();
+        expect(dialog.queryByLabelText('Indigo S')).not.toBeInTheDocument();
+        expect(
+            dialog.queryByRole('button', { name: 'Start batch' }),
+        ).not.toBeInTheDocument();
+        expect(
+            dialog.queryByText(/Filled with the units/),
+        ).not.toBeInTheDocument();
+        expect(
+            inertiaMock.http.requests.filter((request) =>
+                request.path.endsWith('/materials'),
+            ),
+        ).toHaveLength(0);
+
+        const panel = within(
+            dialog
+                .getByRole('heading', { name: 'Nothing to start' })
+                .closest('div') as HTMLElement,
+        );
+
+        await user.click(panel.getByRole('button', { name: 'Close' }));
+        expect(onClose).toHaveBeenCalled();
+    });
+
+    it('keeps its sentence and the typed grid when the start is refused, never switching to Nothing to start (AC-2)', async () => {
+        const user = userEvent.setup();
+
+        renderOrder();
+
+        const dialog = orderDialog();
+        const sizeM = await dialog.findByLabelText('Indigo M');
+        await user.clear(sizeM);
+        await user.type(sizeM, '20');
+        await user.click(dialog.getByRole('button', { name: 'Start batch' }));
+
+        const options = inertiaMock.router.post.mock.calls[0][2] as {
+            onError: (errors: Record<string, string>) => void;
+        };
+        const refusal =
+            'You can cut at most 12 now: Metal shank button 17mm runs short. Restock it first, or cut 12 or fewer.';
+        act(() => options.onError({ units: refusal }));
+
+        expect(dialog.getByRole('alert')).toHaveTextContent(refusal);
+        expect(dialog.getByLabelText('Indigo M')).toHaveValue('20');
+        expect(dialog.getByLabelText('Indigo S')).toHaveValue('8');
+        expect(dialog.queryByText('Nothing to start')).not.toBeInTheDocument();
+    });
+
+    it('wraps a 60-character name in the fixed line and the end summary, and fits a 7-digit Can produce now (AC-2, AC-6)', async () => {
+        const longName =
+            'Denim Jacket Indigo Special Edition Long Product Name 123456';
+        respondOrder({
+            ...orderFill,
+            product: { ...orderFill.product, name: longName },
+            can_produce: 1234567,
+        });
+        const user = userEvent.setup();
+
+        renderOrder();
+
+        const dialog = orderDialog();
+
+        expect(await dialog.findByText(longName)).toHaveClass(
+            '[overflow-wrap:anywhere]',
+        );
+        expect(dialog.getByText(/Can produce now/)).toHaveTextContent(
+            'Can produce now 1,234,567',
+        );
+
+        await dialog.findByLabelText('Indigo S');
+        await user.click(dialog.getByRole('button', { name: 'Start batch' }));
+
+        const options = inertiaMock.router.post.mock.calls[0][2] as {
+            onFlash: (flash: unknown) => void;
+        };
+        act(() =>
+            options.onFlash({
+                batches_started: { ...startedFour, product: longName },
+            }),
+        );
+
+        const summary = dialog.getByText(/39 units of /);
+
+        expect(summary).toHaveClass('[overflow-wrap:anywhere]');
+        expect(summary).toHaveTextContent(longName);
+    });
+
+    it('stacks the order footer with a 44 px full-width link and Done, in dark-safe tokens (AC-6)', async () => {
+        const user = userEvent.setup();
+
+        renderOrder();
+
+        const dialog = orderDialog();
+        await dialog.findByLabelText('Indigo S');
+        expect(dialog.getByText(/Filled with the units/)).toHaveClass(
+            'text-muted-foreground',
+        );
+        await user.click(dialog.getByRole('button', { name: 'Start batch' }));
+
+        const options = inertiaMock.router.post.mock.calls[0][2] as {
+            onFlash: (flash: unknown) => void;
+        };
+        act(() => options.onFlash({ batches_started: startedFour }));
+
+        const link = dialog.getByRole('link', {
+            name: 'See them on Progress',
+        });
+        const done = dialog.getByRole('button', { name: 'Done' });
+        const print = dialog.getByRole('button', { name: 'Print 4 tickets' });
+
+        expect(link).toHaveClass(
+            'text-primary',
+            'max-sm:h-11',
+            'max-sm:w-full',
+        );
+        expect(done).toHaveClass('max-sm:h-11', 'max-sm:w-full');
+        expect(print).toHaveClass('max-sm:h-11');
+        expect(print).not.toHaveClass('max-sm:w-full');
+        expect(
+            dialog.getByText(/^The order is served from the shelf/),
+        ).toHaveClass('text-muted-foreground');
+        expect(link.closest('[data-slot="dialog-footer"]')).toHaveClass(
+            'max-sm:flex-col',
+        );
+    });
+
+    it('shows the load failure and Try again re-asks the same order line (AC-2)', async () => {
+        resetInertiaMock();
+        const user = userEvent.setup();
+
+        renderOrder();
+
+        const dialog = orderDialog();
+        const request = inertiaMock.http.requests.find(
+            (entry) => entry.path === orderPath,
+        );
+
+        expect(request).toBeDefined();
+        act(() => request?.reject());
+
+        expect(
+            await dialog.findByText("Couldn't load the product. Try again."),
+        ).toBeVisible();
+        expect(
+            inertiaMock.http.requests.filter(
+                (entry) => entry.path === orderPath,
+            ),
+        ).toHaveLength(1);
+
+        await user.click(dialog.getByRole('button', { name: 'Try again' }));
+
+        await waitFor(() =>
+            expect(
+                inertiaMock.http.requests.filter(
+                    (entry) => entry.path === orderPath,
+                ),
+            ).toHaveLength(2),
+        );
+    });
 });

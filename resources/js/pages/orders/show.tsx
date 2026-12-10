@@ -10,6 +10,7 @@ import {
     OrderTrackerLoading,
 } from '@/components/orders/order-tracker';
 import { OrderUnitsDialog } from '@/components/orders/order-units-dialog';
+import { StartBatchDialog } from '@/components/production/start-batch-dialog';
 import { destroy, index, show } from '@/routes/orders';
 import type { OrderShowProps, TrackerLine } from '@/types/domain';
 
@@ -22,10 +23,11 @@ export default function OrdersShow({ order, tracker }: OrderShowProps) {
         lineId: number;
         mode: UnitsMode;
     } | null>(null);
-    // INV-42-j/k: the split's line and its main segment, kept so focus returns there when a window closes. Set only until they land.
-    const [, setOpening] = useState<{
+    // INV-42-j/k: the split's line, its main segment (focus returns there) and which window it opens.
+    const [opening, setOpening] = useState<{
         line: TrackerLine;
         opener: HTMLElement | null;
+        mode: 'batch' | 'piece';
     } | null>(null);
     const [deleting, setDeleting] = useState(false);
     const [deleteProcessing, setDeleteProcessing] = useState(false);
@@ -61,13 +63,20 @@ export default function OrdersShow({ order, tracker }: OrderShowProps) {
         );
     }
 
-    // INV-42-j/k: the windows read the line and the split's main segment; nothing opens them yet.
+    // INV-42-j: the Start batch window; INV-42-k: One product, whose window comes next (never the batch window).
     function startBatch(line: TrackerLine, opener: HTMLElement | null) {
-        setOpening({ line, opener });
+        setOpening({ line, opener, mode: 'batch' });
     }
 
     function startPiece(line: TrackerLine, opener: HTMLElement | null) {
-        setOpening({ line, opener });
+        setOpening({ line, opener, mode: 'piece' });
+    }
+
+    function closeStart() {
+        const opener = opening?.opener ?? null;
+        setOpening(null);
+        // Back to the split's main segment, when it is still there.
+        requestAnimationFrame(() => opener?.isConnected && opener.focus());
     }
 
     function askToDelete() {
@@ -140,6 +149,16 @@ export default function OrdersShow({ order, tracker }: OrderShowProps) {
                         : null
                 }
                 onClose={closeUnits}
+            />
+            <StartBatchDialog
+                open={opening?.mode === 'batch'}
+                preset={null}
+                fromOrder={
+                    opening?.mode === 'batch'
+                        ? { orderId: order.id, lineId: opening.line.id }
+                        : null
+                }
+                onClose={closeStart}
             />
             <DeleteOrderDialog
                 order={deleting ? order : null}
