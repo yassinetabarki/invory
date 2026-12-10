@@ -69,8 +69,9 @@ tags:
   Denim Jacket have changed. Enter the units again." · "Couldn't start the batch. Try again."
 - [ ] **AC-3 · One product starts one piece, or refuses.** Choosing **One product (1 piece)** in the split menu opens **Start one
   product · Denim Jacket**, "One piece, followed on its own from In cutting to your finished stock. Materials are taken out of stock
-  now." **Colour and size** lists only the short rows, the first selected: **Indigo M · 15 short**, **Indigo L · 12 short**. Indigo M
-  shows **Materials for 1 unit**: 1.98 m Denim 12oz Indigo, 8 pc Metal shank button 17mm, 126 m Polyester thread, 1 pc Woven brand
+  now." **Colour and size** lists **every** short row of the line, in its colour then size order, the first selected. With S and XL
+  already covered, Boutique Lina's window lists **Indigo M · 15 short**, **Indigo L · 12 short** and opens on Indigo M. Indigo M shows
+  **Materials for 1 unit**: 1.98 m Denim 12oz Indigo, 8 pc Metal shank button 17mm, 126 m Polyester thread, 1 pc Woven brand
   label. **Start one product** ends on **P-0007 started** · "1 unit of Denim Jacket · Indigo M. Materials taken out of stock." · **The
   order is served from the shelf: put it in stock, then mark the unit delivered.** · **See it on Progress** · **Done**; the order card
   does not change. A product with no composition reads "This product has no composition: no material is taken out of stock."
