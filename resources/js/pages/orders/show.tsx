@@ -11,6 +11,7 @@ import {
 } from '@/components/orders/order-tracker';
 import { OrderUnitsDialog } from '@/components/orders/order-units-dialog';
 import { StartBatchDialog } from '@/components/production/start-batch-dialog';
+import { StartPieceDialog } from '@/components/production/start-piece-dialog';
 import { destroy, index, show } from '@/routes/orders';
 import type { OrderShowProps, TrackerLine } from '@/types/domain';
 
@@ -158,6 +159,16 @@ export default function OrdersShow({ order, tracker }: OrderShowProps) {
                         ? { orderId: order.id, lineId: opening.line.id }
                         : null
                 }
+                onClose={closeStart}
+            />
+            <StartPieceDialog
+                open={opening?.mode === 'piece'}
+                fromOrder={
+                    opening?.mode === 'piece'
+                        ? { orderId: order.id, lineId: opening.line.id }
+                        : null
+                }
+                productName={opening?.line.product.name ?? ''}
                 onClose={closeStart}
             />
             <DeleteOrderDialog

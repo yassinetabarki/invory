@@ -1,4 +1,5 @@
 import {
+    act,
     fireEvent,
     render,
     screen,
@@ -21,8 +22,10 @@ import {
 import type {
     OrderBatchFill,
     OrderLine,
+    OrderPieceStart,
     OrderProduct,
     OrderShowProps,
+    PieceStarted,
     StartBatchPreview,
     TrackerLine,
 } from '@/types/domain';
@@ -139,6 +142,52 @@ function respondOrder() {
         }
 
         return path.endsWith('/materials') ? orderFillPreview : null;
+    });
+}
+
+const piecePath = '/orders/7/lines/70/production/piece';
+const piecePostPath = '/orders/7/lines/70/production/pieces';
+const pieceOptionM = {
+    colour: indigo,
+    size: { id: sizeIds.M, label: 'M' },
+    short: 15,
+    label: 'Indigo M · 15 short',
+};
+const pieceOptionL = {
+    colour: indigo,
+    size: { id: sizeIds.L, label: 'L' },
+    short: 12,
+    label: 'Indigo L · 12 short',
+};
+const pieceData: OrderPieceStart = {
+    options: [pieceOptionM, pieceOptionL],
+    selected: pieceOptionM,
+    can_start: true,
+    one_size: false,
+    units: 1,
+    rows: [],
+    has_composition: false,
+    short_message: null,
+};
+const pieceL: OrderPieceStart = {
+    ...pieceData,
+    selected: pieceOptionL,
+};
+const pieceStarted: PieceStarted = {
+    id: 7,
+    number: 'P-0007',
+    product: { id: 1, name: 'Denim Jacket' },
+    variant: 'Indigo M',
+    units: 1,
+};
+
+function respondPieceData(data: OrderPieceStart = pieceData) {
+    respondToHttp(({ path, params }) => {
+        if (path !== piecePath) {
+            return null;
+        }
+
+        return params?.size === String(sizeIds.L) ? pieceL : data;
     });
 }
 
@@ -424,9 +473,55 @@ describe('orders/show page (INV-14)', () => {
         await waitFor(() => expect(main).toHaveFocus());
     });
 
-    it('leaves One product for k: no batch window and no line read (AC-2)', async () => {
+    it('opens the piece window from the split menu, not the batch window (AC-3)', async () => {
         const user = userEvent.setup();
-        respondOrder();
+        respondPieceData();
+        renderShow();
+
+        const main = card('Denim Jacket').getByRole('button', {
+            name: 'Start batch',
+        });
+
+        await user.click(
+            card('Denim Jacket').getByRole('button', {
+                name: 'More ways to start production for Denim Jacket',
+            }),
+        );
+        await user.click(
+            screen.getByRole('menuitem', { name: 'One product (1 piece)' }),
+        );
+
+        const dialog = within(
+            await screen.findByRole('dialog', {
+                name: 'Start one product · Denim Jacket',
+            }),
+        );
+
+        expect(
+            await dialog.findByRole('combobox', { name: 'Colour and size' }),
+        ).toHaveTextContent('Indigo M · 15 short');
+        expect(
+            inertiaMock.http.requests.filter(
+                (request) => request.path === piecePath,
+            ),
+        ).toHaveLength(1);
+        expect(
+            inertiaMock.http.requests.filter(
+                (request) => request.path === '/orders/7/lines/70/production',
+            ),
+        ).toHaveLength(0);
+        expect(
+            screen.queryByRole('dialog', { name: 'Start batch' }),
+        ).not.toBeInTheDocument();
+
+        await user.click(dialog.getByRole('button', { name: 'Cancel' }));
+
+        await waitFor(() => expect(main).toHaveFocus());
+    });
+
+    it('re-asks the piece data for the chosen pair (AC-3)', async () => {
+        const user = userEvent.setup();
+        respondPieceData();
         renderShow();
 
         await user.click(
@@ -438,12 +533,146 @@ describe('orders/show page (INV-14)', () => {
             screen.getByRole('menuitem', { name: 'One product (1 piece)' }),
         );
 
-        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+        const dialog = within(
+            await screen.findByRole('dialog', {
+                name: 'Start one product · Denim Jacket',
+            }),
+        );
+        const trigger = await dialog.findByRole('combobox', {
+            name: 'Colour and size',
+        });
+
+        await user.click(trigger);
+        await user.click(
+            screen.getByRole('option', { name: 'Indigo L · 12 short' }),
+        );
+
+        await waitFor(() =>
+            expect(
+                inertiaMock.http.requests.filter(
+                    (request) =>
+                        request.path === piecePath &&
+                        request.params?.size === String(sizeIds.L),
+                ),
+            ).toHaveLength(1),
+        );
+        expect(trigger).toHaveTextContent('Indigo L · 12 short');
+    });
+
+    it('starts one product from the page with the pair, the flash and the way to Progress (AC-3)', async () => {
+        const user = userEvent.setup();
+        respondPieceData();
+        renderShow();
+
+        const main = card('Denim Jacket').getByRole('button', {
+            name: 'Start batch',
+        });
+
+        await user.click(
+            card('Denim Jacket').getByRole('button', {
+                name: 'More ways to start production for Denim Jacket',
+            }),
+        );
+        await user.click(
+            screen.getByRole('menuitem', { name: 'One product (1 piece)' }),
+        );
+
+        const dialog = within(
+            await screen.findByRole('dialog', {
+                name: 'Start one product · Denim Jacket',
+            }),
+        );
+        await dialog.findByRole('combobox', { name: 'Colour and size' });
+        await user.click(
+            dialog.getByRole('button', { name: 'Start one product' }),
+        );
+
+        expect(inertiaMock.router.post).toHaveBeenCalledWith(
+            piecePostPath,
+            { colour_id: indigo.id, size_id: sizeIds.M },
+            expect.anything(),
+        );
+
+        const options = inertiaMock.router.post.mock.calls[0][2] as {
+            onFlash: (flash: unknown) => void;
+        };
+        act(() => options.onFlash({ piece_started: pieceStarted }));
+
+        expect(dialog.getByText('P-0007 started')).toBeVisible();
         expect(
-            inertiaMock.http.requests.filter(
-                (request) => request.path === '/orders/7/lines/70/production',
+            dialog.getByText(
+                '1 unit of Denim Jacket · Indigo M. Materials taken out of stock.',
             ),
-        ).toHaveLength(0);
+        ).toBeVisible();
+        expect(
+            dialog.getByRole('link', { name: 'See it on Progress' }),
+        ).toHaveAttribute('href', '/progress?product=1');
+
+        await user.click(dialog.getByRole('button', { name: 'Done' }));
+
+        await waitFor(() => expect(main).toHaveFocus());
+    });
+
+    it('shows Nothing to make with Close and leaves the order card unchanged (AC-3)', async () => {
+        const user = userEvent.setup();
+        respondPieceData({
+            ...pieceData,
+            options: [],
+            selected: null,
+            can_start: false,
+            rows: [],
+            has_composition: false,
+        });
+        renderShow();
+
+        const main = card('Denim Jacket').getByRole('button', {
+            name: 'Start batch',
+        });
+
+        await user.click(
+            card('Denim Jacket').getByRole('button', {
+                name: 'More ways to start production for Denim Jacket',
+            }),
+        );
+        await user.click(
+            screen.getByRole('menuitem', { name: 'One product (1 piece)' }),
+        );
+
+        const dialog = within(
+            await screen.findByRole('dialog', {
+                name: 'Start one product · Denim Jacket',
+            }),
+        );
+
+        expect(
+            await dialog.findByRole('heading', { name: 'Nothing to make' }),
+        ).toBeVisible();
+        expect(
+            dialog.getByText(
+                'The shelf covers this unit now, or the order changed. Close and check the order.',
+            ),
+        ).toBeVisible();
+
+        const panel = within(
+            dialog
+                .getByRole('heading', { name: 'Nothing to make' })
+                .closest('div') as HTMLElement,
+        );
+
+        await user.click(panel.getByRole('button', { name: 'Close' }));
+
+        await waitFor(() => expect(main).toHaveFocus());
+
+        const section = card('Denim Jacket');
+
+        expect(
+            section.getByRole('group', {
+                name: 'Start production for Denim Jacket',
+            }),
+        ).toBeVisible();
+        expect(
+            section.queryByText(/P-0007|in production/i),
+        ).not.toBeInTheDocument();
     });
 
     it('marks Indigo S 2 and L 3 delivered from the window: fields where the shelf covers, "Up to", the note (AC-3)', () => {
