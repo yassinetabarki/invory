@@ -246,21 +246,36 @@ describe('orders/show page (INV-14)', () => {
     });
 
     it("says beside a button why it can't be pressed, and keeps it reachable (AC-2)", () => {
-        const nothingOnShelf: TrackerLine = {
-            ...linaTracker.lines[1],
-            colours: linaTracker.lines[1].colours.map((colour) => ({
+        const nothingOnShelfColours = linaTracker.lines[1].colours.map(
+            (colour) => ({
                 ...colour,
                 rows: colour.rows.map((row) => ({
                     ...row,
                     on_shelf: 0,
                     can_deliver: 0,
+                    short: row.to_deliver,
                 })),
-            })),
+            }),
+        );
+        const nothingOnShelfShort = nothingOnShelfColours.reduce(
+            (sum, colour) =>
+                sum + colour.rows.reduce((rows, row) => rows + row.short, 0),
+            0,
+        );
+        const nothingOnShelf: TrackerLine = {
+            ...linaTracker.lines[1],
+            colours: nothingOnShelfColours,
+            short_total: nothingOnShelfShort,
+            can_start:
+                !linaTracker.lines[1].product.deleted &&
+                nothingOnShelfShort > 0,
         };
         const allDelivered: TrackerLine = {
             ...linaTracker.lines[0],
             to_deliver: 0,
             delivered: 50,
+            short_total: 0,
+            can_start: false,
             colours: [],
         };
 
@@ -290,6 +305,32 @@ describe('orders/show page (INV-14)', () => {
         ).toHaveAccessibleDescription(
             'Nothing to cancel: no unit is waiting to be delivered.',
         );
+        expect(
+            card('Denim Jacket').queryByRole('group'),
+        ).not.toBeInTheDocument();
+        expect(
+            card('Denim Jacket').queryByText(/The shelf is short by/),
+        ).not.toBeInTheDocument();
+    });
+
+    it('shows the split control on every short line, with the server shortfall (AC-1)', () => {
+        renderShow();
+
+        for (const name of ['Denim Jacket', 'Denim Jeans 5-pocket']) {
+            const section = card(name);
+
+            expect(
+                section.getByRole('group', {
+                    name: `Start production for ${name}`,
+                }),
+            ).toBeVisible();
+            expect(section.getByText(/^The shelf is short by /)).toBeVisible();
+            expect(
+                section.getByRole('button', {
+                    name: `More ways to start production for ${name}`,
+                }),
+            ).toBeVisible();
+        }
     });
 
     it('marks Indigo S 2 and L 3 delivered from the window: fields where the shelf covers, "Up to", the note (AC-3)', () => {

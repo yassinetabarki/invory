@@ -22,6 +22,11 @@ export default function OrdersShow({ order, tracker }: OrderShowProps) {
         lineId: number;
         mode: UnitsMode;
     } | null>(null);
+    // INV-42-j/k: the split's line and its main segment, kept so focus returns there when a window closes. Set only until they land.
+    const [, setOpening] = useState<{
+        line: TrackerLine;
+        opener: HTMLElement | null;
+    } | null>(null);
     const [deleting, setDeleting] = useState(false);
     const [deleteProcessing, setDeleteProcessing] = useState(false);
     // The control that opened a dialog, so focus can return to it.
@@ -54,6 +59,15 @@ export default function OrdersShow({ order, tracker }: OrderShowProps) {
         requestAnimationFrame(
             () => triggerRef.current?.isConnected && triggerRef.current.focus(),
         );
+    }
+
+    // INV-42-j/k: the windows read the line and the split's main segment; nothing opens them yet.
+    function startBatch(line: TrackerLine, opener: HTMLElement | null) {
+        setOpening({ line, opener });
+    }
+
+    function startPiece(line: TrackerLine, opener: HTMLElement | null) {
+        setOpening({ line, opener });
     }
 
     function askToDelete() {
@@ -107,6 +121,8 @@ export default function OrdersShow({ order, tracker }: OrderShowProps) {
                                             unitPrices.get(line.id) ?? null
                                         }
                                         onOpen={openUnits}
+                                        onStartBatch={startBatch}
+                                        onStartPiece={startPiece}
                                     />
                                 ))}
                             </section>

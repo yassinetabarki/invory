@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
 import { Ban, MoreHorizontal, Truck } from 'lucide-react';
 import { Fragment, useId } from 'react';
+import { OrderProductionControl } from '@/components/orders/order-production-control';
 import { DeliveryBar } from '@/components/orders/order-tracker';
 import { ProgressStatus } from '@/components/orders/progress-status';
 import { formatUnits } from '@/components/orders/stage-figure';
@@ -45,17 +46,24 @@ type OrderProductCardProps = {
     /** INV-39: the saved unit price of this line; null = No price. Without it (a card outside the order page), no price shows. */
     unitPrice?: string | null;
     onOpen: (line: TrackerLine, mode: UnitsMode) => void;
+    /** INV-42-j: opens Start batch; the split's main segment is the opener for focus. */
+    onStartBatch: (line: TrackerLine, opener: HTMLElement | null) => void;
+    /** INV-42-k: opens Start one product; the split's main segment is the opener for focus. */
+    onStartPiece: (line: TrackerLine, opener: HTMLElement | null) => void;
 };
 
 /**
  * One product of the order (INV-14, AC-2): its name, SKU, units, status and "5 of 50 delivered", then the table by colour and size with
- * To deliver, Delivered, Cancelled, Total and On the shelf now, and the buttons Mark delivered, Cancel units and "⋯". A button that can't
- * be pressed stays reachable and says why beside it. Every number is the server's; the screen only formats.
+ * To deliver, Delivered, Cancelled, Total and On the shelf now, and the buttons Mark delivered, Start production (INV-42, when the shelf
+ * is short), Cancel units and "⋯". A button that can't be pressed stays reachable and says why beside it. Every number is the server's;
+ * the screen only formats.
  */
 export function OrderProductCard({
     line,
     unitPrice,
     onOpen,
+    onStartBatch,
+    onStartPiece,
 }: OrderProductCardProps) {
     const { currency, locale } = useAppSettings();
     const mobile = useIsMobile();
@@ -345,6 +353,12 @@ export function OrderProductCard({
                         </p>
                     )}
                 </div>
+                <OrderProductionControl
+                    line={line}
+                    markDeliveredCanTake={deliverable > 0}
+                    onStartBatch={onStartBatch}
+                    onStartPiece={onStartPiece}
+                />
                 <div className="flex flex-col gap-1">
                     <Button
                         type="button"

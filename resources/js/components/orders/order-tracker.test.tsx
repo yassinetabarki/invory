@@ -1,8 +1,9 @@
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vite-plus/test';
 import { OrderProductCard } from '@/components/orders/order-product-card';
 import { OrderTracker } from '@/components/orders/order-tracker';
-import { linaTracker, sizeIds } from '@/test/fixtures';
+import { linaTracker, sizeIds, trackerLine } from '@/test/fixtures';
 import type {
     OrderTracker as OrderTrackerData,
     TrackerLine,
@@ -128,7 +129,14 @@ describe('<OrderProductCard> (INV-14, AC-2)', () => {
             ],
         };
 
-        render(<OrderProductCard line={tote} onOpen={vi.fn()} />);
+        render(
+            <OrderProductCard
+                line={tote}
+                onOpen={vi.fn()}
+                onStartBatch={vi.fn()}
+                onStartPiece={vi.fn()}
+            />,
+        );
 
         const rows = within(
             screen.getByRole('table', {
@@ -152,7 +160,12 @@ describe('<OrderProductCard> (INV-14, AC-2)', () => {
 
     it('greys zeros and writes a shelf of 0 as the amber word Out', () => {
         render(
-            <OrderProductCard line={linaTracker.lines[0]} onOpen={vi.fn()} />,
+            <OrderProductCard
+                line={linaTracker.lines[0]}
+                onOpen={vi.fn()}
+                onStartBatch={vi.fn()}
+                onStartPiece={vi.fn()}
+            />,
         );
 
         const out = screen.getByText('Out');
@@ -166,5 +179,95 @@ describe('<OrderProductCard> (INV-14, AC-2)', () => {
                 name: 'Denim Jacket by colour and size',
             }),
         ).toHaveAttribute('tabindex', '0');
+    });
+});
+
+describe('<OrderProductCard> production control (INV-42, AC-1 and AC-6)', () => {
+    it('puts the split after Mark delivered and before Cancel units, in the tab order (AC-1, AC-6)', async () => {
+        const user = userEvent.setup();
+
+        render(
+            <OrderProductCard
+                line={linaTracker.lines[0]}
+                onOpen={vi.fn()}
+                onStartBatch={vi.fn()}
+                onStartPiece={vi.fn()}
+            />,
+        );
+
+        const buttons = screen.getAllByRole('button');
+
+        expect(
+            buttons.map(
+                (button) =>
+                    button.getAttribute('aria-label') ??
+                    button.textContent?.trim(),
+            ),
+        ).toEqual([
+            'Mark delivered',
+            'Start batch',
+            'More ways to start production for Denim Jacket',
+            'Cancel units',
+            'More actions for Denim Jacket',
+        ]);
+        expect(
+            screen.getByRole('button', { name: 'Mark delivered' }),
+        ).toHaveClass('bg-primary');
+        expect(screen.getByRole('button', { name: 'Start batch' })).toHaveClass(
+            'border-input',
+        );
+
+        const mark = screen.getByRole('button', { name: 'Mark delivered' });
+
+        mark.focus();
+        await user.tab();
+        expect(
+            screen.getByRole('button', { name: 'Start batch' }),
+        ).toHaveFocus();
+        await user.tab();
+        expect(
+            screen.getByRole('button', {
+                name: 'More ways to start production for Denim Jacket',
+            }),
+        ).toHaveFocus();
+        await user.tab();
+        expect(
+            screen.getByRole('button', { name: 'Cancel units' }),
+        ).toHaveFocus();
+        await user.tab();
+        expect(
+            screen.getByRole('button', {
+                name: 'More actions for Denim Jacket',
+            }),
+        ).toHaveFocus();
+    });
+
+    it('shows no control and no caption when the shelf covers every row (AC-1)', () => {
+        const covered = trackerLine(
+            70,
+            linaTracker.lines[0].product,
+            [
+                ['S', 10, 0, 0, 10],
+                ['M', 20, 0, 0, 20],
+                ['L', 15, 0, 0, 15],
+                ['XL', 0, 0, 0, 0],
+            ],
+            'in_progress',
+            'In progress',
+        );
+
+        render(
+            <OrderProductCard
+                line={covered}
+                onOpen={vi.fn()}
+                onStartBatch={vi.fn()}
+                onStartPiece={vi.fn()}
+            />,
+        );
+
+        expect(screen.queryByRole('group')).not.toBeInTheDocument();
+        expect(
+            screen.queryByText(/The shelf is short by/),
+        ).not.toBeInTheDocument();
     });
 });
