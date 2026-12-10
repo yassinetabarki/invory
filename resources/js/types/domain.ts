@@ -1072,6 +1072,32 @@ export type OrderBatchFill = StartBatchLine & {
     total: number; // the line's short_total: the caption's number (39 in the card)
     startable: boolean; // false → "Nothing to start" (covered, nothing to deliver, before sizes or a deleted product)
 };
+/** One short colour and size of an order line in the Start one product window (INV-42-h): "Indigo M · 15 short". */
+export type OrderPieceOption = {
+    colour: Colour;
+    size: Size; // the One size row for a One size product
+    short: number; // max(0, To deliver − the shelf now), the g rule
+    label: string; // "Indigo M · 15 short", "Camel · 8 short" (a One size row is its colour alone)
+};
+/** `GET orders.lines.production.piece.show` (INV-42-h): the Start one product window's short rows and the selected variant's 1-unit materials. */
+export type OrderPieceStart = {
+    options: OrderPieceOption[]; // every short row of the line, in its colour then size order; [] when it can't start
+    selected: OrderPieceOption | null; // the first, or the pair asked when it is a short row; null when it can't start
+    can_start: boolean; // the g line can_start; false → "Nothing to make"
+    one_size: boolean;
+    units: 1; // "Materials for 1 unit"
+    rows: MaterialMoveRow[]; // by material name; `quantity` is "Taken", `short_by` only when stock is short; [] when nothing is selected
+    has_composition: boolean; // false → "This product has no composition: no material is taken out of stock."; false when nothing is selected
+    short_message: string | null; // the plan's refusal: "You can't start it now: … runs short. Restock it first."; null when allowed or no composition
+};
+/** Flash `piece_started` after Start one product: "P-0007 started" · "1 unit of Denim Jacket · Indigo M. Materials taken out of stock." */
+export type PieceStarted = {
+    id: number;
+    number: string; // "P-0007"
+    product: { id: number; name: string };
+    variant: string; // "Indigo M", "Camel"
+    units: number; // 1
+};
 /** `GET progress.products.materials` (`?units[colourId][sizeId]=n`, only the fields above 0): "Materials for 16 units" (Material · Taken · In stock · After). */
 export type StartBatchPreview = {
     units: number;

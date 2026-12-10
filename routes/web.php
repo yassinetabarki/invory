@@ -13,6 +13,7 @@ use App\Http\Controllers\MaterialStockTotalController;
 use App\Http\Controllers\OrderCancellationController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\OrderDeliveryController;
+use App\Http\Controllers\OrderPieceController;
 use App\Http\Controllers\OrderProductionController;
 use App\Http\Controllers\OrderProductSearchController;
 use App\Http\Controllers\OrderStatusController;
@@ -209,6 +210,17 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->where(['order' => '[0-9]{1,18}', 'line' => '[0-9]{1,18}'])
         ->scopeBindings()
         ->name('orders.lines.production.show');
+
+    // The Start one product window opened from an order line (INV-42-h, AC-3): its short rows and the 1-unit materials table, JSON,
+    // read-only, then the start of one piece. The product is the line's own, never a choice.
+    Route::get('orders/{order}/lines/{line}/production/piece', [OrderPieceController::class, 'show'])
+        ->where(['order' => '[0-9]{1,18}', 'line' => '[0-9]{1,18}'])
+        ->scopeBindings()
+        ->name('orders.lines.production.piece.show');
+    Route::post('orders/{order}/lines/{line}/production/pieces', [OrderPieceController::class, 'store'])
+        ->where(['order' => '[0-9]{1,18}', 'line' => '[0-9]{1,18}'])
+        ->scopeBindings()
+        ->name('orders.lines.production.pieces.store');
 
     // {sale} is route-model bound; the digit constraint keeps a malformed id a 404 (a bigint query error on PostgreSQL otherwise).
     Route::resource('sales', SaleController::class)->only(['index', 'store', 'update', 'destroy'])
