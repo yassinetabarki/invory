@@ -21,6 +21,7 @@ export default defineConfig({
                 }),
             ],
         }),
+        !process.env.VERCEL && wayfinder({ formVariants: true }),
         inertia(),
         react(),
         babel({
